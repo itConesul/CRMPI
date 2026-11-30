@@ -44,8 +44,9 @@ ls supabase/migrations | tail -3; gh pr list --state open --json number,files --
 - **Tipos fora dos oito.** A **Q-3** foi decidida (os sete do dono **mais `followup_scheduled`**) com base numa leitura do
   revisor: `send_vetoed` e `promise_unowned` gravam frase pronta, códigos e contagem; `next_action_approved` e `dismissed`
   gravam o texto da proposta, mas a proposta é **por contato, sem conversa** (**pendência conhecida**, não escopo); `note`:
-  nenhum emissor achado. **Os demais tipos de `ActivityType` o revisor não olhou**, e esta spec também não: a **T0** os lê
-  antes de congelar a lista.
+  nenhum emissor achado. **`followup_cancelled`** (`retorno-crm.ts:438`) também grava um motivo em texto livre, e **ninguém
+  mediu quem o escreve**: **pendência conhecida**, junto de `next_action_*`. **Os demais tipos de `ActivityType` o revisor não
+  olhou**, e esta spec também não: a **T0** os lê antes de congelar a lista.
 - O custo do `UPDATE` do backfill, **da criação do índice parcial e do índice único novo em `conversations`** em volume real.
   O número de linhas dos oito tipos numa instalação grande **não foi medido**, e o **modo update** (re-aplicar) da FK composta
   **também não**: o revisor mediu só o install, num `pg15` descartável.
@@ -110,15 +111,24 @@ create index if not exists idx_lead_activities_conversation
 export const ATIVIDADES_DE_CONVERSA = [
   "ai_turn", "handoff_triggered", "handoff_resolved",
   "conversation_claimed", "conversation_transferred", "conversation_released", "conversation_ai_paused",
-  "followup_scheduled", // Q-3: grava o texto livre da IA em `reason` (schedule-followup.ts)
+  "followup_scheduled", // Q-3, SÓ o caminho da IA (schedule-followup.ts); o do CRM não tem conversa (RF-10)
 ] as const satisfies readonly ActivityType[];
 export type AtividadeDeConversa = (typeof ATIVIDADES_DE_CONVERSA)[number];
+/** Os que o compilador obriga a trazer a conversa: todos menos o que tem dois caminhos. */
+export type AtividadeQueExigeConversa = Exclude<AtividadeDeConversa, "followup_scheduled">;
 ```
-O tipo `EmitLeadActivityInput` vira uma **união discriminada**: `type: AtividadeDeConversa` **exige** `conversationId: string`;
-os demais não o aceitam como obrigatório. **O compilador é o gate** (precedente: `ACTIVITY_LABELS` é `Record<ActivityType,
-string>` exaustivo). O invariante de CA-7 confere que a lista do backfill (SQL) é a mesma.
+O tipo `EmitLeadActivityInput` vira uma **união discriminada**: `type: AtividadeQueExigeConversa` **exige** `conversationId:
+string`; os demais não o aceitam como obrigatório. **O compilador é o gate dos sete** (precedente: `ACTIVITY_LABELS` é
+`Record<ActivityType, string>` exaustivo). O invariante de CA-7 confere que a lista do backfill (SQL) é a mesma que
+`ATIVIDADES_DE_CONVERSA`, **os oito**.
 
-**Em tempo de execução** (`buildLeadActivityRow`): tipo conversacional sem `conversationId` **grava a linha mesmo assim** (a
+**`followup_scheduled` fica de fora do gate do compilador, e isso é decisão do dono (revisão do #158).** O tipo tem **dois**
+caminhos: o da IA no atendimento (`schedule-followup.ts`), que grava a conversa e segue a regra da conversa, e o do CRM
+(`retorno-crm.ts`, usado pelas ferramentas MCP), que parte de lead ou contato e **não tem conversa**. Uma união por `type` não
+consegue exigir a conversa num e dispensá-la no outro. O caminho da **IA** é protegido por **teste próprio** (CA-3, CA-9), e o
+aviso de tempo de execução abaixo **não** vale para ele (o caminho do CRM geraria ruído a cada chamada MCP).
+
+**Em tempo de execução** (`buildLeadActivityRow`): um dos **sete** tipos sem `conversationId` **grava a linha mesmo assim** (a
 timeline é fire-and-forget e não pode derrubar a operação, `activity-emitter.ts:54`) e emite um **aviso estruturado**
 `atividade_conversacional_sem_conversa` com `{ type, source_module }` (nunca o texto). É o laço de retorno: o defeito aparece no
 log, não numa conversa de outro setor lida por quem não devia.
@@ -155,9 +165,14 @@ resolvendo a conversa **só se ela existir e for da mesma organização**:
 | 2 | `source_id` | `source_module in ('human-handoff', 'escalacao.retomada', 'inbox.comando')` **e** existe `conversations(id)` na mesma organização |
 | 3 | `job_queue` do `ai_turn` | `type = 'ai_turn'` **e** `job_queue.id = source_id` **e** `job_queue.payload->>'conversation_id'` é uuid de conversa da mesma organização |
 
-- **`followup_scheduled` não é alcançado por nenhuma das três origens:** `schedule-followup.ts` grava `sourceId: null` e o
-  `payload` só tem `retorno_id`, `quando` e `prometido_para`. **O histórico dele fica `null`** (só `manager`+), como o do
-  `ai_turn` expurgado (R-4, R-9). Só as linhas **novas** terão a conversa, pelo emissor (§2.5).
+- **`followup_scheduled` não é alcançado por nenhuma das três origens, e o histórico dele tem DUAS populações que o backfill
+  não toca** (decisão do dono, revisão do #158). **Caminho da IA** (`schedule-followup.ts:172-179`): `sourceId: null` e o
+  `payload` só tem `retorno_id`, `quando` e `prometido_para`; o histórico fica `null`, **conversacional sem origem**, e vale
+  **só `manager`+**, como o `ai_turn` expurgado (R-4). **Caminho do CRM** (`retorno-crm.ts:300-309`): `sourceId:
+  input.alvo.leadId`, sem conversa por natureza; **segue a regra do lead**. **O que as separa, inclusive no histórico, é o
+  `source_id`**: nulo na IA, o id do lead no CRM. Isto é **contrato para a T4b**: ela **não decide só pelo `type`**. Lido no
+  código, **não executado**; o CA-9 o prova com teste. Só as linhas **novas** do caminho da IA terão a conversa, pelo emissor
+  (§2.5). Um futuro chamador que grave o tipo sem `source_id` e sem conversa cai no lado **fechado** (`manager`+).
 - **A conversão para `uuid` fica dentro de `case when <regex> then ... end`**: o planejador pode avaliar o `cast` antes do
   filtro, e um valor que não é uuid derrubaria a migration inteira num clone com dado sujo.
 - **Sem palpite.** Não se procura "a conversa do contato" nem "a mais recente": mais de uma conversa por contato é possível, e
@@ -176,9 +191,10 @@ resolvendo a conversa **só se ela existir e for da mesma organização**:
 | `orchestrator.ts:199` | o `insert` direto ganha `conversation_id: input.conversationId`. **Não** é migrado para o funil nesta tarefa (mudaria o ator e o `metadata`); uma linha de diferença |
 | `schedule-followup.ts:172` (`followup_scheduled`, **o sexto**, Q-3) | chama `emitAgentActivityForContact` **sem** conversa, e o `ids` da função (`tenantId`, `leadId`, `agentId`) **não a carrega**: o chamador passa a informá-la (`ids.conversationId`). **A T0 lê o chamador** e confirma que a conversa está no escopo dele |
 
-**Outro escritor do mesmo tipo, não pedido na Q-3:** `lib/followup/retorno-crm.ts:392` grava `followup_scheduled` por
-`registraAtividade` (outro caminho, com `origem`). **A T0 confere** se ele tem conversa no escopo e se entra nesta tarefa;
-**esta spec não decide** isso, e deve voltar ao revisor se entrar.
+**O segundo escritor do mesmo tipo está decidido: fora.** `lib/followup/retorno-crm.ts:392` (`agendaRetornoNoCrm`, usado
+pelas ferramentas MCP) grava `followup_scheduled` por `registraAtividade`, a partir de lead ou contato, **sem conversa**. Pela
+decisão do dono, **não** grava a conversa e **segue a regra do lead** (RF-10). **Não muda nesta tarefa**; o CA-9 prova que o
+`source_id` dele (o id do lead) continua distinguindo-o do caminho da IA. Os **seis** emissores seguem sendo seis.
 
 `AgentActivityInput` (`agent-activity.ts`) e `EmitLeadActivityInput` ganham o campo; `buildLeadActivityRow` o grava como
 `conversation_id`, e o `insert ... values` de `agent-activity.ts:95` ganha a coluna. **`payload.conversation_id` e `source_id`
@@ -211,11 +227,13 @@ Os **nomes são proposta**.
 
 ```ts
 // lib/leads/activity-vocabulary.ts (a alterar)
-export const ATIVIDADES_DE_CONVERSA: readonly [...]; export type AtividadeDeConversa;
+export const ATIVIDADES_DE_CONVERSA: readonly [...];   // os oito (backfill, T4b)
+export type AtividadeDeConversa; export type AtividadeQueExigeConversa;   // os sete, sem followup_scheduled
 
 // lib/leads/activity-emitter.ts (a alterar)
 type EmitLeadActivityInput =
-  | (Base & { type: AtividadeDeConversa; conversationId: string })       // obrigatório: não compila sem
+  | (Base & { type: AtividadeQueExigeConversa; conversationId: string })  // obrigatório: não compila sem
+  | (Base & { type: "followup_scheduled"; conversationId?: string })      // dois caminhos: a IA informa, o CRM não
   | (Base & { type: Exclude<ActivityType, AtividadeDeConversa>; conversationId?: never });
 interface LeadActivityRow { /* … */ conversation_id: string | null }
 
@@ -240,7 +258,8 @@ Migration (`supabase/migrations/<ts>_0NNN_atividade_diz_a_conversa.sql`) e o ap�
 | RF-3, RF-4 | §2.4 |
 | RF-5 | §2.4 (`type = any(<os oito>)`) |
 | RF-6 | §2.2; §2.1 (sem `CHECK`) |
-| RF-7 | §2.2 (união discriminada; aviso em `buildLeadActivityRow`) |
+| RF-7 | §2.2 (união discriminada dos sete; aviso em `buildLeadActivityRow`; `followup_scheduled` fora do gate) |
+| RF-10 | §2.4 (as duas populações, separadas por `source_id`), §2.5 |
 | RF-8 | §2.1 e §2.3 (FK composta) |
 | RF-9 | §2.4 (idempotente) e §2.6 |
 | RNF-1 | §2.5 (payload e `source_id` não mudam); §4 |
@@ -256,7 +275,8 @@ Migration (`supabase/migrations/<ts>_0NNN_atividade_diz_a_conversa.sql`) e o ap�
   em si **já** aparece na linha do tempo.
 - **Aparece na tela:** **não nesta tarefa**: a coluna não é exibida. O efeito aparece na T4b.
 - **Porta na navegação (`lib/navigation/registry.ts`):** não se aplica (não cria tela).
-- **Mecanismo anti-morte:** o **compilador** (união discriminada, §2.2) reprova emissor novo sem conversa, e o **invariante de
+- **Mecanismo anti-morte:** o **compilador** (união discriminada, §2.2) reprova emissor novo dos **sete** tipos sem conversa;
+  o **teste do caminho da IA** (CA-3, CA-9) cobre `followup_scheduled`, que o compilador não alcança; e o **invariante de
   paridade** (CA-7) reprova a lista do SQL divergindo da do TypeScript.
 - **Laço de retorno (o que muda quando erra):** o erro é **`null`**, que a regra do dono dá só a `manager`+: a falha é
   **fechada** (uma atividade some para quem a via, nunca aparece para quem não devia). Fica visível no aviso estruturado e na
@@ -273,6 +293,6 @@ Migration (`supabase/migrations/<ts>_0NNN_atividade_diz_a_conversa.sql`) e o ap�
 | R-4 | O `ai_turn` histórico fica quase todo `null` (job expurgado) | **É o desenho**: vira `manager`+. A proporção real **não foi medida**. **Condição da Q-5 (decisão do dono):** seguir sem medir agora, e **medir antes de ligar a regra de setor** (`settings.department_isolation.enabled`); se for alta, o dono decide se isso basta (a T3.2 (iv) existe para isso) |
 | R-5 | O `UPDATE`, o índice parcial e **o índice único novo em `conversations`** (tabela quente, com escrita a cada mensagem) travam ou encarecem em instalação grande | Só linhas dos oito tipos no `UPDATE`; **nada disto foi medido em volume**, nem o modo update. Se a medição mostrar custo, o backfill vira lote; o índice único é a escolha da Q-1 e só se reverte por nova decisão |
 | R-6 | Conflito de número e de fim do `baseline.sql` com outra migration que entre antes (o #156, `0244`, já entrou) | Número = o próximo livre no PR (hoje a `0245`); apêndice **depois** do que estiver no fim; `git fetch` e merge da `develop` antes (higiene de branch) |
-| R-7 | Tipo conversacional fora dos oito | **Q-3 decidida** (os sete mais `followup_scheduled`). `next_action_approved`/`dismissed` ficam fora e são **pendência conhecida** (a proposta é por contato, sem conversa); a T0 lê os tipos que ninguém olhou. A constante é uma só e ampliá-la é uma linha |
+| R-7 | Tipo conversacional fora dos oito | **Q-3 decidida** (os sete mais `followup_scheduled`). `next_action_approved`/`dismissed` ficam fora e são **pendência conhecida** (a proposta é por contato, sem conversa), **e `followup_cancelled` também** (motivo em texto livre, ninguém mediu quem o escreve); a T0 lê os tipos que ninguém olhou. A constante é uma só e ampliá-la é uma linha |
 | R-8 | *(removido: era o efeito do `security definer` na consulta ao lead, que a Q-1 elimina)* | Sem gatilho novo, o gatilho de lead segue como está |
-| R-9 | O histórico de `followup_scheduled` fica `null` e o `retorno-crm.ts:392` pode gravar o mesmo tipo sem conversa | Mesmo desenho do `ai_turn` (R-4): só linhas novas têm a conversa. A T0 confere o segundo escritor e **volta ao revisor** se ele entrar |
+| R-9 | A T4b decidir `followup_scheduled` só pelo `type` esconderia de quem vê o lead as linhas do caminho do CRM (sem conversa por natureza), ou liberaria as da IA | **Decidido (RF-10):** a separação é o `source_id` (nulo na IA, id do lead no CRM). O CA-9 prova que os dois emissores gravam essas marcas, e o contrato para a T4b está em §2.4. **A T4b precisa de teste que a use**; esta spec só garante que a marca existe |
