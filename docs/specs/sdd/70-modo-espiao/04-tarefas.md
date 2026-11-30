@@ -12,13 +12,13 @@ TDD (teste vermelho → código mínimo → verde) e cita os IDs no commit.
 | T4 | Selo "Conversa de <titular>" no cabeçalho (`manager`+, titular humano ≠ usuário, sem controle) + `useMarkAsRead` inerte enquanto o selo aparece, pela **mesma condição**. **Não chama nada para auditar** (a auditoria é do servidor) | RF-2, RF-3, CA-9 | `useMarkAsRead.test.tsx`, componente | [x] |
 | T7 | Abrir **issue própria** de endurecimento da RLS de `conversations` (`conversations_agent_update`) e linkar aqui. Não é desta spec | RNF-4 | issue #99 (https://github.com/itConesul/CRMPI/issues/99) | [x] |
 | T5 | E2E pela tela em ambiente fresco (DoD 12): gestor × titular, badge `3` intacto; registrar em `SPECS_PARTE_*` (`e2e-cobertura-completa.test.ts`) e em `docs/testing/user-journey-map.md`; evidência em `.superpowers/evidence/` | CA-3, CA-5, CA-9 | `tests/e2e/modo-espiao.spec.ts` | [~] |
-| T6 | Fragmento em `.changes/` (`capacidade_nova`), `pnpm release:conferir`; mapa vivo se Q aprovar; procurar afirmações de estado sobre "marcar como lida" nos docs de autoridade (DoD 16) | DoD 16, 17 | `pnpm release:conferir` | [~] |
+| T6 | Fragmento em `.changes/` (`capacidade_nova`), `pnpm release:conferir`; mapa vivo se Q aprovar; procurar afirmações de estado sobre "marcar como lida" nos docs de autoridade (DoD 16) | DoD 16, 17 | `pnpm release:conferir` | [x] |
 
 **Ordem:** T0 → T1 → T2 → T3 → T4 → T5 → T6. T1 e T2 já entregam o PRD para todos os papéis, antes
 de qualquer UI. **Sem migration em nenhuma tarefa** (RNF-2); se alguma precisar, parar e alinhar.
 
-**Por que T5 e T6 estão parciais (2026-11-30):**
+**Por que a T5 fica parcial (2026-11-30):**
 - **T5:** o e2e passou no CI e está em `SPECS_PARTE_3` e na J24, mas as capturas de `.superpowers/evidence/`
   não foram preservadas (o CI só publica artefato quando falha) e não houve execução local.
-- **T6:** fragmento e `release:conferir` feitos; afirmação do PRD-04 §"Lidas/não lidas" corrigida. O nó no
-  mapa vivo (`02-design.md` §5) segue **a decidir**: o review não se pronunciou.
+
+A T6 fechou com o mapa `docs/architecture/supervisao-sem-zerar.architecture.json`, pedido no review do #163.

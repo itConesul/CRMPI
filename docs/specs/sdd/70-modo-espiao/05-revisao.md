@@ -43,6 +43,12 @@ resolvidas** — quem resolve é o revisor. Cada ponto aponta o commit que o cob
 gravava uma linha a cada leitura (o e2e acusou 2 onde o CA-6 pede 1). Decidido: o dedupe cai para a
 memória do processo (`02-design.md` §2.3).
 
+**Review do PR #163 (cMoreiraSul, `APPROVED` em `460143a`, 2026-11-30):** o mapa vivo entra (§5 do
+`02-design.md`). Lacunas de prova aceitas como declaradas: contador medido no banco e não no badge; CA-9
+trocando o titular direto no banco; CA-4 só com a varredura de imports; dedupe com Redis de pé sem
+medição. Observações sem bloqueio, deduzidas do código: a reserva em memória só expira a chave quando ela
+é relida; é por processo; e há um `select` a mais por página lida por `manager`+. Mergeado em `23bcbb8`.
+
 **Registro das decisões na #70:** feito pelo Sciuba; os três links estão no topo deste arquivo.
 Eu não postei nada na #70.
 
