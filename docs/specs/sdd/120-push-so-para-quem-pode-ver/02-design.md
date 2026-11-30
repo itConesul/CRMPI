@@ -38,7 +38,7 @@ grep -nE "VAPID" lib/env.ts setup-kit/install.sh                                
 (`node_modules/web-push/src/web-push-lib.js:347-369`), e o código apaga a linha se a resposta for 404 ou 410
 (`web_push.ts:62-65`). Então **qualquer membro, `viewer` inclusive, faz o servidor enviar um POST HTTPS a qualquer host e
 porta**, com o corpo cifrado e os cabeçalhos VAPID. É SSRF cego e limitado a HTTPS e a instalações com push ligado. **Não é
-corrigido aqui**; a correção (aceitar só os serviços de push conhecidos) é issue própria.
+corrigido aqui**; a correção (aceitar só os serviços de push conhecidos) fica fora desta spec; como registrá-la é a conversa da Q-6 (o dono a trata em particular, antes do merge).
 
 **NÃO VERIFICADO:**
 - **Nenhum push foi disparado.** Tudo acima é leitura de código e de baseline; não há VAPID neste ambiente.

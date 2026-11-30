@@ -46,7 +46,7 @@ A prova de cada um está em [`03-testes.md`](03-testes.md).
 ## Fora de escopo
 - **Mudar quem recebe além de "quem pode ver"** (por exemplo, avisar só o dono): é decisão de produto.
 - **O destino da inscrição (`endpoint`)**: ver "Achado fora de escopo" em `02-design.md` §1. A rota aceita **qualquer URL**, e
-  o servidor faz um POST HTTPS a ela. Recomendo issue própria (Q-6).
+  o servidor faz um POST HTTPS a ela. Q-6: o dono a trata em particular e conversa antes do merge.
 - `lead.assigned`, `lead.won`, `lead.lost`: vão a **um** usuário (o dono ou o atribuído), com o título do lead. A única mudança
   aqui é RF-3 (membro revogado), **provada em CA-8**.
 - A notificação **dentro do app** (`emit.ts`, `deliver.ts`): passa pela RLS (Realtime), que já filtra por visibilidade.

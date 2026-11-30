@@ -1,6 +1,7 @@
 # 05 — Revisão e aprovação
 
-## Perguntas (cada uma com a recomendação da spec; **nenhuma respondida ainda**)
+## Perguntas (cada uma com a recomendação da spec; **todas respondidas em 2026-11-30**, ver "Decisões")
+O texto das perguntas e das recomendações abaixo é o **original**; as respostas estão na tabela "Decisões".
 
 | # | Pergunta | Recomendação desta spec | Por que importa |
 |---|---|---|---|
@@ -13,11 +14,20 @@
 | **Q-7** | O emissor da menção **também** filtra por papel (defesa em profundidade), além do consumidor? | **Sim.** Filtro de um lado só reabre o defeito quando surgir um segundo emissor ou consumidor. Custa uma coluna a mais na leitura e **corta** chamadas a `auth.admin.getUserById` | Duplica uma checagem simples, com fonte da verdade declarada (papel `agent`+ = quem lê notas, `requireRole("agent")`) |
 
 ## Decisões
-Cada resposta entra aqui, com o link de onde veio.
+Cada resposta entra aqui, com o link de onde veio. **Fonte de todas:** comentário do Sciuba no #159,
+https://github.com/itConesul/CRMPI/pull/159#issuecomment-7282706015 (2026-11-30, 15:15Z), relatando as decisões do dono.
+**Seis das sete coincidem com a recomendação desta spec; a Q-6 é a exceção** (a spec recomendava "issue própria"). Nenhuma muda o design; o comentário traz só a decisão, sem
+justificativa nova.
 
 | Data | Pergunta | Decisão | Efeito no design | Confirmado por |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| 2026-11-30 | **Q-1** destinatário | **Filtrar**: quem não vê a conversa não recebe | Nenhum: é o desenho (RF-1, RF-6) | Sciuba (relato do dono) |
+| 2026-11-30 | **Q-2** um ou dois PRs | **Dois PRs** (Fase A e Fase B) | Nenhum (§2.1) | Sciuba |
+| 2026-11-30 | **Q-3** revogação | **Apaga as inscrições** do usuário na organização | Nenhum (RF-7, §2.5, CA-4) | Sciuba |
+| 2026-11-30 | **Q-4** menção sem `conversation_id` | **Falha fechada** | Nenhum (§2.3); muda o teste `push.handler.test.ts:98` | Sciuba |
+| 2026-11-30 | **Q-5** fragmento | **`.changes/` `nada_mudou` + `corrigido`, um por PR** | Nenhum (T6) | Sciuba |
+| 2026-11-30 | **Q-6** SSRF do `endpoint` | **Tratada em particular; o dono conversa antes do merge.** **Não é "issue própria"**, como a spec recomendava | Texto de §1, 01, 04: "issue própria" trocado por "tratado em particular, antes do merge". **Esta spec não registra o achado em issue** e **não deve ser mergeada antes dessa conversa** (o Sciuba pediu) | Sciuba |
+| 2026-11-30 | **Q-7** papel no emissor | **Conferir o papel no emissor e no consumidor** | Nenhum (§2.4, RF-4) | Sciuba |
 
 ## Comentários de review
 
@@ -27,10 +37,11 @@ Cada resposta entra aqui, com o link de onde veio.
 | 2026-11-30 | Sciuba | CA-1 sem o resultado esperado | CA-1 (01-requisitos e 03-testes) traz o conjunto esperado: Fase A, Fase B com o interruptor desligado, e ligado com e sem setor. O `viewer` recebe e o teste o afirma. Derivado da tabela de verdade de `67-t3-4-filtro-de-setor-no-servidor/02-design.md` §2.2; **nenhum push foi disparado** |
 | 2026-11-30 | Sciuba | RF-3 sem prova para `lead.*` | CA-8 novo (01-requisitos, 03-testes), com sabotagem própria, ligado a T1 e T2 de `04-tarefas.md`. Caminho: `enviarPushAoUsuario` (`lib/notifications/web_push.ts:75`), usado por `lead.assigned`/`won`/`lost` e pela menção |
 | 2026-11-30 | Sciuba | §1 e R-1 chamam o #153 de "em revisão" | §1 e R-1 passam a dizer: spec aprovada e mergeada em 2026-11-27, **código da T3.4 ainda não existe** |
+| 2026-11-30 | Sciuba (comentário de 15:15Z, sobre `aff0d50`) | Decisões do dono Q-1 a Q-7; **"Não faça o merge antes da conversa sobre a Q-6"**; os ajustes de `38ee3eb` ainda não relidos | Decisões registradas em "Decisões". **Merge bloqueado até a conversa da Q-6**, e este PR **não** deve ser mergeado antes dela. Os 4 ajustes de `38ee3eb` seguem aguardando releitura |
 
 ## Medições de pré-implementação
 - **T0 (sonda do receiver HTTPS):** a preencher. Se falhar, registrar aqui o **NÃO PROVADO** de CA-6.
 
 ## Aprovação
 - [ ] **Spec aprovada por:** (revisor), em (data) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
-- [ ] **Q-1 a Q-7** respondidas e registradas acima
+- [x] **Q-1 a Q-7** respondidas e registradas acima (2026-11-30, pelo comentário do Sciuba). **A Q-6 pede uma conversa antes do merge**

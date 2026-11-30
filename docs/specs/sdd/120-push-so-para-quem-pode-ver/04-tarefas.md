@@ -22,5 +22,5 @@ código: o teste vermelho é o que prova que a mudança vigia o defeito.
 **Depois desta spec:** a **T3.5** da #67 (aplicar a decisão nas rotas de pessoa) só começa depois da Fase B, por decisão do dono
 (Q-5 do review do PR #153).
 
-**Fora das tarefas, por decisão:** o SSRF do `endpoint` da inscrição (Q-6: issue própria), qualquer regra de produto nova de
+**Fora das tarefas, por decisão:** o SSRF do `endpoint` da inscrição (Q-6: tratado em particular, antes do merge), qualquer regra de produto nova de
 "quem deve ser avisado" (RF-6), e a notificação dentro do app (passa pela RLS).
