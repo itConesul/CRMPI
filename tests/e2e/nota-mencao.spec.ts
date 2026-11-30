@@ -252,13 +252,22 @@ test("o mencionado recebe o aviso em tempo real e o clique abre a conversa (CA-2
 
   const { ana } = await anaEscreveAMencao(browser);
 
+  // RF-6 pelo toast: quem não deu permissão ao navegador só tem ele para clicar. Corre em paralelo
+  // porque o toast some sozinho; o João serve aqui porque o clique no do Beto é o passo 8.
+  const joaoPeloToast = (async () => {
+    await joao.page.getByRole("button", { name: "Abrir conversa" }).click({ timeout: 30_000 });
+    await joao.page.waitForURL(new RegExp(`/app/inbox\?id=${conversationId}`), { timeout: 30_000 });
+    await expect(joao.page.getByText("podem assumir o caso?").first()).toBeVisible();
+  })();
+
   // 5) O Beto recebe o aviso SEM recarregar a página. É o toast in-app e a notificação do navegador.
   await expect(beto.page.getByText("Você foi mencionado").first()).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => avisosDe(beto.page), { timeout: 15_000 }).toContain("Você foi mencionado");
   await beto.page.screenshot({ path: `${EVIDENCIA}/3-aviso-do-beto.png` });
 
-  // 6) O João também (token por id, alcançado apesar do apóstrofo).
-  await expect(joao.page.getByText("Você foi mencionado").first()).toBeVisible({ timeout: 30_000 });
+  // 6) O João também (token por id, alcançado apesar do apóstrofo), e o botão do toast abre a conversa.
+  await joaoPeloToast;
+  await joao.page.screenshot({ path: `${EVIDENCIA}/5-conversa-aberta-pelo-toast.png` });
 
   // 7) O Beto Santos NÃO: o toast do Beto já chegou, então se ele fosse avisado o aviso já estaria lá.
   await expect(betoSantos.page.getByText("Você foi mencionado")).toHaveCount(0);

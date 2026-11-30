@@ -18,11 +18,23 @@ export interface EntregarAvisoInput {
    * só na tela.
    */
   id?: string;
+  /**
+   * Com rótulo e `href`, o toast ganha um botão que abre o destino. Quem não deu
+   * permissão de notificação ao navegador só tem o toast para clicar.
+   */
+  rotuloDoLink?: string;
 }
 
 export function entregarAviso(input: EntregarAvisoInput): void {
   if (canalLigado(input.category, "in_app")) {
-    toast(input.title, { description: input.body, ...(input.id ? { id: input.id } : {}) });
+    const { href, rotuloDoLink } = input;
+    toast(input.title, {
+      description: input.body,
+      ...(input.id ? { id: input.id } : {}),
+      ...(href && rotuloDoLink
+        ? { action: { label: rotuloDoLink, onClick: () => window.location.assign(href) } }
+        : {}),
+    });
   }
   if (canalLigado(input.category, "push")) {
     emitNotification({
