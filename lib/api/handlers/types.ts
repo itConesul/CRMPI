@@ -14,7 +14,8 @@ import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export type Actor =
-  | { type: "user"; id: string; role?: string }
+  /** `api_token_id` presente = quem age é um token de API, e `id` é o do token, não o de uma pessoa. */
+  | { type: "user"; id: string; role?: string; api_token_id?: string }
   /**
    * ⚠️ `id` E `agent_id` NÃO SÃO A MESMA COISA, e confundi-los custa a atividade.
    *

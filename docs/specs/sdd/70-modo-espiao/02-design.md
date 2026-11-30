@@ -61,7 +61,15 @@ da aprovação.
 | (e) outros chamadores do `mark-read` | `grep -rnE "mark-read\|useMarkAsRead\|markConversationReadHandler"` em `app components hooks lib workers`, sem testes: **só** `hooks/inbox/useMarkAsRead.ts`, usado em `components/inbox/InboxLayout.tsx:248`, e a própria rota | Nenhum worker, MCP ou outra tela chama a rota. Mudar o comportamento dela só afeta o inbox |
 | Tipo de ator na rota | `mark-read/route.ts` monta `actor: { type: "user", id }` fixo a partir de `requireRole`; `grep Bearer` em `lib/auth/require-role.ts` não acha tratamento de token | A rota hoje só atende sessão de usuário. Mesmo assim o handler **recusa escrever** se `ctx.actor.type !== "user"` (defesa em profundidade; ex.: `_handler.ts:193` já faz essa checagem em outra função) |
 
-**Ainda não medido (continuam na T0, mas não mudam a regra):** (a) componente do cabeçalho do chat;
+**Medido na implementação (2026-11-30):** (a) o cabeçalho é `components/inbox/ConversationHeader.tsx`;
+(c) o painel deriva o filtro de `AUDIT_ACTIONS`, sem mais nada a fazer; (d) a rota `mark-read` não tem rate
+limit e continua sem; o dedupe usa `armazemDeProducao().setNx` (`lib/messaging/envio-unico-armazem.ts`);
+(f) o `ctx` de `listMessagesHandler` traz o ator, mas não o papel na rota (passou a mandar), e o token MCP
+chegava como `user` com o id do token: ganhou `api_token_id` e é auditado como token, não como pessoa;
+(g) o helper é `tests/invariants/gov-helpers.ts`. **Consequência fora do texto:** em
+`expediente-na-tela.spec.ts` a conversa é sem dono, então o contador agora continua (Q2).
+
+**Lista original:** (a) componente do cabeçalho do chat;
 (c) o que o painel de auditoria exige para a ação nova; (d) helper de rate limit; (f) se
 `listMessagesHandler` recebe o ator no `ctx` (decide o ponto de auditoria da §2.3).
 

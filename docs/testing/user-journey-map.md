@@ -2041,3 +2041,19 @@ classe `Notification` e dispararia o `onclick` real do produto); a acessibilidad
 (só por papéis/ARIA nos testes unitários); a tela em **espanhol** pelo browser (o guarda de i18n cobre as
 chaves). **Visível na evidência:** a nota salva mostra o `@<user_id>` cru no `NoteCard` — é o custo da Q1
 (o id é o único token inequívoco), e destacar a menção no cartão ficou fora de escopo (Q4).
+
+## J24 — Gestor acompanha a conversa de outro sem zerar as não lidas `[P1]` (2026-11-30)
+
+**Por que importa:** o contador é como o atendente sabe que há cliente esperando. Até a #70, quem abria a
+conversa o zerava, inclusive um gestor que só olhava.
+
+**Onde:** Inbox › conversa de outro atendente (selo "Conversa de <nome>" no cabeçalho).
+
+Spec: `tests/e2e/modo-espiao.spec.ts`. **Ainda não executada localmente**; a primeira execução é no CI.
+
+| # | Caso | Resultado |
+|---|---|---|
+| J24.1 | A gerente abre a conversa do atendente: vê o selo, nenhum `mark-read` sai e o contador segue 3 | NÃO EXECUTADO |
+| J24.2 | A leitura dela gera 1 linha `conversation.spy_viewed`, e reler na janela não soma | NÃO EXECUTADO |
+| J24.3 | O titular abre: sem selo, e o contador zera | NÃO EXECUTADO |
+| J24.4 | A gerente vira titular: o selo some e o contador volta a zerar para ela | NÃO EXECUTADO |

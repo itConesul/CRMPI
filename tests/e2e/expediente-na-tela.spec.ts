@@ -214,13 +214,9 @@ test.describe("expediente na tela do atendente", () => {
     expect(resposta.status(), "mark-read é isento do gate de expediente").toBe(200);
     expect(respostas.map((x) => x.codigo)).not.toContain("OUT_OF_WORK_HOURS");
 
-    // E o efeito é real: o contador zerou no banco.
-    await expect
-      .poll(async () => {
-        const { data } = await admin.from("conversations").select("unread_count_for_assignee").eq("id", conversationId).single();
-        return (data as { unread_count_for_assignee: number } | null)?.unread_count_for_assignee;
-      }, { timeout: 15_000 })
-      .toBe(0);
+    // A conversa é SEM DONO, e desde a #70 (Q2) ninguém zera o contador dela até alguém assumir.
+    const { data: depois } = await admin.from("conversations").select("unread_count_for_assignee").eq("id", conversationId).single();
+    expect((depois as { unread_count_for_assignee: number } | null)?.unread_count_for_assignee).toBe(1);
 
     // Enquanto isso o resto continua travado: a leitura abriu, a escrita ao cliente não.
     await expect(page.getByTestId("composer-barrado-por-expediente")).toBeVisible();

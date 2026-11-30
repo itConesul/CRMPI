@@ -57,7 +57,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       supabase,
       {
         organization_id: activeOrg.orgId,
-        actor: { type: "user", id: user.id },
+        // O papel decide a auditoria de leitura da conversa de outro (#70).
+        actor: { type: "user", id: user.id, role: activeOrg.role },
         requestId,
         idioma: authUser?.idioma,
       },

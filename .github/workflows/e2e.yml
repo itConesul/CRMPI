@@ -604,6 +604,7 @@ jobs:
         funil-cor-das-colunas.spec.ts
         nota-mencao.spec.ts
         contato-excluir-so-manager.spec.ts
+        modo-espiao.spec.ts
 
       FORA_DO_CI: >-
         vps-fresh-onboarding.spec.ts
