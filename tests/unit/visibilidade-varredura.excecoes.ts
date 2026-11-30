@@ -1,0 +1,134 @@
+/**
+ * A LISTA DE EXCEÇÕES da varredura de visibilidade (T3.4 da #67, `02-design.md` §2.7 e Q-2).
+ *
+ * **Nasce completa e justificada por categoria, e só encolhe.** A tarefa pedia "lista vazia", e a leitura literal é
+ * impossível: medido, ~108 arquivos já leem tabela protegida sem passar pela função. O que "só encolhe" quer dizer
+ * na prática é isto: `sistema` e `plataforma` são PERMANENTES e entram por glob (rota de cron nova não exige editar
+ * a lista); `pessoa`, `mcp` e `indeterminado` são DÍVIDA, entram por ARQUIVO, e o teste compara a contagem com um
+ * TETO gravado, reprovando tanto se ela passar dele quanto se cair abaixo sem o teto ser reduzido.
+ *
+ * Para tirar uma linha: migre o arquivo (T3.5/T3.6), apague a entrada e BAIXE o teto no mesmo commit.
+ * Para acrescentar: não acrescente. Um arquivo novo que lê conversa tem de usar `lib/visibilidade/`.
+ *
+ * Medido em `55991ea` (develop, 2026-11-30). A contagem de chamadas está em `05-revisao.md`.
+ */
+
+export type Categoria = "sistema" | "plataforma" | "pessoa" | "mcp" | "indeterminado";
+
+export interface EntradaPorArquivo {
+  arquivo: string;
+  categoria: Exclude<Categoria, "plataforma"> | "plataforma";
+  /** Por que o arquivo está aqui. Obrigatório. */
+  motivo: string;
+  /** Quem tira a linha da lista (a tarefa que a migra). Obrigatório para a dívida. */
+  destino?: string;
+}
+
+export interface EntradaPorGlob {
+  /** Prefixo de diretório (termina em `/`) ou arquivo único. */
+  prefixo: string;
+  categoria: "sistema" | "plataforma";
+  motivo: string;
+}
+
+/** Permanentes. Entram por prefixo; o arquivo NÃO pode autenticar pessoa (`requireRole`/`loadAuthUser`), ver o teste. */
+export const GLOBS: readonly EntradaPorGlob[] = [
+  { prefixo: "app/api/v1/cron/", categoria: "sistema", motivo: "cron: processo sem pessoa, autenticado por segredo" },
+  { prefixo: "app/api/v1/webhooks/", categoria: "sistema", motivo: "webhook: processo sem pessoa, autenticado por assinatura ou token de caminho" },
+  { prefixo: "workers/", categoria: "sistema", motivo: "worker: processo sem pessoa" },
+  { prefixo: "lib/agent-engine/", categoria: "sistema", motivo: "motor do agente: roda por evento, sem pessoa" },
+  { prefixo: "lib/followup/", categoria: "sistema", motivo: "motor de follow-up: roda por cron e por evento (a exceção que serve pessoa está por arquivo)" },
+  { prefixo: "lib/ai/dispatcher/", categoria: "sistema", motivo: "despachante de IA: roda por evento, sem pessoa" },
+  { prefixo: "lib/ai/runtime/", categoria: "sistema", motivo: "runtime do agente: roda por evento, sem pessoa" },
+  { prefixo: "lib/ai/handoff/", categoria: "sistema", motivo: "orquestrador de handoff: roda no turno do agente, sem pessoa" },
+  { prefixo: "lib/ai/rag/ingest/", categoria: "sistema", motivo: "ingestão de RAG: processo sem pessoa" },
+  { prefixo: "lib/routing/", categoria: "sistema", motivo: "roteamento/distribuição: worker, sem pessoa" },
+  { prefixo: "lib/relogio/", categoria: "sistema", motivo: "relógio de lembretes: roda por cron" },
+  { prefixo: "lib/waha/", categoria: "sistema", motivo: "ingestão do WhatsApp: webhook, sem pessoa" },
+  { prefixo: "lib/escalacao/", categoria: "sistema", motivo: "escalação e retomada: roda no turno do agente e por cron" },
+  { prefixo: "lib/event-log/", categoria: "sistema", motivo: "fila de eventos: consumida por worker" },
+  { prefixo: "lib/dev/", categoria: "sistema", motivo: "ferramenta de desenvolvimento local, fora do caminho de produção" },
+  { prefixo: "lib/lgpd/export-collector.ts", categoria: "sistema", motivo: "exportação do titular (LGPD), executada pelo job de LGPD; `02-design.md` §1 da T3.4 já a classificou assim" },
+  { prefixo: "app/api/v1/admin/", categoria: "plataforma", motivo: "`requirePlatformAdmin`: a função SQL já devolve `true` para platform admin" },
+];
+
+const T35 = "T3.5 (aplicar a função na rota de pessoa)";
+const T36 = "T3.6 (MCP, com spec própria)";
+const CHAMADOR = "classificar o chamador: quem passa o client decide se é pessoa, sistema ou MCP";
+
+/** DÍVIDA. Por arquivo. Só diminui. */
+export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
+  // ── pessoa: rota que serve uma pessoa com client admin. A T3.5 classifica por CHAMADA e migra o que lê.
+  ...[
+    "app/api/v1/agenda/agendamentos/[id]/route.ts",
+    "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts",
+    "app/api/v1/ai/budget/route.ts",
+    "app/api/v1/ai/evolution/route.ts",
+    "app/api/v1/ai/inbox/[id]/route.ts",
+    "app/api/v1/ai/inbox/resolve-all/route.ts",
+    "app/api/v1/ai/inbox/route.ts",
+    "app/api/v1/ai/operator-metrics/route.ts",
+    "app/api/v1/ai/usage/route.ts",
+    "app/api/v1/automation-rules/runs/[runId]/resend/route.ts",
+    "app/api/v1/channel-sessions/[id]/route.ts",
+    "app/api/v1/demandas/[id]/route.ts",
+  ].map((arquivo): EntradaPorArquivo => ({
+    arquivo,
+    categoria: "pessoa",
+    motivo: "rota que serve uma pessoa e lê tabela protegida com client admin (ou com tabela em variável)",
+    destino: T35,
+  })),
+
+  // ── mcp: handlers e ferramentas que o MCP chama. O token não tem usuário nem setor (F1).
+  ...[
+    "app/api/v1/contacts/_handler.ts",
+    "app/api/v1/conversations/_handler.ts",
+    "app/api/v1/leads/_handler.ts",
+    "app/api/v1/messages/_handler.ts",
+    "lib/mcp/tools/governance.ts",
+    "lib/mcp/tools/handoff.ts",
+  ].map((arquivo): EntradaPorArquivo => ({
+    arquivo,
+    categoria: "mcp",
+    motivo: "compartilhado com o MCP, e o token não tem usuário nem setor (decisão F1 da #67)",
+    destino: T36,
+  })),
+
+  // ── indeterminado: o client chega por parâmetro (ou é criado no arquivo, sem se saber quem chama). NÃO é seguro.
+  ...[
+    "app/api/v1/agenda/agendamentos/_handler.ts",
+    "lib/agenda/consulta.ts",
+    "lib/agenda/google/calendar-executor.ts",
+    "lib/agenda/protecao-followup.ts",
+    "lib/ai/budget/check.ts",
+    "lib/ai/elegibilidade/consulta-pg.ts",
+    "lib/ai/elegibilidade/consulta-supabase.ts",
+    "lib/ai/inbox-destino.ts",
+    "lib/atendimento/aviso-caso-obsoleto.ts",
+    "lib/atendimento/origem-automacao.ts",
+    "lib/atendimento/origem-mensagem.ts",
+    "lib/automation/desfecho-do-envio.ts",
+    "lib/channels/meta/ingest.ts",
+    "lib/channels/zernio/avisos.ts",
+    "lib/channels/zernio/ingest.ts",
+    "lib/contacts/proposta-de-dado.ts",
+    "lib/followup/intervencao.ts",
+    "lib/leads/radar-de-risco.ts",
+    "lib/leads/reactivation.ts",
+    "lib/leads/risk-seed.ts",
+    "lib/leads/score-writer.ts",
+    "lib/lgpd/cascata.ts",
+    "lib/operacao/marcadores-e-time.ts",
+  ].map((arquivo): EntradaPorArquivo => ({
+    arquivo,
+    categoria: "indeterminado",
+    motivo: "client por parâmetro (ou criado no arquivo): o AST local não resolve quem chama",
+    destino: CHAMADOR,
+  })),
+];
+
+/**
+ * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
+ * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
+ */
+export const TETO = { pessoa: 12, mcp: 6, indeterminado: 23 } as const;
