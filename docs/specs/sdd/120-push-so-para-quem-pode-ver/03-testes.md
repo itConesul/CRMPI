@@ -3,13 +3,14 @@
 ## Matriz de aceite
 | Critério | Prova | Tipo | Arquivo / comando | Evidência |
 |---|---|---|---|---|
-| CA-1 | 5 assinantes (dono da conversa, outro `agent` em `own`, `manager`, `viewer`, membro **revogado**): o conjunto devolvido por `destinatariosDeMensagem` é exatamente o de quem vê **e** está ativo. Fase A: filtra ativos (revogado fora). Fase B: filtra visibilidade com `podeVerConversa`. O handler envia **só** a esse conjunto | unit com cliente falso | `lib/notifications/destinatarios.test.ts` (a criar), `lib/notifications/push.handler.test.ts` (existe) | a preencher |
+| CA-1 | 5 assinantes (dono da conversa, outro `agent` em `own`, `manager`, `viewer`, membro **revogado**): o conjunto devolvido por `destinatariosDeMensagem` é exatamente o de quem vê **e** está ativo, **para a conversa com dono em `own`**. Esperado: **Fase A** (só ativos) = dono, outro `agent`, `manager`, `viewer`. **Fase B, interruptor desligado** = dono, `manager`, `viewer`. **Fase B, interruptor ligado**, conversa sem setor = o mesmo; conversa de um setor a que o `viewer` não pertence = dono e `manager`. O revogado não está em nenhum. O `viewer` **recebe** (é o que a regra de hoje faz) e o teste o afirma, para que ninguém o "conserte" sem decisão de produto. O handler envia **só** a esse conjunto | unit com cliente falso | `lib/notifications/destinatarios.test.ts` (a criar), `lib/notifications/push.handler.test.ts` (existe) | a preencher |
 | CA-2 | Menção a `viewer` → zero envios; a `agent` que **não** vê a conversa → zero (Fase B); a `agent` que vê → um envio; a membro revogado → zero | unit | `lib/notifications/destinatarios.test.ts`, `lib/notifications/push.handler.test.ts` | a preencher |
 | CA-3 | `emitirMencoesDaNota` não chama a RPC de emissão para `viewer`, e continua chamando para `agent`+ ativo. O teste falha se o emissor voltar a ler só `user_id` | unit com cliente falso | `app/api/v1/conversations/[id]/notes/route.test.ts` (**não existe, a criar**) | a preencher |
 | CA-4 | A revogação apaga as inscrições do usuário **na organização revogada** e **não** as da mesma pessoa em outra organização, nem as de outro usuário | unit com cliente falso | `app/api/v1/team/[user_id]/revoke/route.test.ts` (**não existe, a criar**) | a preencher |
 | CA-5 | Conversa inexistente; erro de leitura da conversa, do contexto, dos atores ou dos membros; ator sem papel: **zero** envios, e o log tem ids e contagens, **nunca** o texto da mensagem nem da nota (o teste procura o `body_preview` no que o logger recebeu) | unit | `lib/notifications/destinatarios.test.ts`, `lib/notifications/push.handler.test.ts` | a preencher |
 | CA-6 | Contra um **receiver HTTPS real** (o serviço de push de mentira), os `endpoint`s que recebem a requisição são **exatamente** os de CA-1, e o do revogado não recebe | e2e (dreno do `event_log`) | `tests/e2e/push-so-para-quem-pode-ver.spec.ts` (a criar; **viável só se a T0 passar**) | a preencher |
 | CA-7 | O JSON do payload enviado é **idêntico** ao de hoje (mesmas chaves, mesmo corte em 140) para mensagem e para menção | unit | `lib/notifications/push_payload.test.ts` (existe), `lib/notifications/push.handler.test.ts` | a preencher |
+| CA-8 | Para cada um de `lead.assigned`, `lead.won` e `lead.lost`: com o destinatário (`to_user_id` ou dono do lead) **revogado** ou ausente de `user_organizations`, o handler faz **zero** envios (`webpush.sendNotification` não é chamado); com ele ativo, **um**. `enviarPushAoUsuario` testada também **direto**, porque é ela que carrega a checagem de membro ativo | unit com cliente falso | `lib/notifications/push.handler.test.ts` (existe), `lib/notifications/web_push.test.ts` (**não existe, a criar**) | a preencher |
 
 Tipos: `unit` (`pnpm test:unit`, **sem caminho**) · `e2e` (`pnpm test:e2e`, com o dev server) · `revisão`.
 
@@ -34,6 +35,8 @@ Cada teste é visto **vermelho pelo motivo certo** antes do código, e **sabotad
 - **CA-3:** o emissor volta a ler só `user_id` → o `viewer` recebe a RPC e o teste reprova.
 - **CA-4:** o `delete` perde o filtro de `organization_id` → apaga a inscrição da outra organização e o teste reprova.
 - **CA-5:** trocar falha fechada por "na dúvida, envia" → zero envios deixa de valer e o teste reprova.
+- **CA-8:** `enviarPushAoUsuario` volta a listar só por `organization_id` e `user_id`, sem conferir `revoked_at is null` → o dono
+  revogado recebe o `lead.won` e o teste reprova (um teste por evento, para que a sabotagem pegue os três).
 - **CA-6:** o handler volta a enviar à organização inteira → o receiver recebe o endpoint do revogado e a spec reprova.
 
 ## Prova do alvo (medição, não teste)

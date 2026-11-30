@@ -23,7 +23,10 @@ Cada resposta entra aqui, com o link de onde veio.
 
 | Data | Quem | Ponto | Como foi atendido |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-30 | Sciuba (review de `aff0d50`, #159) | R-6 incorreto: `fn_can_view_conversation` também devolve `true` ao `viewer` | R-6 reescrito (02-design): conversa sem dono em `own` é visível a `viewer`+, e o `viewer` recebe o push. Conferido em `supabase/baseline.sql:5522-5541` |
+| 2026-11-30 | Sciuba | CA-1 sem o resultado esperado | CA-1 (01-requisitos e 03-testes) traz o conjunto esperado: Fase A, Fase B com o interruptor desligado, e ligado com e sem setor. O `viewer` recebe e o teste o afirma. Derivado da tabela de verdade de `67-t3-4-filtro-de-setor-no-servidor/02-design.md` §2.2; **nenhum push foi disparado** |
+| 2026-11-30 | Sciuba | RF-3 sem prova para `lead.*` | CA-8 novo (01-requisitos, 03-testes), com sabotagem própria, ligado a T1 e T2 de `04-tarefas.md`. Caminho: `enviarPushAoUsuario` (`lib/notifications/web_push.ts:75`), usado por `lead.assigned`/`won`/`lost` e pela menção |
+| 2026-11-30 | Sciuba | §1 e R-1 chamam o #153 de "em revisão" | §1 e R-1 passam a dizer: spec aprovada e mergeada em 2026-11-27, **código da T3.4 ainda não existe** |
 
 ## Medições de pré-implementação
 - **T0 (sonda do receiver HTTPS):** a preencher. Se falhar, registrar aqui o **NÃO PROVADO** de CA-6.

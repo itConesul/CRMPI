@@ -34,20 +34,21 @@ A prova de cada um está em [`03-testes.md`](03-testes.md).
 
 | ID | Critério | Cobre |
 |---|---|---|
-| CA-1 | Com 5 inscritos (dono da conversa, outro `agent` em modo `own`, `manager`, `viewer`, membro **revogado**), o push de `message.received` chega **só** a quem vê a conversa e está ativo | RF-1, RF-3 |
+| CA-1 | Com 5 inscritos (dono da conversa, outro `agent` em modo `own`, `manager`, `viewer`, membro **revogado**), o push de `message.received` chega **só** a quem vê a conversa e está ativo. **O `viewer` recebe, com o texto e o nome do contato**: o banco o deixa ver toda conversa (`fn_can_view_conversation`), e RF-6 proíbe inventar regra. Conjunto esperado, para uma conversa **com dono** em `own`: **Fase A** (só ativos): dono, outro `agent`, `manager`, `viewer`. **Fase B, interruptor de setor desligado** (padrão): dono, `manager`, `viewer`. **Fase B, interruptor ligado**, conversa **sem** setor: igual ao desligado; conversa **de um setor** a que o `viewer` não pertence: dono e `manager` (o `viewer` sai). O revogado não está em nenhum | RF-1, RF-3, RF-6 |
 | CA-2 | Mencionar um `viewer`, ou um `agent` que não vê a conversa, **não** gera push; um `agent` que vê gera | RF-2 |
 | CA-3 | O emissor não grava `user.mentioned` para `viewer` | RF-4 |
 | CA-4 | Revogar o membro apaga as inscrições dele naquela organização e **não** as de outra organização | RF-7 |
 | CA-5 | Conversa inexistente, falha de leitura ou ator sem papel: **zero** envios e um log sem texto de mensagem | RF-5 |
 | CA-6 | Contra um **receiver HTTPS real**, os endpoints que recebem a requisição são exatamente os de CA-1 | RF-1, RF-3 |
 | CA-7 | O JSON do payload enviado a quem recebe é **idêntico** ao de hoje (mesmas chaves e mesma regra de corte em 140) | RNF-2 |
+| CA-8 | `lead.assigned`, `lead.won` e `lead.lost` para um **membro revogado** (ou ausente de `user_organizations`) geram **zero** envios, pelo caminho de `enviarPushAoUsuario`; para membro ativo, **um** | RF-3 |
 
 ## Fora de escopo
 - **Mudar quem recebe além de "quem pode ver"** (por exemplo, avisar só o dono): é decisão de produto.
 - **O destino da inscrição (`endpoint`)**: ver "Achado fora de escopo" em `02-design.md` §1. A rota aceita **qualquer URL**, e
   o servidor faz um POST HTTPS a ela. Recomendo issue própria (Q-6).
 - `lead.assigned`, `lead.won`, `lead.lost`: vão a **um** usuário (o dono ou o atribuído), com o título do lead. A única mudança
-  aqui é RF-3 (membro revogado).
+  aqui é RF-3 (membro revogado), **provada em CA-8**.
 - A notificação **dentro do app** (`emit.ts`, `deliver.ts`): passa pela RLS (Realtime), que já filtra por visibilidade.
 - A UX de assinar o push, e o canal de e-mail da #128.
 - O interruptor de setor e a RLS (T4b): quando ele for ligado, esta spec já usa a decisão compartilhada, sem mudar.

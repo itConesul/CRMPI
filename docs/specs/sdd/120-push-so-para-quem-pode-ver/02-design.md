@@ -22,7 +22,7 @@
 | Quem mais toca a inscrição | `git grep push_subscriptions` | Só a rota de inscrição, `web_push.ts` e os tipos gerados. Nenhum gatilho no baseline fora da definição da tabela |
 | VAPID | `lib/env.ts:341-342`, `lib/notifications/vapid.ts:3-5`, `setup-kit/install.sh:1684-1685` | Opcional, padrão **vazio**. Sem as chaves o push **não sai** e a rota de inscrição responde 503 |
 | Visibilidade de conversa | `supabase/baseline.sql:5522` (`fn_can_view_conversation`) | Só em SQL e **usa `auth.uid()`**: como `service_role` devolve `false` para tudo (medido na spec da T3.4). Não serve a este envio |
-| Decisão de visibilidade compartilhada | **ainda não existe**: proposta no PR #153 (`podeVerConversa`, `carregarContexto`, `carregarAtores`) | É a dependência da **Fase B** (§2.1) |
+| Decisão de visibilidade compartilhada | **especificada e aprovada** (`docs/specs/sdd/67-t3-4-filtro-de-setor-no-servidor/`, #153 mergeado em 2026-11-27); **o código ainda não existe**: `podeVerConversa`, `carregarContexto` e `carregarAtores` são contrato, não função | É a dependência da **Fase B** (§2.1) |
 
 Para reproduzir (rode, não confie neste texto):
 ```bash
@@ -60,7 +60,7 @@ e quem decide a lista é um módulo próprio de destinatários.
 - **Fase A, sem dependência da T3.4:** **membro ativo**. Fecha o D3 (revogado) e dá o papel a quem precisa (a menção exige
   `agent`+). Pode ser mergeada **antes** de a T3.4 existir.
 - **Fase B, depois do código da T3.4:** **visibilidade da conversa**. Fecha o D1 e a parte conversa do D2. Usa
-  `carregarContexto`, `carregarAtores` e `podeVerConversa`. Se o contrato da T3.4 mudar no review do #153, só a Fase B muda.
+  `carregarContexto`, `carregarAtores` e `podeVerConversa`. Se o contrato da T3.4 mudar ao ser implementado, só a Fase B muda.
 
 A divisão importa porque o D3 é um defeito real **hoje**, que não precisa esperar a decisão de visibilidade.
 
@@ -173,9 +173,9 @@ export async function podeReceberMencao(
 ## 7. Riscos
 | # | Risco | Mitigação |
 |---|---|---|
-| R-1 | A Fase B depende do contrato da T3.4, ainda em revisão (#153) | A Fase A não depende; se o contrato mudar, só a Fase B muda |
+| R-1 | A Fase B depende do contrato da T3.4: a spec foi **aprovada e mergeada em 2026-11-27** (#153), mas o **código da T3.4 ainda não existe** (`podeVerConversa` etc. só estão especificados) | A Fase A não depende; se o contrato mudar ao ser implementado, só a Fase B muda |
 | R-2 | Quem hoje recebe push de conversa que **não vê** deixa de receber (inclusive um `agent` em modo `own` com a configuração de hoje, sem o isolamento por setor ligado) | É a correção pretendida e **muda o que o operador percebe**: vai em fragmento de `.changes/` (Q-5) |
 | R-3 | Latência do handler por evento (três leituras mais as inscrições) | RNF-1: leituras em lote, uma vez por evento. **Não medido em volume** |
 | R-4 | Quem for reativado perde as inscrições e não percebe | Texto do fragmento e da tela de reativação; reassinar é uma ação do navegador (Q-3) |
 | R-5 | O emissor da menção deixa de avisar um `agent` que, por engano, perdeu papel | Fail-closed é a intenção; o log do consumidor mostra o motivo |
-| R-6 | Ninguém ser avisado de mensagem **sem dono** em modo `own` | É o comportamento da regra (RF-6): conversa sem dono em `own` só é visível a `manager`+. Se o dono do produto quiser outra regra, é decisão de produto, fora desta spec |
+| R-6 | Ninguém ser avisado de mensagem **sem dono** em modo `own` | É o comportamento da regra (RF-6): `fn_can_view_conversation` devolve `true` a `viewer`, `manager` e `admin` em **qualquer** `visibility_mode`; num `agent` que não é dono, `own` nega e `own_and_unassigned` só libera conversa sem dono. Então conversa **sem dono** em `own` é visível a `viewer`+ (e a quem for platform admin), **não** só a `manager`+, e o `viewer` **recebe** o push dela, com texto e nome do contato (com o interruptor de setor ligado, só se a conversa não tem setor ou é de um setor dele). Se o dono do produto quiser outra regra, é decisão de produto, fora desta spec |
