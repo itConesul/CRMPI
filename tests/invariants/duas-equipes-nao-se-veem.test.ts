@@ -87,6 +87,8 @@ function escreverComo(quem: Quem, dml: string): Leitura {
     const stderr = String((err as { stderr?: Buffer | string }).stderr ?? "");
     if (stderr.includes("permission denied")) return { negado: true };
     if (stderr.includes("row-level security")) return { linhas: 0 };
+    // a guarda de department_id (fn_guard_department_change, T4b) recusa com exceção própria
+    if (stderr.includes("só pode ser alterado")) return { linhas: 0 };
     throw err;
   }
 }
@@ -278,53 +280,151 @@ describe("controle: o teste CONSEGUE medir (sem isto, uma catraca verde não val
   });
 });
 
-describe("T3.7 · equipes distintas NÃO se veem — catraca até a T4b ligar a regra (RF-7, RF-8, CA-1, CA-2)", () => {
+/**
+ * UMA CATRACA POR TABELA **E POR DIREÇÃO.** A primeira versão juntava os três vazamentos (agent B → A, agent A → B,
+ * viewer A → B) num só `expect`, e ela continuava "falhando como esperado" enquanto QUALQUER um existisse: se a T4b
+ * fechasse o `agent` e esquecesse o `viewer`, o CI ficava verde e ninguém era obrigado a tirar o `.fails`
+ * (review do Sciuba no #164). Agora cada direção é um caso próprio, e cada um reprova SOZINHO quando a regra o fechar.
+ */
+const DIRECOES: Array<{ id: string; quem: Quem; le: Conversa; rotulo: string }> = [
+  { id: "agentB-A", quem: "agentB", le: "A", rotulo: "o agent do setor B não lê a linha da conversa do setor A" },
+  { id: "agentA-B", quem: "agentA", le: "B", rotulo: "o agent do setor A não lê a linha da conversa do setor B" },
+  { id: "viewerA-B", quem: "viewerA", le: "B", rotulo: "o viewer do setor A não lê a linha da conversa do setor B" },
+];
+
+/**
+ * O que o banco JÁ fecha hoje (tabela|direção). Vira `it` NORMAL: uma regra nova da T4b não pode reabri-lo sem o teste
+ * reprovar. `conversation_notes` × viewer: a policy de notas (migration 0244) é de `agent+`, então o `viewer` não lê
+ * nota nenhuma, nem a do próprio setor. É um "não vê" por papel, não por setor, e por isso já está verde.
+ */
+const JA_FECHADO = new Set<string>(["conversation_notes|viewerA-B"]);
+
+describe("T3.7 · equipes distintas NÃO se veem — uma catraca por tabela e por direção (RF-7, RF-8, CA-1, CA-2)", () => {
   for (const t of LEITURAS) {
-    // `it.fails`: hoje o agent do setor B LÊ a linha do setor A. Quando a T4b ligar a regra, esta catraca REPROVA
-    // por ter passado, e o commit da T4b tira o `.fails` desta tabela. Ver o cabeçalho do arquivo.
-    it.fails(`${t.nome}: o agent do setor B não lê a linha da conversa do setor A, nem o do A a do B, nem o viewer do A a do B`, () => {
-      const vazou: string[] = [];
-      if (viu(ler("agentB", t.nome, t.onde("A")))) vazou.push("agent do setor B leu a linha do setor A");
-      if (viu(ler("agentA", t.nome, t.onde("B")))) vazou.push("agent do setor A leu a linha do setor B");
-      if (viu(ler("viewerA", t.nome, t.onde("B")))) vazou.push("viewer do setor A leu a linha do setor B");
-      expect(vazou, `${t.nome} vaza entre setores`).toEqual([]);
-    });
+    for (const d of DIRECOES) {
+      const caso = () => expect(viu(ler(d.quem, t.nome, t.onde(d.le))), `${t.nome}: ${d.rotulo}`).toBe(false);
+      if (JA_FECHADO.has(`${t.nome}|${d.id}`)) {
+        it(`${t.nome}: ${d.rotulo} (JÁ fechado hoje; guarda normal)`, caso);
+      } else {
+        // `it.fails`: hoje esta direção VAZA. Quando a T4b a fechar, este caso REPROVA por ter passado, e o commit da
+        // T4b tira o `.fails` DELE, e só dele. Ver o cabeçalho do arquivo.
+        it.fails(`${t.nome}: ${d.rotulo}`, caso);
+      }
+    }
   }
 });
 
-describe("T3.7 · a ESCRITA também respeita o setor (RF-14) — catraca até a T4b", () => {
-  /**
-   * Hoje `messages_insert/update/delete` são só de organização (medido no baseline): o agent do setor B insere e
-   * altera mensagem em conversa do setor A. O CONTROLE positivo prova que o `insert` do teste é válido para quem
-   * TEM a conversa; sem ele, o `.fails` ficaria verde por um `insert` malformado.
-   */
-  const novaMensagem = (c: Conversa) => `insert into public.messages (id, organization_id, conversation_id, channel_session_id, contact_id, type, direction, status, body)
-    values ('${randomUUID()}', '${ORG}', '${cv(c).id}', '${CANAL}', '${cv(c).contato}', 'text', 'outbound', 'sent', 'escrita-duas-equipes')`;
+// ─── escrita (RF-14): cada catraca com o seu controle positivo, cada uma sobre linha NOVA (a anterior não é consumida) ──
+function novoContato(): string {
+  const id = randomUUID();
+  sql(`insert into public.contacts (id, organization_id, display_name) values ('${id}', '${ORG}', 'Escrita ${id.slice(0, 8)}')`);
+  return id;
+}
 
+/** Conversa NOVA no setor dado (superusuário). Cada caso de escrita usa a sua, para um `delete`/`update` não estragar o seguinte. */
+function novaConversa(setor: string | null): { id: string; contato: string } {
+  const id = randomUUID();
+  const contato = novoContato();
+  sql(`insert into public.conversations (id, organization_id, contact_id, channel_session_id, status, department_id)
+       values ('${id}', '${ORG}', '${contato}', '${CANAL}', 'open', ${setor ? `'${setor}'` : "null"})`);
+  return { id, contato };
+}
+
+function novaMensagemEm(c: { id: string; contato: string }): string {
+  const id = randomUUID();
+  sql(`insert into public.messages (id, organization_id, conversation_id, channel_session_id, contact_id, type, direction, status, body)
+       values ('${id}', '${ORG}', '${c.id}', '${CANAL}', '${c.contato}', 'text', 'outbound', 'sent', 'rf14')`);
+  return id;
+}
+
+const inserirMensagem = (c: { id: string; contato: string }) => `insert into public.messages (id, organization_id, conversation_id, channel_session_id, contact_id, type, direction, status, body)
+    values ('${randomUUID()}', '${ORG}', '${c.id}', '${CANAL}', '${c.contato}', 'text', 'outbound', 'sent', 'escrita-duas-equipes')`;
+const inserirConversa = (setor: string) => {
+  const contato = novoContato();
+  return `insert into public.conversations (id, organization_id, contact_id, channel_session_id, status, department_id)
+    values ('${randomUUID()}', '${ORG}', '${contato}', '${CANAL}', 'open', '${setor}')`;
+};
+const inserirNota = (conversaId: string) => `insert into public.conversation_notes (id, organization_id, conversation_id, body)
+    values ('${randomUUID()}', '${ORG}', '${conversaId}', 'nota de escrita')`;
+
+describe("T3.7 · a ESCRITA também respeita o setor (RF-14, §4.3) — catraca até a T4b, cada uma com o seu controle", () => {
+  // 1. INSERT de mensagem
   it("controle: o agent do setor A insere mensagem na conversa do setor A", () => {
-    expect(escreverComo("agentA", novaMensagem("A"))).toEqual({ linhas: 1 });
+    expect(escreverComo("agentA", inserirMensagem(novaConversa(DEP_A)))).toEqual({ linhas: 1 });
+  });
+  it.fails("messages INSERT: o agent do setor B NÃO insere mensagem na conversa do setor A", () => {
+    expect(viu(escreverComo("agentB", inserirMensagem(novaConversa(DEP_A))))).toBe(false);
   });
 
-  it("controle: o agent do setor A altera a mensagem da conversa do setor A", () => {
-    const r = escreverComo("agentA", `update public.messages set body = 'editada' where id = '${idDe("messages", "A")}'`);
-    expect(r).toEqual({ linhas: 1 });
+  // 2. UPDATE de mensagem
+  it("controle: o agent do setor A altera mensagem da conversa do setor A", () => {
+    const m = novaMensagemEm(novaConversa(DEP_A));
+    expect(escreverComo("agentA", `update public.messages set body = 'editada' where id = '${m}'`)).toEqual({ linhas: 1 });
+  });
+  it.fails("messages UPDATE: o agent do setor B NÃO altera mensagem da conversa do setor A", () => {
+    const m = novaMensagemEm(novaConversa(DEP_A));
+    expect(viu(escreverComo("agentB", `update public.messages set body = 'invadida' where id = '${m}'`))).toBe(false);
   });
 
-  it.fails("o agent do setor B NÃO insere mensagem na conversa do setor A", () => {
-    expect(viu(escreverComo("agentB", novaMensagem("A")))).toBe(false);
+  // 3. DELETE de mensagem
+  it("controle: o agent do setor A apaga mensagem da conversa do setor A", () => {
+    const m = novaMensagemEm(novaConversa(DEP_A));
+    expect(escreverComo("agentA", `delete from public.messages where id = '${m}'`)).toEqual({ linhas: 1 });
+  });
+  it.fails("messages DELETE: o agent do setor B NÃO apaga mensagem da conversa do setor A", () => {
+    const m = novaMensagemEm(novaConversa(DEP_A));
+    expect(viu(escreverComo("agentB", `delete from public.messages where id = '${m}'`))).toBe(false);
   });
 
-  it.fails("o agent do setor B NÃO altera a mensagem da conversa do setor A", () => {
-    const r = escreverComo("agentB", `update public.messages set body = 'invadida' where id = '${idDe("messages", "A")}'`);
-    expect(viu(r)).toBe(false);
+  // 4. UPDATE de conversa
+  it("controle: o agent do setor A altera a conversa do setor A", () => {
+    const c = novaConversa(DEP_A);
+    expect(escreverComo("agentA", `update public.conversations set status = 'open' where id = '${c.id}'`)).toEqual({ linhas: 1 });
+  });
+  it.fails("conversations UPDATE: o agent do setor B NÃO altera a conversa do setor A", () => {
+    const c = novaConversa(DEP_A);
+    expect(viu(escreverComo("agentB", `update public.conversations set status = 'open' where id = '${c.id}'`))).toBe(false);
   });
 
-  it.fails("o agent do setor B NÃO escreve nota interna na conversa do setor A", () => {
-    const r = escreverComo(
-      "agentB",
-      `insert into public.conversation_notes (id, organization_id, conversation_id, body) values ('${randomUUID()}', '${ORG}', '${cv("A").id}', 'invasão')`,
-    );
-    expect(viu(r)).toBe(false);
+  // 5. DELETE de conversa: JÁ fechado por PRIVILÉGIO (#99, migration 0240) para todo authenticated. Guarda normal.
+  it("conversations DELETE: ninguém apaga conversa pela API, nem o agent do próprio setor (#99, já fechado; guarda normal)", () => {
+    const c = novaConversa(DEP_A);
+    expect(escreverComo("agentA", `delete from public.conversations where id = '${c.id}'`)).toEqual({ negado: true });
+    expect(escreverComo("agentB", `delete from public.conversations where id = '${c.id}'`)).toEqual({ negado: true });
+  });
+
+  // 6. INSERT de conversa em setor alheio (§4.3: o WITH CHECK da policy de INSERT)
+  it("controle: o agent do setor B cria conversa no setor B", () => {
+    expect(escreverComo("agentB", inserirConversa(DEP_B))).toEqual({ linhas: 1 });
+  });
+  it.fails("conversations INSERT: o agent do setor B NÃO cria conversa no setor A", () => {
+    expect(viu(escreverComo("agentB", inserirConversa(DEP_A)))).toBe(false);
+  });
+
+  // 7. department_id: o agent não muda NEM zera o setor (a guarda aceita pelo dono em 2026-11-17); manager+ pode.
+  it("controle: o manager muda o setor de uma conversa (de A para B)", () => {
+    const c = novaConversa(DEP_A);
+    expect(escreverComo("manager", `update public.conversations set department_id = '${DEP_B}' where id = '${c.id}'`)).toEqual({ linhas: 1 });
+  });
+  it.fails("department_id MUDA: o agent NÃO troca o setor da conversa do próprio setor (de A para B)", () => {
+    const c = novaConversa(DEP_A);
+    expect(viu(escreverComo("agentA", `update public.conversations set department_id = '${DEP_B}' where id = '${c.id}'`))).toBe(false);
+  });
+  it("controle: o manager zera o setor de uma conversa", () => {
+    const c = novaConversa(DEP_A);
+    expect(escreverComo("manager", `update public.conversations set department_id = null where id = '${c.id}'`)).toEqual({ linhas: 1 });
+  });
+  it.fails("department_id ZERA: o agent NÃO zera o setor da conversa do próprio setor (o que a tornaria visível a todos)", () => {
+    const c = novaConversa(DEP_A);
+    expect(viu(escreverComo("agentA", `update public.conversations set department_id = null where id = '${c.id}'`))).toBe(false);
+  });
+
+  // 8. nota interna (o RF-14 nomeia conversations e messages; a nota é o caso da #137, mantido da versão anterior)
+  it("controle: o agent do setor A escreve nota interna na conversa do setor A", () => {
+    expect(escreverComo("agentA", inserirNota(CONVERSA.A.id))).toEqual({ linhas: 1 });
+  });
+  it.fails("conversation_notes INSERT: o agent do setor B NÃO escreve nota interna na conversa do setor A", () => {
+    expect(viu(escreverComo("agentB", inserirNota(CONVERSA.A.id)))).toBe(false);
   });
 });
 
@@ -341,6 +441,8 @@ describe("tabelas internas: o `authenticated` não tem acesso nenhum (T3.0 e T3.
 describe("o que este teste AINDA NÃO cobre (declarado, não escondido)", () => {
   it.todo("ai_reply_drafts, ai_agent_runs e followup_enrollments: a semente exige agente, versão e fluxo; entram quando houver helper de seed");
   it.todo("agent_inbox_items, lead_notes, demandas, lead_state, job_queue, crm_lead_reactivations e crm_lead_activities: não têm conversation_id (T3.3 e T3.3b); a regra delas, e a de linha sem conversa (só manager+), nasce lá");
+  it.todo("a ESCRITA nas demais tabelas do F6 (UPDATE/DELETE de nota, agent_cases, followup_enrollments…): o RF-14 nomeia só conversations e messages; as outras entram com a regra delas na T3.3b e na T4b");
+  it.todo("o INSERT de conversa por agent em visibility_mode=own (sem dono nega; com assigned_to_user_id = auth.uid() passa): §4.3 da T4b; este arquivo roda em all");
   it.todo("a leitura PELAS TELAS (e2e): precisa da tela de Departamentos (T5/T6); é a T8, não esta tarefa");
   it.todo("Realtime com transferência entre setores e o canal broadcast: é a T8 (RF-9) e a #103");
   it.todo("o MCP e as rotas com client admin: não passam pela RLS; é a T3.5 e a T3.6, vigiadas pela varredura da T3.4");
