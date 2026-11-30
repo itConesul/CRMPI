@@ -1,6 +1,8 @@
 # 05 — Revisão e aprovação
 
-## Perguntas (cada uma com a recomendação da spec; **nenhuma respondida ainda**)
+## Perguntas (cada uma com a recomendação da spec; **todas decididas pelo dono em 2026-11-30**, ver "Decisões")
+O texto das perguntas e das recomendações abaixo é o **original**. Onde o dono decidiu diferente (Q-1, Q-3), a decisão está na
+tabela "Decisões" e a spec foi ajustada a ela.
 
 | # | Pergunta | Recomendação desta spec | Por que importa |
 |---|---|---|---|
@@ -13,25 +15,38 @@
 | **Q-7** | **Um PR ou dois** (banco primeiro, depois código)? | **Dois.** O `update.sh` aplica o banco antes da imagem, e o banco novo convive com a imagem antiga (coluna nulável). Um rollback de imagem não mexe no banco | Reduz o raio de um problema de migration e de um de emissor |
 
 ## Decisões
-Cada resposta entra aqui, com o link de onde veio.
+Cada resposta entra aqui, com o link de onde veio. **Fonte de todas:** comentário do Sciuba no #158,
+https://github.com/itConesul/CRMPI/pull/158#issuecomment-7282705379 (2026-11-30, 15:15Z), relatando as decisões do dono.
 
 | Data | Pergunta | Decisão | Efeito no design | Confirmado por |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| 2026-11-30 | **Q-1** FK | **FK composta** `(conversation_id, organization_id)`. **Contra** a recomendação da spec | `unique (id, organization_id)` em `conversations`; saem a mudança em `fn_validate_activity_lead_org`, o gatilho em `UPDATE OF`, o `security definer`, o `revoke` e o R-8. RNF-1 e CA-8 voltam a "nenhum grant muda" (§2.1, §2.3) | Sciuba (relato do dono) |
+| 2026-11-30 | **Q-2** `on delete` | **`set null`**, na forma `on delete set null (conversation_id)` (pg15) | Só a forma: sem a lista de colunas o `set null` atingiria `organization_id`, que é `not null` (§2.1, CA-6) | Sciuba |
+| 2026-11-30 | **Q-3** tipos | **Os sete mais `followup_scheduled`**. **Contra** a recomendação da spec ("os sete") | Oito tipos, **seis** emissores (`schedule-followup.ts:172`). `next_action_approved`/`dismissed` ficam **fora, como pendência conhecida** (a proposta é por contato). Histórico de `followup_scheduled` fica `null` (§2.4, §2.5, R-7, R-9) | Sciuba |
+| 2026-11-30 | **Q-4** Pergunta 5 | A atividade conversacional exige a visibilidade do **lead E da conversa** | Nada nesta spec (é a T4b); só o texto "ainda sem resposta" foi corrigido | Sciuba |
+| 2026-11-30 | **Q-5** proporção sem origem | **Seguir sem medir agora, e medir antes de ligar a regra de setor** | Condição registrada em R-4 (§7). A proporção continua **não medida** | Sciuba |
+| 2026-11-30 | **Q-6** gate do emissor | Compilador + aviso em execução | Nenhum | Sciuba |
+| 2026-11-30 | **Q-7** um PR ou dois | **Dois**, banco primeiro | Nenhum (T2+T3, depois T4+T5+T6) | Sciuba |
 
 ## Comentários de review
 
 | Data | Quem | Ponto | Como foi atendido |
 |---|---|---|---|
-| 2026-11-30 | Sciuba (review de `03e300e`, #158) | §2.3: o gatilho sem `security definer` recusa a atividade de quem acabou de transferir e já não vê a conversa; perde-se a linha | Função passa a `security definer` com `revoke execute ... from public, anon, authenticated` (02-design §2.3, RNF-1, CA-8). **Medido pelo revisor** (insert recusado com a coluna, passa com `definer`); o `revoke` **não foi testado** por ele nem por mim: é a T1 |
-| 2026-11-30 | Sciuba | CA-5 sem o caso de quem não vê a conversa | CA-5 ganha o caso como `authenticated` com sessão real, para a transferência e para o `release`, e a sabotagem "tirar o `security definer`" (03-testes). Cliente falso ou sem sessão não pega isso |
+| 2026-11-30 | Sciuba (review de `03e300e`, #158) | §2.3: o gatilho sem `security definer` recusa a atividade de quem acabou de transferir e já não vê a conversa; perde-se a linha | Função passa a `security definer` com `revoke execute ... from public, anon, authenticated` (02-design §2.3, RNF-1, CA-8). **Medido pelo revisor** (insert recusado com a coluna, passa com `definer`); o `revoke` **não foi testado** por ele nem por mim: é a T1. **Superado pela Q-1 (FK composta); ver o comentário de 15:15Z abaixo** |
+| 2026-11-30 | Sciuba | CA-5 sem o caso de quem não vê a conversa | CA-5 ganha o caso como `authenticated` com sessão real, para a transferência e para o `release`, e a sabotagem "tirar o `security definer`" (03-testes). Cliente falso ou sem sessão não pega isso. **O caso permanece, como regressão; a sabotagem do `definer` saiu** |
 | 2026-11-30 | Sciuba | A próxima migration é a `0245`; reconferir as linhas do `baseline.sql` | `0245` em 02-design, 04-tarefas e na tabela da T3.3. Linhas citadas **reconferidas**: o diff da `develop` desde `03e300e` só acrescenta ao fim do baseline (a partir da 23998) |
-| 2026-11-30 | (autor) | Efeito colateral do `definer`: a consulta ao lead também deixa de passar pela RLS | R-8 em 02-design; o caso entra na T1 e o resultado é **registrado**. Não medido |
+| 2026-11-30 | (autor) | Efeito colateral do `definer`: a consulta ao lead também deixa de passar pela RLS | R-8 em 02-design; o caso entra na T1 e o resultado é **registrado**. Não medido. **Superado em seguida pela Q-1: R-8 removido** |
+| 2026-11-30 | Sciuba (comentário de 15:15Z, sobre `7fa81ab`) | Com a Q-1 (FK composta), o `security definer` e o `revoke` deixam de ser necessários; **o pedido original foi dele e não considerou essa alternativa**. Q-3 acrescenta `followup_scheduled` | **Atendido**: §2.1 e §2.3 reescritos, `definer`, `revoke`, gatilho, R-8 e a sabotagem do `definer` removidos, RNF-1 e CA-8 revertidos; oito tipos e seis emissores em toda a spec; Q-5 em R-4. CA-5 com sessão real **mantido como regressão**. Ver "Decisões" |
+| 2026-11-30 | (autor) | `lib/followup/retorno-crm.ts:392` também grava `followup_scheduled`, por outro caminho (`registraAtividade`) | **Não estava na decisão.** Registrado em §2.5 e R-9; a **T0 confere** e a spec **volta ao revisor** se ele entrar. Não decidi por ele |
 
 ## Medições de pré-implementação
-- **T0:** a preencher (payload dos tipos fora dos sete; contagem por situação de origem no banco de desenvolvimento;
-  emissores que não chamam `registraFalhaDeAtividade`). **Ambiente de desenvolvimento, nunca proporção de produção.**
+- **O revisor mediu** (comentário de 15:15Z), num `pg15` descartável com a FK composta: a linha da transferência grava como
+  `authenticated` que não vê a conversa; conversa de outra organização é recusada; apagar a conversa deixa a atividade com
+  `conversation_id` nulo e a organização intacta. **Não mediu**: o tempo do índice em volume e o modo update. Por leitura, ele
+  classificou `followup_scheduled`, `send_vetoed`, `promise_unowned`, `next_action_*` e `note`; **os demais tipos ninguém olhou**.
+- **T0:** a preencher (payload dos tipos que ninguém leu; o chamador de `schedule-followup` e o `retorno-crm.ts:392`;
+  contagem por situação de origem no banco de desenvolvimento; emissores que não chamam `registraFalhaDeAtividade`). **Ambiente de desenvolvimento, nunca proporção de produção.**
 
 ## Aprovação
 - [ ] **Spec aprovada por:** (revisor), em (data) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
-- [ ] **Q-1 a Q-7** respondidas e registradas acima
+- [x] **Q-1 a Q-7** respondidas e registradas acima (2026-11-30, pelo comentário do Sciuba)

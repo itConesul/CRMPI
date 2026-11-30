@@ -6,10 +6,10 @@
 **Medido em:** `a28f695` (develop, 2026-11-30)
 
 ## Resumo
-A linha do tempo do lead (`crm_lead_activities`) guarda, em sete tipos, conteúdo **de conversa** (o que a IA extraiu do
-atendimento, a passagem para humano, assumir, transferir, liberar e pausar a IA), mas **não diz de qual conversa a linha
+A linha do tempo do lead (`crm_lead_activities`) guarda, em oito tipos, conteúdo **de conversa** (o que a IA extraiu do
+atendimento, a passagem para humano, assumir, transferir, liberar e pausar a IA, e o retorno que a IA agenda), mas **não diz de qual conversa a linha
 veio**. Sem isso, a RLS da T4b não tem como esconder a atividade de quem não vê a conversa. Esta tarefa **só grava**: uma
-coluna `conversation_id` nulável, o backfill do histórico, e os cinco emissores passando a preenchê-la. **A regra que lê a
+coluna `conversation_id` nulável com **FK composta** `(conversation_id, organization_id)`, o backfill do histórico, e os seis emissores passando a preenchê-la. **A regra que lê a
 coluna é da T4b.** Linha cuja origem não se identifica fica `null`, e a regra do dono a dá só a `manager`+.
 
 É a **única migration 🔒 da T3 que não depende de uma pergunta aberta** (P-B..P-E são das outras tabelas, T3.3b).
@@ -30,7 +30,7 @@ coluna é da T4b.** Linha cuja origem não se identifica fica `null`, e a regra 
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] As perguntas Q-1 a Q-7 respondidas e registradas em `05-revisao.md`
+- [x] As perguntas Q-1 a Q-7 respondidas e registradas em `05-revisao.md`
 - [ ] Revisor registrou a aprovação em `05-revisao.md`
 
 **Nenhum código nem migration é escrito antes da aprovação.** O PR de código cita esta spec e segue `04-tarefas.md`.
