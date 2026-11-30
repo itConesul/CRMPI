@@ -289,7 +289,7 @@ describe("CA-4 (SQL) · total e página saem da consulta já filtrada", () => {
       execute vis_total(${valores});
       select count(*) from public.conversations where organization_id = '${ORG}';
     `);
-    const [filtrado, semFiltro] = out.split("\n").filter((l) => /^\d+$/.test(l)).map(Number);
+    const [filtrado, semFiltro] = out.split("\n").filter((l) => /^\d+$/.test(l)).map(Number) as [number, number];
     expect(filtrado).toBe(esperado);
     expect(semFiltro).toBe(9);
     expect(filtrado).toBeLessThan(semFiltro);

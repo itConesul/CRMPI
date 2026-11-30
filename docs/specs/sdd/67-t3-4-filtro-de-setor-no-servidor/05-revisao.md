@@ -34,6 +34,52 @@ decisões do dono do produto nas Q-4 e Q-5 e **concorda com a recomendação da 
 | idem | idem | **2.** A regra da varredura (§2.7) não cobre nome de tabela em variável (`.from(tabela)`, como o `ai/evolution`), e o R-2 prometia "string em qualquer posição" sem a regra e sem teste. Definir o que acontece, ter o caso sintético na CA-6; o mesmo para a leitura embutida | §2.7 reescrita com **as quatro formas de leitura**: `.from(<variável>)` com admin **reprova como `indeterminado-tabela`** (medido: **8 chamadas em 7 arquivos**, listadas), leitura embutida acusada (medido: 2), `.storage.from(bucket)` excluído, e a varredura passa a ser **só de leitura**. A CA-6 ganhou **um caso sintético por forma** (a a i), inclusive o helper `ler("event_log", …)` do `ai/evolution`. O R-2 foi corrigido e diz que a primeira versão prometia sem cumprir |
 | idem | idem | Q-4 e Q-5 respondidas pelo dono | Registradas acima. A Q-5 mudou a ordem em `04-tarefas.md`: **o push vem antes da T3.5** |
 
+## Medições da implementação (PR de código, medido em `55991ea`, 2026-11-30)
+
+**T0 — sonda do filtro PostgREST por recurso embutido (R-5). Resultado: a sintaxe PASSA.** Contra o PostgREST do
+Supabase local de desenvolvimento (só leitura; 39 conversas, 54 mensagens), a partir de `messages` com
+`conversations!inner(id)`: o `or` no recurso embutido (`conversations.or=(…)`) aceitou `and(...)` aninhado, `or(...)`
+aninhado e `department_id.in.(…)`, e o filtro impossível `and(a.is.null,a.not.is.null)` devolveu 0 linhas. As seis
+consultas concordaram com o SQL. **Limites, declarados:** (1) o banco de dev não tem nenhuma conversa com setor e só uma
+com dono (sem mensagens), então as consultas que **discriminam** são poucas (o `or` que exclui por dono ou por setor);
+(2) **o desempenho com volume NÃO foi medido** (39 conversas); (3) a sonda não usou o `supabase-js`, só HTTP. O
+renderizador PostgREST **fica na tarefa**, e a CA-3 continua dizendo que ponta a ponta é da T3.5 com uma rota real.
+
+**T5 — o que a varredura acusa na árvore real (por chamada, `app/`, `lib/`, `workers/`):** 255 chamadas em 108 arquivos:
+`admin` 66, `indeterminado` 108, `pg` 73, `embutida` 4, `indeterminado-tabela` 4. Por categoria da lista de exceções:
+**plataforma** 6 arquivos; **sistema** por prefixo (cron, webhooks, workers, motor do agente, follow-up, roteamento e
+mais 9 diretórios); **pessoa 12**, **mcp 6** e **indeterminado 23** por arquivo (o teto). A lista **não nasce vazia**
+(Q-2). Para reproduzir: `pnpm exec vitest run tests/unit/visibilidade-varredura.test.ts`.
+
+**Onde a medição diverge da spec (e por quê):**
+- `.from(<variável>)` com admin: a spec mediu **8 chamadas em 7 arquivos** por `grep`, **sem separar leitura de escrita**.
+  A varredura acusa **4**, porque `add-tag`, `web_push` e `apagar-dados-operacionais` só **escrevem** (`update`/`delete`
+  sem `select`), e a varredura é só de leitura (§2.7).
+- Leitura embutida: a spec mediu **2**; a varredura acha **4 chamadas em 3 arquivos**. A nova é
+  `lib/followup/silence-sweep.ts:208` (duas chamadas), que o `grep` da spec não pegava. Está sob o prefixo `sistema`
+  (`lib/followup/`).
+- `indeterminado`: a spec estimou 38 arquivos por marca; a varredura dá **44** com o client por parâmetro ou por
+  contexto (`ctx.supabase`, `client`), mais os de `pg`. Heurística declarada no analisador: o nome `admin` indica admin.
+
+## Desvios da spec (cada um escolhido, nenhum silencioso)
+1. **Paridade com o interruptor de setor LIGADO não é contra o SQL.** `fn_can_view_conversation` ainda tem dois
+   argumentos e não conhece o setor; a T4b a reescreve. As células com setor ligado são provadas pela tabela de casos
+   (`regra.test.ts`) e pelo **fragmento SQL contra um conjunto semeado** (`visibilidade-ts-igual-sql.test.ts`). Um guarda de
+   `pronargs` reprova quando a assinatura mudar, obrigando a estender a matriz. A spec (§2.8) já dizia "quando a função SQL
+   ganhar o terceiro argumento, a matriz é a prova"; só não dizia o que fazer **antes** dele.
+2. **A forma da `RegraEfetiva` difere do contrato de §3:** `{ donoId, modo: "tudo"|"sem_dono"|"nada", setores|null }` no lugar
+   de `{ donoId, semDono, todosSemSetor, setores }`. §3 diz que "os nomes são proposta". A mudança carrega a regra
+   inteira "o dono OU (setor passa E modo passa)" em três campos, sem o `todosSemSetor`, que era sempre verdadeiro.
+3. **A parte unitária da CA-4** (`lib/visibilidade/paginacao.test.ts`, com cliente falso) **não foi escrita:** não há rota
+   nem listagem em que um cliente falso pagine; o teste seria sobre um consumidor que não existe. A CA-4 está provada **no
+   SQL** (`count(*)` com o fragmento menor que o total sem filtro). **A parte de cliente falso entra na T3.5**, com a
+   primeira rota real.
+4. **Ordem vermelho-primeiro:** os testes unitários foram vistos vermelhos contra um stub antes do código. O
+   **invariante de banco** foi escrito **depois** do código, porque o Docker só estava disponível então; a vigilância dele
+   foi provada por **sabotagem** (6 testes reprovam), não por tê-lo visto vermelho antes.
+5. **Onde mora o analisador:** `tests/unit/visibilidade-varredura.analisador.ts`, e não `lib/`, porque importa
+   `typescript` (dependência de desenvolvimento). A spec dizia só "função de análise exportada".
+
 ## Aprovação
 - [ ] **Spec aprovada por:** (revisor), em (data) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
 - [x] **Q-1 a Q-7** respondidas e registradas acima ([review do Sciuba](https://github.com/itConesul/CRMPI/pull/153#pullrequestreview-6092298009))

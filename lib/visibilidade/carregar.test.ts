@@ -87,8 +87,8 @@ describe("carregarAtor", () => {
     const ator = await carregarAtor(db, { organizationId: ORG, userId: U1, papel: "agent" });
     expect(ator).toEqual({ tipo: "usuario", userId: U1, organizationId: ORG, papel: "agent", setores: [S1] });
     // sempre escopado pela organização E pelo usuário
-    expect(chamadas[0].filtros).toContain(`eq("organization_id","${ORG}")`);
-    expect(chamadas[0].filtros).toContain(`eq("user_id","${U1}")`);
+    expect(chamadas[0]?.filtros).toContain(`eq("organization_id","${ORG}")`);
+    expect(chamadas[0]?.filtros).toContain(`eq("user_id","${U1}")`);
   });
 
   it("sem vínculo com setor: lista vazia, não erro", async () => {
