@@ -32,10 +32,10 @@ empresa ficam sem ligação entre si, e não dá para ver os negócios de uma em
 - (acréscimo da spec) Coluna de empresa na importação CSV, ferramentas MCP de empresa e campos
   personalizados de empresa. Ver Q4 e Q5.
 
-## Perguntas em aberto
-Cada uma traz a proposta da spec; a decisão vai para `05-revisao.md`.
+## Perguntas decididas
+As propostas abaixo foram aceitas em 2026-11-30 (`05-revisao.md`).
 
-| # | Pergunta | Proposta |
+| # | Pergunta | Decisão |
 |---|---|---|
 | Q1 | Ao **anonimizar** um contato (LGPD), o vínculo com a empresa sai? | Sim: `company_id` vira nulo. A empresa fica |
 | Q2 | Ao **juntar contatos duplicados**, qual empresa vale? | A do principal; se ele não tiver, herda a do absorvido |

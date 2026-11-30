@@ -1,7 +1,7 @@
 # Cadastro de empresas vinculadas aos contatos
 
 **Issue:** #171 — https://github.com/itConesul/CRMPI/issues/171
-**Estado:** `rascunho`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** Sciuba (com Claude)
 **Medido em:** `f1ac145d4` (develop, 2026-11-30)
 
@@ -26,5 +26,5 @@ Os negócios aparecem na empresa **através dos contatos**. Tem **migration**, r
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] Perguntas Q1 a Q6 decididas
+- [x] Perguntas Q1 a Q6 decididas
 - [ ] Revisor registrou a aprovação em `05-revisao.md`
