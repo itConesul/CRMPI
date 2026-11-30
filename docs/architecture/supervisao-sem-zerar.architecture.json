@@ -22,7 +22,8 @@
     { "id": "conversa", "lane": "banco", "col": 5, "type": "table", "label": "conversations.assigned_to_user_id / unread_count_for_assignee" },
     { "id": "audit", "lane": "servidor", "col": 5, "type": "lib", "label": "audit(): conversation.spy_viewed" },
     { "id": "log", "lane": "banco", "col": 6, "type": "table", "label": "api_audit_log (append-only)" },
-    { "id": "painel", "lane": "operacao", "col": 7, "type": "frontend", "label": "/admin/audit: filtro derivado de AUDIT_ACTIONS" }
+    { "id": "painel", "lane": "operacao", "col": 7, "type": "frontend", "label": "/admin/audit (plataforma): filtro derivado de AUDIT_ACTIONS" },
+    { "id": "paineltenant", "lane": "operacao", "col": 7, "type": "frontend", "label": "/app/audit (organização): filtro de ação por texto; pela RLS só o admin vê as linhas, embora o manager abra a tela" }
   ],
   "edges": [
     { "id": "e1", "from": "tela", "to": "rotamensagens", "label": "lê as mensagens" },
@@ -38,6 +39,7 @@
     { "id": "e10", "from": "visita", "to": "audit", "label": "primeira leitura da janela" },
     { "id": "e11", "from": "audit", "to": "log", "label": "grava" },
     { "id": "e12", "from": "log", "to": "painel", "label": "consulta" },
+    { "id": "e17", "from": "log", "to": "paineltenant", "label": "GET /api/v1/audit sob audit_log_select" },
     { "id": "e13", "from": "rotalida", "to": "marcar", "label": "ator do cookie" },
     { "id": "e14", "from": "marcar", "to": "conversa", "label": "UPDATE com assigned_to_user_id = ator" },
     { "id": "e15", "from": "conversa", "to": "tela", "label": "titular e contador" }
