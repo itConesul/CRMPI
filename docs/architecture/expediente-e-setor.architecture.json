@@ -238,9 +238,48 @@
       "type": "ui",
       "label": "Seção Expediente em Configurações › Atendimento",
       "sublabel": "o admin monta janelas por dia e o fuso, salva, e vê se está dentro ou fora e quantas ações foram barradas hoje; o manager só lê (T6)"
+    },
+    {
+      "id": "visregra",
+      "lane": "servidor",
+      "col": 12,
+      "type": "service",
+      "label": "lib/visibilidade: regra.ts e filtros.ts",
+      "sublabel": "T3.4: podeVerConversa, podeVerLead e regraEfetiva (puras) e as traduções para filtro PostgREST e fragmento SQL; NENHUMA rota as chama ainda (T3.5)"
+    },
+    {
+      "id": "viscarregar",
+      "lane": "servidor",
+      "col": 13,
+      "type": "service",
+      "label": "lib/visibilidade: carregar.ts",
+      "sublabel": "carregarContexto, carregarAtor e carregarAtores (em lote); o client chega por parâmetro e a falha FECHA: lança, nunca devolve sem restrição"
+    },
+    {
+      "id": "fnsql",
+      "lane": "dados",
+      "col": 12,
+      "type": "database",
+      "label": "fn_can_view_conversation / fn_can_view_lead",
+      "sublabel": "a fonte da verdade da regra; hoje com 2 argumentos e sem setor (a T4b a reescreve); o service_role a chama e recebe false para tudo"
+    },
+    {
+      "id": "visvarredura",
+      "lane": "servidor",
+      "col": 14,
+      "type": "service",
+      "label": "varredura de AST (visibilidade-varredura)",
+      "sublabel": "reprova arquivo que lê tabela protegida com client admin ou pg sem passar pela função; lista de exceções por categoria com teto que só desce"
     }
   ],
   "edges": [
+    { "id": "v1", "from": "viscarregar", "to": "orgs", "label": "lê settings.visibility_mode e settings.department_isolation.enabled (ausente = desligado)" },
+    { "id": "v2", "from": "viscarregar", "to": "vinculos", "label": "os setores do ator, em lote: uma consulta por tabela, não uma por destinatário" },
+    { "id": "v3", "from": "viscarregar", "to": "membros", "label": "o papel de cada destinatário, só de membro ativo (revoked_at is null)" },
+    { "id": "v4", "from": "viscarregar", "to": "visregra", "label": "entrega o ator e o contexto; a regra decide" },
+    { "id": "v5", "from": "fnsql", "to": "visregra", "label": "paridade: o invariante roda a mesma matriz nos dois lados e fica vermelho se divergirem" },
+    { "id": "v6", "from": "visregra", "to": "convsetor", "label": "lê departamento da conversa para decidir; com o interruptor desligado o setor é ignorado" },
+    { "id": "v7", "from": "visvarredura", "to": "visregra", "label": "acusa leitura de tabela protegida que não passa pelos renderizadores" },
     { "id": "e24", "from": "proxy", "to": "marca", "label": "o método carimbado, lido na PRIMEIRA instrução do audit() (também nas 125 chamadas void audit)" },
     { "id": "e25", "from": "marca", "to": "cacheaudit", "label": "o expediente por organização, TTL de 30 s" },
     { "id": "e26", "from": "cacheaudit", "to": "carregar", "label": "no miss, a mesma função de leitura do gate; o carregador não ganha cache" },
@@ -282,6 +321,7 @@
       "dot": "rose",
       "title": "O que NÃO está ligado, e é decisão ou entrega futura, não esquecimento",
       "items": [
+        "lib/visibilidade/ não tem chamador de produção ainda, de propósito: a T3.4 entrega a função e a varredura, e nenhuma rota é migrada aqui. O consumidor hoje é o invariante de paridade com o banco e a varredura de AST; o primeiro chamador de produção é o push (#120) e depois a T3.5, que muda o que um agent em visibility_mode own vê nas rotas admin. As rotas que ainda leem sem a função estão na lista de exceções da varredura (pessoa, mcp, indeterminado), com um teto que só desce",
         "departments e department_members não têm consumidor ainda, de propósito: a T4a entrega só a estrutura. As rotas /departments* e a tela vêm na T5 e na T6; quem lê conversations.department_id para decidir visibilidade é a T4b, só depois da T3. Até lá a coluna é nula em toda conversa e nenhuma policy a lê",
         "não existe aresta gate → audit(), de propósito: a marca do RF-10 (admin e manager fora do expediente) é decidida DENTRO do audit() (T2c), na linha da mutação, e não por quem barra; a tentativa barrada não grava linha",
         "não existe aresta do gate para cron/* nem webhooks/*: a mensagem do cliente recebida fora do horário entra na fila normalmente (RF-11) e o cron autentica por segredo (RNF-1); uma varredura de AST vigia isso",
