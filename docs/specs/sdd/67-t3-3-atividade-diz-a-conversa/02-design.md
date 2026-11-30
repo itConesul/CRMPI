@@ -16,7 +16,7 @@
 | Escritores em SQL | `supabase/baseline.sql:17794, 18826, 19149, 19617, 20907, 21329` | Tipos `contacts_merged`, `demand_closed` e os da agenda (`appointment_*`). **Nenhum** dos sete tipos conversacionais: não são alcançados |
 | Vocabulário | `lib/leads/activity-vocabulary.ts` (`ActivityType`; rótulos exaustivos) | Os sete tipos existem aqui. **Sem `CHECK` no banco, de propósito** (cabeçalho do arquivo e `CLAUDE.md`) |
 | Ordem do `update.sh` | `setup-kit/update.sh:140-175` (baseline) antes de `:265` (`up -d`) | O schema é aplicado **antes** de a imagem nova subir. O baseline roda **sem** `ON_ERROR_STOP` |
-| Número de migration | `supabase/migrations/` até `0243`; o PR **#156** (aberto) traz a **`0244`** e anexa ao fim do `baseline.sql` | A desta tarefa é **a próxima livre no momento do PR**, e o apêndice vai **depois** do que já estiver no fim do baseline |
+| Número de migration | `supabase/migrations/` até `0244`: o PR **#156** foi mergeado em 2026-11-30 e anexou o seu apêndice ao fim do `baseline.sql` (a partir da linha 23998) | A desta tarefa é a **`0245`**, a menos que outra entre antes: **conferir `ls supabase/migrations` no dia do PR**. O apêndice vai **depois** do que estiver no fim do baseline. As linhas do `baseline.sql` citadas acima (todas antes da 23998) **foram reconferidas contra a `develop` de 2026-11-30**: só houve acréscimo no fim |
 
 **Onde a conversa está hoje, por tipo** (lido nos emissores): ver a tabela de `01-requisitos.md`. O `ai_turn` é o caso difícil:
 `inbound-turn.ts:3722` grava `sourceId: liveJob().id` (o id do **job**, em `job_queue`) e o `payload` carrega só
@@ -101,8 +101,31 @@ log, não numa conversa de outro setor lida por quem não devia.
 `fn_validate_activity_lead_org` ganha um ramo: se `new.conversation_id is not null`, a conversa tem de existir **e** ser da
 `new.organization_id` (`conversation_org_mismatch`, errcode `23514`). O gatilho passa de `BEFORE INSERT` a
 `BEFORE INSERT OR UPDATE OF conversation_id`, para o backfill e um `UPDATE` futuro também passarem por ele. `create or
-replace function` e `create or replace trigger`: idempotentes. **Não** muda grants (a função já existe e não é exposta como RPC;
-`tests/invariants/hardening-definer-varredura.test.ts` a varre, e a spec confere que ela segue passando).
+replace function` e `create or replace trigger`: idempotentes.
+
+**A função passa a ser `security definer` (review do #158, medido pelo revisor).** Hoje ela **não** é: roda com o papel de
+quem insere, então a consulta nova a `conversations` passa pela RLS dessa pessoa (`conversations_select` →
+`fn_can_view_conversation`). A transferência (`transfer/route.ts`) chama `fn_conversation_assign` e só **depois**
+`registrarTrocaDeComando`, que grava a atividade com o client da **sessão**: um `agent` em `own` ou `own_and_unassigned` já
+não vê a conversa nesse momento, o `select` do gatilho volta vazio e o insert é recusado com `conversation_org_mismatch`. A
+falha só vira `logger.warn`, e se perde a linha e o motivo que a pessoa escreveu. O `release` em modo `own` deve cair no mesmo
+caso (deduzido da regra, **não testado**). O revisor reproduziu com o `baseline.sql` da `develop` num
+`pgvector/pgvector:pg15` descartável, como `authenticated` em `own_and_unassigned`: **sem** `conversation_id` o insert passa;
+**com**, é recusado; com a função `security definer`, o mesmo insert passa.
+
+Por isso o corpo da função fica `security definer`, mantém o `set search_path to 'public', 'pg_temp'` que já tem e qualifica
+**todo** objeto (`public.conversations`, `public.crm_leads`). A migration termina com os dois `revoke` da doutrina:
+
+```sql
+revoke execute on function public.fn_validate_activity_lead_org() from public, anon, authenticated;
+```
+
+O baseline hoje concede a função a `anon`, `authenticated` e `service_role` (`baseline.sql:4617-4619`) e o Postgres a dá a
+`PUBLIC` ao criá-la. O `revoke` **não foi testado** pelo revisor: a T1 o prova. O gatilho dispara sem que quem insere precise
+de `EXECUTE` (o privilégio é conferido na criação do gatilho, não a cada disparo); **é isso que o CA-5 mede, com sessão real**,
+e não se presume. Esta é a **única** mudança de grant da T3.3: a de RNF-1 passa a abrir essa exceção, e
+`tests/invariants/hardening-definer-varredura.test.ts` — que varre toda `security definer` de `public` — passa a ser o que
+vigia o `revoke`.
 
 ### 2.4 O backfill (RF-3, RF-4)
 Três `UPDATE`s, **em ordem de confiança**, cada um com `where conversation_id is null and type = any(<os sete>)`, e cada um
@@ -174,7 +197,7 @@ Migration (`supabase/migrations/<ts>_0NNN_atividade_diz_a_conversa.sql`) e o ap�
 
 ## 4. Dados
 - **Schema:** **uma coluna** nulável, **um índice** parcial, **uma função** substituída e **um trigger** redefinido em
-  `crm_lead_activities`. **Nenhuma** tabela nova, policy, grant ou constraint de dado.
+  `crm_lead_activities`. **Nenhuma** tabela nova, policy ou constraint de dado. **Um** grant muda: o `revoke` de `fn_validate_activity_lead_org` (§2.3).
 - **Quem já instalou:** o `update.sh` aplica o baseline **antes** de subir a imagem nova (`update.sh:149` e `:265`). Uma
   imagem **antiga** sobre o banco novo segue funcionando (coluna nulável, `agent.sh` reverte a imagem e nunca o banco).
 - **Dados existentes:** o backfill é parte da migration e do apêndice; nenhuma constraint nova depende dele.
@@ -219,5 +242,6 @@ Migration (`supabase/migrations/<ts>_0NNN_atividade_diz_a_conversa.sql`) e o ap�
 | R-3 | O backfill erra por dado sujo (`payload` sem uuid) | `case when <regex>` antes do `cast`, e teste com linha suja (CA-1) |
 | R-4 | O `ai_turn` histórico fica quase todo `null` (job expurgado) | **É o desenho**: vira `manager`+. A proporção real **não foi medida**; se for alta, o dono decide se isso basta (a T3.2 (iv) existe para isso) |
 | R-5 | O `UPDATE` e o índice travam a tabela em instalação grande | Só linhas dos sete tipos; **não medido em volume**. Se a medição mostrar custo, o backfill vira lote |
-| R-6 | Conflito de número e de fim do `baseline.sql` com o #156 (`0244`) | Número = o próximo livre no PR; apêndice **depois** do que estiver no fim; `git fetch` e merge da `develop` antes (higiene de branch) |
+| R-6 | Conflito de número e de fim do `baseline.sql` com outra migration que entre antes (o #156, `0244`, já entrou) | Número = o próximo livre no PR (hoje a `0245`); apêndice **depois** do que estiver no fim; `git fetch` e merge da `develop` antes (higiene de branch) |
 | R-7 | Tipo conversacional fora dos sete (`send_vetoed`…) | T0 mede; **Q-3** decide; a constante é uma só e ampliá-la é uma linha |
+| R-8 | Com `security definer`, a consulta ao **lead** do gatilho também deixa de passar pela RLS de quem insere: um lead que a pessoa não vê, mas da mesma organização, antes dava `lead_not_found` e agora passa pela verificação | A policy de **insert** de `crm_lead_activities` segue valendo e é quem decide quem grava; o gatilho só confere organização. **Não medido**: a T1 inclui o caso "sessão que não vê o lead", para o efeito ficar registrado e não presumido |

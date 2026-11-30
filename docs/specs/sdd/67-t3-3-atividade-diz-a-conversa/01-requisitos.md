@@ -33,7 +33,7 @@ Cada requisito aponta para a decisão que o originou.
 | RF-7 | **Emissor novo não pode esquecer a conversa:** o tipo conversacional sem `conversationId` **não compila**, e se chegar sem ele em tempo de execução vira **aviso estruturado**, sem derrubar a operação | anti-morte; a timeline é fire-and-forget |
 | RF-8 | A coluna não pode apontar para conversa de **outra organização** | multi-tenancy (`CLAUDE.md`) |
 | RF-9 | **Idempotente e auto-curativa** no baseline: re-aplicar não duplica efeito nem quebra num clone com dado legado | doutrina de migrations |
-| RNF-1 | Sem mudança de **RLS, grants, policy, payload, rota ou tela**. O `payload.conversation_id` **permanece** (leitores antigos seguem funcionando) | escopo: "esta tarefa só grava" |
+| RNF-1 | Sem mudança de **RLS, policy, payload, rota ou tela**, e de **grants** com **uma** exceção: `fn_validate_activity_lead_org` passa a `security definer` e perde `EXECUTE` de `public`, `anon` e `authenticated` (02-design §2.3). O `payload.conversation_id` **permanece** (leitores antigos seguem funcionando) | escopo: "esta tarefa só grava"; sem o `definer`, o gatilho derruba a linha de transferência (review do #158) |
 | RNF-2 | O backfill escala com o histórico: **uma** instrução por origem, sem laço por linha | tabela cresce com o uso |
 
 ## Critérios de aceite
@@ -45,10 +45,10 @@ A prova de cada um está em [`03-testes.md`](03-testes.md).
 | CA-2 | Re-aplicar a migration e o apêndice do baseline (install e update) não muda nenhuma linha já preenchida e não falha | RF-9 |
 | CA-3 | Cada um dos cinco emissores grava a conversa na linha nova | RF-2 |
 | CA-4 | Emitir tipo conversacional sem `conversationId` **não compila**; forçado, loga o aviso e **ainda grava** a linha | RF-7 |
-| CA-5 | Atividade que cita conversa de **outra organização** é recusada pelo banco (insert) e **ignorada** pelo backfill | RF-8 |
+| CA-5 | Atividade que cita conversa de **outra organização** é recusada pelo banco (insert) e **ignorada** pelo backfill. E quem grava uma atividade da **própria conversa** que **não vê** (o `agent` que acabou de transferir, em `own` ou `own_and_unassigned`) **consegue**: o insert passa, com sessão real | RF-8 |
 | CA-6 | Apagar a conversa **não apaga** a atividade: a linha fica com `conversation_id = null` | RF-1 |
 | CA-7 | A lista de tipos do backfill (SQL) e `ATIVIDADES_DE_CONVERSA` (TypeScript) são a **mesma** | RF-6 |
-| CA-8 | Nenhuma policy, grant, rota ou tela muda | RNF-1 |
+| CA-8 | Nenhuma policy, rota ou tela muda; o **único** grant que muda é o `revoke` da função do gatilho (RNF-1) | RNF-1 |
 
 ## Fora de escopo
 - **A regra que lê a coluna** (RLS da T4b), a **composição lead E conversa** (Pergunta 5, ainda sem resposta do dono) e o

@@ -23,7 +23,10 @@ Cada resposta entra aqui, com o link de onde veio.
 
 | Data | Quem | Ponto | Como foi atendido |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-30 | Sciuba (review de `03e300e`, #158) | §2.3: o gatilho sem `security definer` recusa a atividade de quem acabou de transferir e já não vê a conversa; perde-se a linha | Função passa a `security definer` com `revoke execute ... from public, anon, authenticated` (02-design §2.3, RNF-1, CA-8). **Medido pelo revisor** (insert recusado com a coluna, passa com `definer`); o `revoke` **não foi testado** por ele nem por mim: é a T1 |
+| 2026-11-30 | Sciuba | CA-5 sem o caso de quem não vê a conversa | CA-5 ganha o caso como `authenticated` com sessão real, para a transferência e para o `release`, e a sabotagem "tirar o `security definer`" (03-testes). Cliente falso ou sem sessão não pega isso |
+| 2026-11-30 | Sciuba | A próxima migration é a `0245`; reconferir as linhas do `baseline.sql` | `0245` em 02-design, 04-tarefas e na tabela da T3.3. Linhas citadas **reconferidas**: o diff da `develop` desde `03e300e` só acrescenta ao fim do baseline (a partir da 23998) |
+| 2026-11-30 | (autor) | Efeito colateral do `definer`: a consulta ao lead também deixa de passar pela RLS | R-8 em 02-design; o caso entra na T1 e o resultado é **registrado**. Não medido |
 
 ## Medições de pré-implementação
 - **T0:** a preencher (payload dos tipos fora dos sete; contagem por situação de origem no banco de desenvolvimento;
