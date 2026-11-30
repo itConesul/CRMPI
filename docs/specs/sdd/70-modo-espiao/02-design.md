@@ -123,9 +123,11 @@ lendo a própria não é espionagem.
 **Dedupe (obrigatório):** uma linha por (organização, conversa, ator) por janela de **30 minutos**
 (`JANELA_SPY_VIEW_MIN`, constante nomeada). A rota de mensagens é chamada a cada página e a cada
 reabertura, então sem isso um gestor supervisionando o dia gera centenas de linhas. Mecanismo: chave
-no Redis do rate limit (`SET NX EX`), sem schema novo. **Falha aberta:** Redis ausente ou fora do ar →
-audita sem dedupe (excesso de log é pior que o normal, mas falta de rastro é pior que excesso). O
-helper concreto é **[NÃO VERIFICADO]**, T0.
+no Redis do rate limit (`SET NX EX`), sem schema novo. **Redis ausente** (não configurado) → o dedupe
+vale na memória do processo. **Redis configurado e fora do ar** → cai para uma reserva em memória do
+processo: a primeira leitura da janela continua auditada e as repetições não somam. A reserva é por
+processo e se perde no reinício, então pode sobrar linha repetida, nunca faltar a primeira (revisão do
+PR #163; antes, cada leitura gravava uma linha).
 
 **Fire-and-forget:** `audit()` não bloqueia nem muda a resposta da leitura (RNF-3). Falha de gravação
 vai para o Sentry, como o resto do audit.
@@ -179,7 +181,7 @@ expõe conteúdo nenhum.
 | Badge do titular nunca zera se ele estiver com a conversa aberta e o `assigned_to_user_id` divergir do `auth.uid()` | Medido na §1.6: dono IA tem `assigned_to_user_id` nulo (CHECK da migration 0032), então só o titular humano casa. CA-2 trava o caso feliz |
 | Conversa na fila deixa de zerar ao ser aberta por `agent` (mudança perceptível) | É a Q2; a spec propõe e o review decide |
 | Volume de `spy_viewed` | Dedupe por (org, conversa, ator) em 30 min (§2.3); fire-and-forget; só grava com titular humano ≠ ator |
-| Redis fora do ar anula o dedupe | Falha aberta: audita mesmo assim. Aceito — falta de rastro é pior que excesso |
+| Redis fora do ar | Dedupe cai para a memória do processo (§2.3). Aceito: reinício ou mais de um processo pode repetir linha; a primeira da janela não se perde |
 | Usuário zera contador alheio direto pelo PostgREST | Limitação declarada (§2.5, RNF-4); issue própria de endurecimento |
 | Gestor responde e zera (Q5) — o PRD continua parcialmente aberto | Declarado em "Fora de escopo" e Q5 |
 

@@ -98,9 +98,11 @@ describe("auditoria de leitura da conversa de outro", () => {
     expect(audit.mock.calls[0]![0]).toMatchObject({ actorUserId: null, actorApiTokenId: "tok-1" });
   });
 
-  it("dedupe falha aberta: sem Redis, audita assim mesmo e a leitura responde", async () => {
+  it("Redis fora do ar: a leitura responde, audita, e a janela passa a valer na memória", async () => {
     redisFora = true;
     await expect(ler({ type: "user", id: GESTOR, role: "manager" })).resolves.toMatchObject({ messages: [] });
+    await assentar();
+    await ler({ type: "user", id: GESTOR, role: "manager" });
     await assentar();
     expect(audit).toHaveBeenCalledTimes(1);
   });

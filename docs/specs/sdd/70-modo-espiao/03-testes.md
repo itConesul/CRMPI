@@ -17,7 +17,7 @@ implementação começar (TDD: teste vermelho antes do código, nome do teste co
 | CA-9 | **Gestor vira titular:** por `claim` e por `transfer` o selo some; com nova mensagem recebida e o gestor abrindo a conversa, o `mark-read` zera para ele (contador 0 no banco) | unit (componente) + e2e | `components/inbox/*.test.tsx` + `tests/e2e/modo-espiao.spec.ts` | — |
 | CA-6 | `listMessagesHandler` com ator `manager` e titular ≠ ator grava 1 linha; 2ª chamada na janela, 0 novas; titular na própria e conversa sem titular, 0; `agent` lendo conversa própria, 0 | unit | `app/api/v1/messages/espiao-auditoria.test.ts` | — |
 | CA-6 | **Sem depender da tela:** gestor chama `GET …/messages` direto e a linha existe em `api_audit_log` (prova que não depende do cliente) | e2e de API | `tests/e2e/modo-espiao.spec.ts` | — |
-| CA-6 | Dedupe falha aberta: com o contador de dedupe indisponível, a leitura ainda audita e responde 200 | unit | `app/api/v1/messages/espiao-auditoria.test.ts` | — |
+| CA-6 | Redis fora do ar: a leitura responde 200, audita, e a segunda leitura na janela não soma (reserva em memória) | unit | `app/api/v1/messages/espiao-auditoria.test.ts` | — |
 | CA-6 | A ação existe em `AUDIT_ACTIONS` e o painel de auditoria a lista | unit | `tests/unit/audit-lista-do-painel-e-derivada.test.tsx` (estender) | — |
 | CA-7 | Conversa sem dono: `mark-read` por qualquer papel mantém 3 (sujeito a Q2) | unit + integração | os mesmos de CA-1 | — |
 | CA-8 | `pnpm lint:channels`, `pnpm gov:verify`; `git diff --name-only origin/develop...HEAD` sem `supabase/` | comando | ver coluna | — |

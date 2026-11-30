@@ -11,10 +11,14 @@ import { audit } from "@/lib/audit";
 import { roleAtLeast } from "@/lib/auth/types";
 import { gestorEmConversaDeOutro } from "@/lib/inbox/conversa-de-outro-titular";
 import { logger } from "@/lib/logger";
+import { armazemEmMemoria } from "@/lib/messaging/envio-unico";
 import { armazemDeProducao } from "@/lib/messaging/envio-unico-armazem";
 
 /** Uma linha por (organização, conversa, ator) a cada janela: a rota é chamada a cada página. */
 export const JANELA_SPY_VIEW_MIN = 30;
+
+/** Reserva do processo para quando o Redis falha: sem ela, cada página lida viraria uma linha. */
+const reservaLocal = armazemEmMemoria();
 
 /** Nunca lança: é chamada sem `await` e a leitura da conversa não depende dela (RNF-3). */
 export async function registrarVisitaDoGestor(
@@ -37,12 +41,13 @@ export async function registrarVisitaDoGestor(
     const titular = (data as { assigned_to_user_id: string | null } | null)?.assigned_to_user_id;
     if (!gestorEmConversaDeOutro(ator.role, ator.id, titular)) return;
 
-    try {
-      const chave = `spy-view:${ctx.organization_id}:${conversationId}:${ator.id}`;
-      if (!(await armazemDeProducao().setNx(chave, "1", JANELA_SPY_VIEW_MIN * 60))) return;
-    } catch {
-      // Falha aberta: sem dedupe sobra log; sem a linha faltaria rastro, que é pior.
-    }
+    const chave = `spy-view:${ctx.organization_id}:${conversationId}:${ator.id}`;
+    const janela = JANELA_SPY_VIEW_MIN * 60;
+    // Redis fora do ar não cala a auditoria: a primeira leitura da janela segue registrada.
+    const primeira = await armazemDeProducao()
+      .setNx(chave, "1", janela)
+      .catch(() => reservaLocal.setNx(chave, "1", janela));
+    if (!primeira) return;
 
     await audit({
       action: "conversation.spy_viewed",
