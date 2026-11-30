@@ -35,5 +35,5 @@ decisões do dono do produto nas Q-4 e Q-5 e **concorda com a recomendação da 
 | idem | idem | Q-4 e Q-5 respondidas pelo dono | Registradas acima. A Q-5 mudou a ordem em `04-tarefas.md`: **o push vem antes da T3.5** |
 
 ## Aprovação
-- [ ] **Spec aprovada por:** (revisor), em (data) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
+- [x] **Spec aprovada por:** Sciuba, em 2026-11-27 19:38Z, sobre `e0748b3`, com o CI verde ([review](https://github.com/itConesul/CRMPI/pull/153#pullrequestreview-6092685093)) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`. **Limite declarado pelo revisor:** reproduziu as contagens (263, 119, 58, 44 e as 8 chamadas `.from(<não literal>)`) em `ddc5b2b`, mas **não** rodou a contagem de leitura embutida **nem a sonda do PostgREST**: as duas são medidas da implementação (a T0 é a sonda)
 - [x] **Q-1 a Q-7** respondidas e registradas acima ([review do Sciuba](https://github.com/itConesul/CRMPI/pull/153#pullrequestreview-6092298009))
