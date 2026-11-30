@@ -1,0 +1,36 @@
+# A atividade passa a dizer de qual conversa veio (T3.3 da #67)
+
+**Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T3.3** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`; decisão F6-2 do dono, 2026-11-27; não há issue própria, como as outras T3.x)
+**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Autor:** cMoreiraSul (com Claude)
+**Medido em:** `a28f695` (develop, 2026-11-30)
+
+## Resumo
+A linha do tempo do lead (`crm_lead_activities`) guarda, em sete tipos, conteúdo **de conversa** (o que a IA extraiu do
+atendimento, a passagem para humano, assumir, transferir, liberar e pausar a IA), mas **não diz de qual conversa a linha
+veio**. Sem isso, a RLS da T4b não tem como esconder a atividade de quem não vê a conversa. Esta tarefa **só grava**: uma
+coluna `conversation_id` nulável, o backfill do histórico, e os cinco emissores passando a preenchê-la. **A regra que lê a
+coluna é da T4b.** Linha cuja origem não se identifica fica `null`, e a regra do dono a dá só a `manager`+.
+
+É a **única migration 🔒 da T3 que não depende de uma pergunta aberta** (P-B..P-E são das outras tabelas, T3.3b).
+
+## Documentos
+| Arquivo | Conteúdo |
+|---|---|
+| [`01-requisitos.md`](01-requisitos.md) | O quê |
+| [`02-design.md`](02-design.md) | Como (inclui a medição que o sustenta) |
+| [`03-testes.md`](03-testes.md) | Prova |
+| [`04-tarefas.md`](04-tarefas.md) | Ordem de implementação |
+| [`05-revisao.md`](05-revisao.md) | Review e aprovação |
+
+## Checklist de aprovação
+- [ ] Cada requisito rastreia para um trecho da decisão F6-2 ou da spec da #67
+- [ ] Toda afirmação sobre o código existente cita arquivo e foi verificada (ou está em "NÃO VERIFICADO")
+- [ ] Todo critério de aceite tem dono de prova em `03-testes.md`
+- [ ] Fora de escopo está explícito
+- [ ] Impacto em schema, RLS, API e `.changes/` declarado
+- [ ] Living System Checklist respondido em `02-design.md`
+- [ ] As perguntas Q-1 a Q-7 respondidas e registradas em `05-revisao.md`
+- [ ] Revisor registrou a aprovação em `05-revisao.md`
+
+**Nenhum código nem migration é escrito antes da aprovação.** O PR de código cita esta spec e segue `04-tarefas.md`.
