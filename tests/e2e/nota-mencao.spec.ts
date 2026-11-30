@@ -255,10 +255,12 @@ test("o mencionado recebe o aviso em tempo real e o clique abre a conversa (CA-2
   // RF-6 pelo toast: quem não deu permissão ao navegador só tem ele para clicar. Corre em paralelo
   // porque o toast some sozinho; o João serve aqui porque o clique no do Beto é o passo 8.
   const joaoPeloToast = (async () => {
-    await joao.page.getByRole("button", { name: "Abrir conversa" }).click({ timeout: 30_000 });
-    await joao.page.waitForURL(new RegExp(`/app/inbox\?id=${conversationId}`), { timeout: 30_000 });
+    await joao.page.getByRole("button", { name: "Abrir conversa", exact: true }).click({ timeout: 30_000 });
+    await joao.page.waitForURL(new RegExp(`/app/inbox\\?id=${conversationId}`), { timeout: 30_000 });
     await expect(joao.page.getByText("podem assumir o caso?").first()).toBeVisible();
   })();
+  // Se o passo 5 falhar antes, a rejeição dela não pode esconder o erro real; o 6 ainda a aguarda.
+  joaoPeloToast.catch(() => {});
 
   // 5) O Beto recebe o aviso SEM recarregar a página. É o toast in-app e a notificação do navegador.
   await expect(beto.page.getByText("Você foi mencionado").first()).toBeVisible({ timeout: 30_000 });
