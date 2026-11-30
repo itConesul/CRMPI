@@ -48,7 +48,7 @@ renderizador PostgREST **fica na tarefa**, e a CA-3 continua dizendo que ponta a
 **T5 — o que a varredura acusa na árvore real (por chamada, `app/`, `lib/`, `workers/`), depois da review do #160:**
 **279 chamadas em 120 arquivos**: `admin` 66, `indeterminado` 108, `pg` 97, `embutida` 4, `indeterminado-tabela` 4. Por
 categoria da lista de exceções: **plataforma** 6 arquivos; **sistema** por prefixo (cron, webhooks, workers, motor do
-agente, follow-up, roteamento e mais 9 diretórios); **pessoa 14**, **mcp 6** e **indeterminado 24** por arquivo (o teto).
+agente, follow-up, roteamento e mais 9 diretórios); **pessoa 14**, **mcp 6** e **indeterminado 25** por arquivo (o teto).
 A lista **não nasce vazia** (Q-2). *(A primeira versão media 255 chamadas em 108 arquivos, com teto 12, 6 e 23: ver
 "Review do #160" abaixo para o que mudou e por quê.)* Para reproduzir: `pnpm exec vitest run tests/unit/visibilidade-varredura.test.ts`.
 
@@ -88,8 +88,9 @@ A lista **não nasce vazia** (Q-2). *(A primeira versão media 255 chamadas em 1
    **exatamente os três arquivos que o review listou**, e nenhum a mais: `app/api/v1/ai/cases/[id]/reply/route.ts` e
    `app/api/v1/conversations/[id]/draft-reply/route.ts` entram como **pessoa** (o `GET` do segundo confere antes a conversa
    com a sessão: é o motivo para a T3.5 classificar por chamada, não para isentar), e `lib/atendimento/fronteira-server.ts`
-   como **indeterminado** (conexão por parâmetro). **O teto subiu de 41 para 44 (pessoa 12→14, indeterminado 23→24). É
-   dívida REVELADA, não nova:** os três já liam tabela protegida e estavam invisíveis. Cada acusação tem caso sintético
+   como **indeterminado** (conexão por parâmetro). **O teto subiu de 41 para 44 (pessoa 12→14, indeterminado 23→24) por
+   causa destes três, e é dívida REVELADA, não nova:** eles já liam tabela protegida e estavam invisíveis. (Depois, o #163
+   acrescentou `lib/conversations/visita-do-gestor.ts`: indeterminado 24→25, item 6.) Cada acusação tem caso sintético
    ((d4) e (d5)).
 2. **A legitimidade passou de POR FUNÇÃO para POR CONSULTA**, como a §2.7 pede. Antes, um `filtroPostgrest` em qualquer ponto da
    função silenciava todas as consultas dela. Agora a consulta só é legítima se o filtro está **nos argumentos da cadeia** (ou
@@ -112,10 +113,11 @@ A lista **não nasce vazia** (Q-2). *(A primeira versão media 255 chamadas em 1
 5. **Ainda NÃO coberto pela varredura** (declarado no cabeçalho do analisador): SQL montado por concatenação de pedaços ou
    guardado em outro arquivo; `.from(<variável>)` com client que também é parâmetro; client admin em propriedade fora do padrão
    de nome; **cadeia montada em passos** (`let q = db.from(…); q = q.or(f)`), que é acusada mesmo filtrada; e `.rpc()`.
-6. **Ordem de merge com o #163.** A varredura acusa `lib/conversations/visita-do-gestor.ts:30` (client por parâmetro, arquivo
-   novo do #163). O #163 **não está na `develop`**, então este PR passa. **Se o #163 entrar antes**, o teste "todo achado está
-   coberto" reprova neste PR até a linha `indeterminado` entrar na lista (teto 24→25). **Se este entrar antes**, o `verify` do
-   #163 reprova até ele passar pela função ou entrar na lista. Quem entrar depois ajusta; **não resolvi no código**.
+6. **Ordem de merge com o #163: aconteceu, e está resolvida aqui.** O #163 entrou na `develop` enquanto este PR estava
+   aberto, e a varredura passou a acusar `lib/conversations/visita-do-gestor.ts:34` (client por parâmetro, arquivo novo; o
+   Sciuba tinha avisado). Como este PR entra depois, **ele ajusta**: a linha entrou como `indeterminado` (destino: classificar o
+   chamador; hoje é só `messages/_handler.ts`, compartilhado com o MCP) e o teto foi de 24 para **25**. O arquivo só lê o titular
+   da conversa para o gestor, mas a varredura não decide pelo conteúdo: decide pela passagem pela função.
 
 ## Aprovação
 - [x] **Spec aprovada por:** Sciuba, em 2026-11-27 19:38Z, sobre `e0748b3`, com o CI verde ([review](https://github.com/itConesul/CRMPI/pull/153#pullrequestreview-6092685093)) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`. **Limite declarado pelo revisor:** reproduziu as contagens (263, 119, 58, 44 e as 8 chamadas `.from(<não literal>)`) em `ddc5b2b`, mas **não** rodou a contagem de leitura embutida **nem a sonda do PostgREST**: as duas são medidas da implementação (a T0 é a sonda)

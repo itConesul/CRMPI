@@ -12,7 +12,9 @@
  *
  * Medido em `55991ea` (develop, 2026-11-30). A contagem de chamadas está em `05-revisao.md`.
  *
- * **O teto SUBIU de 41 para 44 no review do #160, e isso é dívida REVELADA, não nova:** o analisador deixava de ver SQL em
+ * **O teto SUBIU de 41 para 45 no review do #160.** Três linhas são dívida REVELADA, não nova, e a quarta veio do #163
+ * (`lib/conversations/visita-do-gestor.ts`, client por parâmetro, chamado só de `messages/_handler.ts`, que é compartilhado
+ * com o MCP; lê só o titular da conversa para o gestor, e sai da lista quando o chamador for classificado). As três reveladas: o analisador deixava de ver SQL em
  * arquivo que não importa `pg` (o pool compartilhado `getRequestPool()`), e três arquivos já liam tabela protegida sem constar
  * de lugar nenhum (`ai/cases/[id]/reply`, `conversations/[id]/draft-reply`, `lib/atendimento/fronteira-server.ts`).
  */
@@ -119,6 +121,7 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     "lib/channels/zernio/avisos.ts",
     "lib/channels/zernio/ingest.ts",
     "lib/contacts/proposta-de-dado.ts",
+    "lib/conversations/visita-do-gestor.ts",
     "lib/followup/intervencao.ts",
     "lib/leads/radar-de-risco.ts",
     "lib/leads/reactivation.ts",
@@ -138,4 +141,4 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 14, mcp: 6, indeterminado: 24 } as const;
+export const TETO = { pessoa: 14, mcp: 6, indeterminado: 25 } as const;
