@@ -18,7 +18,7 @@
 | Inscrição | `supabase/baseline.sql:14861-14870` (`push_subscriptions`) | `(organization_id, user_id, endpoint unique, p256dh, auth)`. `user_id` referencia `auth.users` com **`on delete cascade`**, ou seja, só some quando o **usuário** é apagado |
 | RLS da inscrição | `supabase/baseline.sql:14877-14892` | Cada pessoa só enxerga e escreve a **própria** linha, e só com papel `viewer`+ **na hora de escrever**. O envio é por `service_role` e ignora isso |
 | Rota de inscrição | `app/api/v1/notifications/push/route.ts:38-100` (`PUT`) | `requireRole("viewer")`: **qualquer membro**, inclusive `viewer`, se inscreve. `endpoint: z.string().url()` |
-| Revogação de membro | `app/api/v1/team/[user_id]/revoke/route.ts:73-76` | `update user_organizations set revoked_at = …` e `audit`. **Não toca** `push_subscriptions` |
+| Revogação de membro | `app/api/v1/team/[user_id]/revoke/route.ts:73-76` | `update user_organizations set revoked_at = …` e `audit`. **Não toca** `push_subscriptions`. E usa o client de **sessão** (`createClient`, `:39`) |
 | Quem mais toca a inscrição | `git grep push_subscriptions` | Só a rota de inscrição, `web_push.ts` e os tipos gerados. Nenhum gatilho no baseline fora da definição da tabela |
 | VAPID | `lib/env.ts:341-342`, `lib/notifications/vapid.ts:3-5`, `setup-kit/install.sh:1684-1685` | Opcional, padrão **vazio**. Sem as chaves o push **não sai** e a rota de inscrição responde 503 |
 | Visibilidade de conversa | `supabase/baseline.sql:5522` (`fn_can_view_conversation`) | Só em SQL e **usa `auth.uid()`**: como `service_role` devolve `false` para tudo (medido na spec da T3.4). Não serve a este envio |
@@ -95,6 +95,17 @@ o filtro em um só lado é o defeito que esta spec existe para corrigir.
 a fonte da verdade (limpeza sozinha deixaria uma janela e não cobriria rebaixamento de papel). Efeito colateral aceito: quem
 for reativado precisa assinar de novo (Q-3).
 
+**O `delete` tem de usar o client ADMIN, e isto foi medido** (2026-11-30, banco local de desenvolvimento, transação com
+`rollback`; reproduz o que o Sciuba mediu num `pgvector/pgvector:pg15` descartável). A rota `revoke` usa o client de
+**sessão**, e a policy `push_subscriptions_own` é `for all` com `user_id = auth.uid()` (`supabase/baseline.sql:14877-14892`).
+Com o JWT de um `admin`, `delete from push_subscriptions where organization_id = … and user_id = <membro>` apaga **0 linhas,
+sem erro**, e a inscrição do membro permanece; o mesmo `delete` como `service_role` apaga **1**. Ou seja: um desenho que só
+dissesse "apaga as inscrições" passaria na revisão, passaria num teste com cliente falso e **não faria nada** em produção, o
+que é pior que não ter a limpeza, porque o `.changes/` diria que ela existe. Então: o `delete` usa `createAdminClient()` e
+filtra **explicitamente** `organization_id` (o do `requireRole`, de fonte confiável, nunca do body) e `user_id` (o do caminho, o
+mesmo que a rota já usa no `update` de `user_organizations`). É o uso de client admin em handler de requisição que o
+`CLAUDE.md` condiciona a filtrar `organization_id` à mão (anti-pattern 10); o filtro está no desenho, e o CA-4 o vigia.
+
 ### 2.6 Log
 Uma linha estruturada por evento, **só com ids e contagens**: `{ evento, assinantes, ativos, visiveis, enviados, motivo? }`.
 Nunca o texto da mensagem nem da nota.
@@ -133,14 +144,14 @@ export async function podeReceberMencao(
 ): Promise<boolean>;                                                       // ativo + agent+ + (Fase B) vê
 
 // lib/notifications/push.handler.ts (a alterar): handleInbound e user.mentioned usam os dois acima
-// app/api/v1/team/[user_id]/revoke/route.ts (a alterar): apaga as inscrições do usuário na organização
+// app/api/v1/team/[user_id]/revoke/route.ts (a alterar): apaga as inscrições do usuário na organização, com o client ADMIN (a sessão apaga 0 linhas)
 // app/api/v1/conversations/[id]/notes/route.ts (a alterar): emissor lê role e ignora quem não é agent+
 ```
 
 ## 4. Dados
 **Nenhuma mudança de schema, RLS, API pública, payload ou tela.** As leituras novas usam tabelas e colunas que já existem
 (`user_organizations.role`, `revoked_at`; `conversations.assigned_to_user_id`, `department_id`; `organizations.settings`). A
-única escrita nova é o `delete` de `push_subscriptions` na revogação (RF-7), sobre uma tabela que o servidor já escreve.
+única escrita nova é o `delete` de `push_subscriptions` na revogação (RF-7), sobre uma tabela que o servidor já escreve, **com o client admin** e `organization_id` e `user_id` explícitos no filtro (§2.5).
 
 ## 5. Rastreabilidade
 | Requisito | Onde é atendido |
@@ -178,4 +189,4 @@ export async function podeReceberMencao(
 | R-3 | Latência do handler por evento (três leituras mais as inscrições) | RNF-1: leituras em lote, uma vez por evento. **Não medido em volume** |
 | R-4 | Quem for reativado perde as inscrições e não percebe | Texto do fragmento e da tela de reativação; reassinar é uma ação do navegador (Q-3) |
 | R-5 | O emissor da menção deixa de avisar um `agent` que, por engano, perdeu papel | Fail-closed é a intenção; o log do consumidor mostra o motivo |
-| R-6 | Ninguém ser avisado de mensagem **sem dono** em modo `own` | É o comportamento da regra (RF-6): `fn_can_view_conversation` devolve `true` a `viewer`, `manager` e `admin` em **qualquer** `visibility_mode`; num `agent` que não é dono, `own` nega e `own_and_unassigned` só libera conversa sem dono. Então conversa **sem dono** em `own` é visível a `viewer`+ (e a quem for platform admin), **não** só a `manager`+, e o `viewer` **recebe** o push dela, com texto e nome do contato (com o interruptor de setor ligado, só se a conversa não tem setor ou é de um setor dele). Se o dono do produto quiser outra regra, é decisão de produto, fora desta spec |
+| R-6 | Ninguém ser avisado de mensagem **sem dono** em modo `own` | É o comportamento da regra (RF-6): `fn_can_view_conversation` devolve `true` a `viewer`, `manager` e `admin` em **qualquer** `visibility_mode`; num `agent` que não é dono, `own` nega e `own_and_unassigned` só libera conversa sem dono. Então conversa **sem dono** em `own` é visível a `viewer`, `manager` e `admin` (e a quem for platform admin), **não** só a `manager`+, e o `viewer` **recebe** o push dela, com texto e nome do contato (com o interruptor de setor ligado, só se a conversa não tem setor ou é de um setor dele). Se o dono do produto quiser outra regra, é decisão de produto, fora desta spec |
