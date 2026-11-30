@@ -340,6 +340,11 @@ const schema = z.object({
    */
   VAPID_PUBLIC_KEY: z.string().optional().default(""),
   VAPID_PRIVATE_KEY: z.string().optional().default(""),
+  /**
+   * Hosts de push aceitos ALÉM dos serviços conhecidos (`host` ou `host:porta`,
+   * separados por vírgula). Ver `lib/notifications/endpoint-permitido.ts`.
+   */
+  PUSH_ENDPOINT_HOSTS_EXTRA: z.string().optional().default(""),
 });
 
 let parsed = schema.safeParse(process.env);
