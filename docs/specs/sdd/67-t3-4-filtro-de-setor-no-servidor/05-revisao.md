@@ -81,5 +81,5 @@ mais 9 diretórios); **pessoa 12**, **mcp 6** e **indeterminado 23** por arquivo
    `typescript` (dependência de desenvolvimento). A spec dizia só "função de análise exportada".
 
 ## Aprovação
-- [ ] **Spec aprovada por:** (revisor), em (data) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
+- [x] **Spec aprovada por:** Sciuba, em 2026-11-27 19:38Z, sobre `e0748b3`, com o CI verde ([review](https://github.com/itConesul/CRMPI/pull/153#pullrequestreview-6092685093)) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`. **Limite declarado pelo revisor:** reproduziu as contagens (263, 119, 58, 44 e as 8 chamadas `.from(<não literal>)`) em `ddc5b2b`, mas **não** rodou a contagem de leitura embutida **nem a sonda do PostgREST**: as duas são medidas da implementação (a T0 é a sonda)
 - [x] **Q-1 a Q-7** respondidas e registradas acima ([review do Sciuba](https://github.com/itConesul/CRMPI/pull/153#pullrequestreview-6092298009))
