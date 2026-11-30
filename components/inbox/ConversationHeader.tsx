@@ -20,6 +20,7 @@ import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 import { SnoozeButton } from "@/components/inbox/SnoozeButton";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { gestorEmConversaDeOutro } from "@/lib/inbox/conversa-de-outro-titular";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
 interface Props {
@@ -54,7 +55,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export function ConversationHeader({ conversation }: Props) {
   const t = useT();
-  const { user } = useAuth();
+  const { user, activeOrg } = useAuth();
   const claim = useClaimConversation();
   const release = useReleaseConversation();
   const close = useCloseConversation();
@@ -176,6 +177,18 @@ export function ConversationHeader({ conversation }: Props) {
               data-testid="badge-atendimento-humano"
             >
               {t(ROTULO_DO_MOTIVO[motivo])}
+            </Badge>
+          )}
+          {/* #70: indicador, sem controle. Neutro porque o gestor também responde e transfere. */}
+          {gestorEmConversaDeOutro(activeOrg?.role, user.id, conversation.assigned_to_user_id) && (
+            <Badge
+              variant="outline"
+              className="h-4 min-w-0 px-1.5 text-[10px]"
+              data-testid="selo-conversa-de-outro"
+            >
+              <span className="truncate">
+                {t("Conversa de")} {conversation.assigned_to_user_name ?? t("Atendente")}
+              </span>
             </Badge>
           )}
         </div>

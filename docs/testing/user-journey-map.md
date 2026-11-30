@@ -2041,3 +2041,22 @@ classe `Notification` e dispararia o `onclick` real do produto); a acessibilidad
 (só por papéis/ARIA nos testes unitários); a tela em **espanhol** pelo browser (o guarda de i18n cobre as
 chaves). **Visível na evidência:** a nota salva mostra o `@<user_id>` cru no `NoteCard` — é o custo da Q1
 (o id é o único token inequívoco), e destacar a menção no cartão ficou fora de escopo (Q4).
+
+## J24 — Gestor acompanha a conversa de outro sem zerar as não lidas `[P1]` (2026-11-30)
+
+**Por que importa:** o contador é como o atendente sabe que há cliente esperando. Até a #70, quem abria a
+conversa o zerava, inclusive um gestor que só olhava.
+
+**Onde:** Inbox › conversa de outro atendente (selo "Conversa de <nome>" no cabeçalho).
+
+Spec: `tests/e2e/modo-espiao.spec.ts`. Passou no CI em 2026-11-30 (`a82922f`, PR #163); **não** foi executada localmente.
+
+| # | Caso | Resultado |
+|---|---|---|
+| J24.1 | A gerente abre a conversa do atendente: vê o selo, nenhum `mark-read` sai e o contador segue 3 | PASSOU no CI |
+| J24.2 | A leitura dela gera 1 linha `conversation.spy_viewed`, e reler na janela não soma | PASSOU no CI |
+| J24.3 | O titular abre: sem selo, e o contador zera | PASSOU no CI |
+| J24.4 | A gerente vira titular: o selo some e o contador volta a zerar para ela | PASSOU no CI |
+
+**Limites:** o J24.2 foi provado com o Redis inalcançável (reserva em memória). No J24.4 a troca de titular é
+feita direto no banco, não pelos botões de assumir ou transferir.

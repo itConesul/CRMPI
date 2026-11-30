@@ -85,6 +85,7 @@ export const AUDIT_ACTIONS = [
   "tenant.onboarded",
   "conversation.created",
   "conversation.claimed",
+  "conversation.spy_viewed",
   "conversation.transferred",
   "conversation.released",
   "conversation.closed",

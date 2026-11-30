@@ -26,6 +26,7 @@ import { ApiError } from "@/lib/api/types";
 import { decidirPreGoLiveDoCanalViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
+import { registrarVisitaDoGestor } from "@/lib/conversations/visita-do-gestor";
 import { traduzir } from "@/lib/i18n/dicionario";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
@@ -230,6 +231,9 @@ export async function listMessagesHandler(
   if (error) {
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
   }
+
+  // #70 (RF-5): o conteúdo está saindo; se é gestor na conversa de outro, fica registrado.
+  void registrarVisitaDoGestor(supabase, ctx, conversationId);
 
   const rows = (data ?? []) as unknown as Message[];
   const hasMore = rows.length > q.limit;

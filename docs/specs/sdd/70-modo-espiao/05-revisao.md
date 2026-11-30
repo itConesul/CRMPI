@@ -39,6 +39,10 @@ resolvidas** — quem resolve é o revisor. Cada ponto aponta o commit que o cob
 | 5 | Volume do audit sem dedupe | **Acatado.** 1 linha por (org, conversa, ator) a cada 30 min, falha aberta | `b12cf76` |
 | 6 | Como a suíte `invariants` chama a rota | **Acatado.** Ela não chama; CA-1 passa a ser e2e de API pela rota + invariante só do predicado SQL | `2363cc1` |
 
+**Pós-implementação (PR #163, 2026-11-30):** com o Redis configurado e inalcançável, a "falha aberta"
+gravava uma linha a cada leitura (o e2e acusou 2 onde o CA-6 pede 1). Decidido: o dedupe cai para a
+memória do processo (`02-design.md` §2.3).
+
 **Registro das decisões na #70:** feito pelo Sciuba; os três links estão no topo deste arquivo.
 Eu não postei nada na #70.
 
