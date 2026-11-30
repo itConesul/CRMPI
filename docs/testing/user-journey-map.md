@@ -2049,11 +2049,14 @@ conversa o zerava, inclusive um gestor que só olhava.
 
 **Onde:** Inbox › conversa de outro atendente (selo "Conversa de <nome>" no cabeçalho).
 
-Spec: `tests/e2e/modo-espiao.spec.ts`. **Ainda não executada localmente**; a primeira execução é no CI.
+Spec: `tests/e2e/modo-espiao.spec.ts`. Passou no CI em 2026-11-30 (`a82922f`, PR #163); **não** foi executada localmente.
 
 | # | Caso | Resultado |
 |---|---|---|
-| J24.1 | A gerente abre a conversa do atendente: vê o selo, nenhum `mark-read` sai e o contador segue 3 | NÃO EXECUTADO |
-| J24.2 | A leitura dela gera 1 linha `conversation.spy_viewed`, e reler na janela não soma | NÃO EXECUTADO |
-| J24.3 | O titular abre: sem selo, e o contador zera | NÃO EXECUTADO |
-| J24.4 | A gerente vira titular: o selo some e o contador volta a zerar para ela | NÃO EXECUTADO |
+| J24.1 | A gerente abre a conversa do atendente: vê o selo, nenhum `mark-read` sai e o contador segue 3 | PASSOU no CI |
+| J24.2 | A leitura dela gera 1 linha `conversation.spy_viewed`, e reler na janela não soma | PASSOU no CI |
+| J24.3 | O titular abre: sem selo, e o contador zera | PASSOU no CI |
+| J24.4 | A gerente vira titular: o selo some e o contador volta a zerar para ela | PASSOU no CI |
+
+**Limites:** o J24.2 foi provado com o Redis inalcançável (reserva em memória). No J24.4 a troca de titular é
+feita direto no banco, não pelos botões de assumir ou transferir.
