@@ -14,6 +14,11 @@
  * devolve `false` para tudo (`auth.uid()` é nulo) — medido na spec. Rota que serve uma pessoa com client
  * admin precisa aplicar a regra no código, e é esta.
  *
+ * **Limite declarado: o platform admin.** As duas funções SQL devolvem `true` primeiro para platform admin
+ * (`fn_is_platform_admin()`), e este espelho NÃO tem esse ator, por desenho (§2.2b da spec): ele chega à rota de pessoa
+ * como papel EFETIVO pela sessão de suporte (`requireRole`), e as rotas de plataforma são isentas na varredura. A diferença
+ * é para o lado RESTRITIVO (aqui nega onde o banco libera); o invariante `visibilidade-ts-igual-sql` registra o caso.
+ *
  * Duas formas de uso, e as duas têm de dar o mesmo conjunto: `podeVer*` decide sobre UMA linha já lida;
  * `regraEfetiva` entrega a regra como dados puros para `filtros.ts` traduzir em filtro de consulta.
  * Para LISTAR, use o filtro: filtrar depois do `select` vaza `total` e deixa a página curta.

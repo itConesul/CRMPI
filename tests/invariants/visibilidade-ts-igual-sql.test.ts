@@ -68,6 +68,9 @@ const PAPEL: Record<Quem, Role | null> = {
   revogado: null,
 };
 
+/** Platform admin SEM vínculo com a organização: o SQL o libera primeiro (`fn_is_platform_admin()`); o TypeScript não tem esse ator. */
+const PLATAFORMA = "34a40000-1111-4000-8000-000000000008";
+
 const MODOS: ModoDeVisibilidade[] = ["all", "own_and_unassigned", "own"];
 const DONOS: Array<{ nome: string; id: string | null }> = [
   { nome: "sem dono", id: null },
@@ -96,6 +99,10 @@ function semear(): void {
       ('${USUARIO.manager}', '${ORG}', 'manager', now(), null),
       ('${USUARIO.admin}', '${ORG}', 'admin', now(), null),
       ('${USUARIO.revogado}', '${ORG}', 'agent', now(), now())
+      on conflict do nothing;
+    insert into auth.users (id, email) values ('${PLATAFORMA}', 'vis-plataforma@invariant.test') on conflict do nothing;
+    insert into public.platform_admins (user_id, granted_by, scope, mfa_required, reason)
+      values ('${PLATAFORMA}', '${PLATAFORMA}', 'full', false, 'invariante visibilidade-ts-igual-sql')
       on conflict do nothing;
     insert into public.departments (id, organization_id, name) values
       ('${SETOR_1}', '${ORG}', 'Vendas'), ('${SETOR_2}', '${ORG}', 'Suporte')
@@ -168,6 +175,27 @@ describe("CA-1 · paridade com o banco (RF-7)", () => {
       "a T4b mudou a assinatura de fn_can_view_conversation: estenda ESTA matriz com o interruptor de setor LIGADO " +
         "(o terceiro argumento) antes de seguir; ver o 'Limite declarado' no cabeçalho do arquivo",
     ).toBe("2");
+  });
+
+  it("LIMITE DECLARADO: o platform admin vê tudo no SQL (`fn_is_platform_admin()` vem primeiro) e o TypeScript NÃO tem esse ator", () => {
+    // Revisão do #160: as duas funções SQL devolvem `true` primeiro para platform admin, o espelho não tem esse ramo e a
+    // matriz não tinha o caso. A diferença é para o lado RESTRITIVO (o TypeScript nega onde o banco libera), então não
+    // vaza nada; e é por desenho: a spec (§2.2b) diz que o platform admin chega à rota de pessoa como PAPEL EFETIVO pela
+    // sessão de suporte (`requireRole`), e as rotas de plataforma estão isentas por categoria na varredura. Este caso
+    // registra o fato, e fica vermelho se alguém "consertar" o espelho sem decidir o ator.
+    for (const modo of MODOS) {
+      sql(definirModo(modo));
+      const out = sql(`
+        set role authenticated;
+        select set_config('request.jwt.claims', '{"sub":"${PLATAFORMA}"}', false);
+        select public.fn_can_view_conversation('${ORG}', null::uuid)::text || '|' || public.fn_can_view_lead('${ORG}', null::uuid)::text;
+      `);
+      expect(out.split("\n").pop(), `modo ${modo}`).toBe("true|true");
+    }
+    const semPapel: AtorDeVisibilidade = { tipo: "usuario", userId: PLATAFORMA, organizationId: ORG, papel: null, setores: [] };
+    const ctx = { modo: "own" as const, setorLigado: false };
+    expect(podeVerConversa(semPapel, ctx, { assignedToUserId: null, departmentId: null })).toBe(false);
+    expect(podeVerLead(semPapel, ctx, { ownerUserId: null })).toBe(false);
   });
 
   for (const modo of MODOS) {

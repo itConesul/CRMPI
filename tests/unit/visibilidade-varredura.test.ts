@@ -227,6 +227,140 @@ export async function g() { return ler("event_log"); }`;
     ).toEqual([]);
   });
 
+  // ─── ajustes da review do #160 ──────────────────────────────────────────────────────────────────────────────────
+
+  it("(d4) SQL em `.query(…)` SEM importar `pg` também é visto: o pool compartilhado chega por `getRequestPool()` ou por parâmetro", () => {
+    const a = analisar(
+      `import { getRequestPool } from "@/lib/db/pool";
+       export async function f(id: string) { const pool = getRequestPool(); return pool.query("select id from agent_cases where conversation_id = $1", [id]); }`,
+      "x.ts",
+    );
+    expect(formas(a)).toEqual(["pg"]);
+    expect(a[0]?.tabela).toBe("agent_cases");
+  });
+
+  it("(d5) texto que não cita tabela protegida em `from`/`join` não é acusado, mesmo num `.query(…)`", () => {
+    expect(
+      analisar(`export async function f(pool: Pool) { return pool.query("select count(*) from contacts where id = $1", [1]); }`, "x.ts"),
+    ).toEqual([]);
+  });
+
+  it("(m) a legitimidade é POR CONSULTA: uma consulta filtrada NÃO silencia a outra da mesma função (supabase-js)", () => {
+    const a = analisar(
+      `import { filtroPostgrest } from "@/lib/visibilidade/filtros";
+       export async function f(regra: never) {
+         const db = createAdminClient();
+         const filtro = filtroPostgrest(regra, { assigned: "a", department: "d" });
+         const filtradas = await db.from("conversations").select("id").or(filtro ?? "true");
+         const solta = await db.from("messages").select("id");
+         return [filtradas, solta];
+       }`,
+      "x.ts",
+    );
+    expect(a).toHaveLength(1);
+    expect(a[0]?.tabela).toBe("messages");
+    expect(a[0]?.linha).toBe(6);
+  });
+
+  it("(m2) o MESMO vale para SQL: o fragmento numa consulta não livra a consulta ao lado", () => {
+    const a = analisar(
+      `import { fragmentoSql } from "@/lib/visibilidade/filtros";
+       export async function f(pool: Pool, regra: never) {
+         const w = fragmentoSql(regra, { assigned: "a", department: "d" }, 1);
+         const ok = await pool.query("select id from conversations where " + w.sql, w.params);
+         const solta = await pool.query("select id from messages where organization_id = $1", [1]);
+         return [ok, solta];
+       }`,
+      "x.ts",
+    );
+    expect(a).toHaveLength(1);
+    expect(a[0]?.tabela).toBe("messages");
+  });
+
+  it("(m3) o filtro pode vir numa variável derivada (ponto fixo): `const texto = … + w.sql` passa", () => {
+    expect(
+      analisar(
+        `import { fragmentoSql } from "@/lib/visibilidade/filtros";
+         export async function f(pool: Pool, regra: never) {
+           const w = fragmentoSql(regra, { assigned: "a", department: "d" }, 1);
+           const texto = "select id from conversations where " + w.sql;
+           return pool.query(texto, w.params);
+         }`,
+        "x.ts",
+      ),
+    ).toEqual([]);
+  });
+
+  it("(m4) um filtro calculado e NÃO usado na consulta não a livra", () => {
+    const a = analisar(
+      `import { filtroPostgrest } from "@/lib/visibilidade/filtros";
+       export async function f(regra: never) {
+         const db = createAdminClient();
+         const naoUsado = filtroPostgrest(regra, { assigned: "a", department: "d" });
+         return db.from("conversations").select("id");
+       }`,
+      "x.ts",
+    );
+    expect(formas(a)).toEqual(["admin"]);
+  });
+
+  it("(m5) o resultado conferido por `podeVerConversa` PASSA; o predicado sobre OUTRA variável não livra", () => {
+    const conferido = analisar(
+      `import { podeVerConversa } from "@/lib/visibilidade/regra";
+       export async function f(ator: never, ctx: never, id: string) {
+         const db = createAdminClient();
+         const { data: row } = await db.from("conversations").select("id, assigned_to_user_id, department_id").eq("id", id).maybeSingle();
+         if (!row || !podeVerConversa(ator, ctx, { assignedToUserId: row.assigned_to_user_id, departmentId: row.department_id })) return null;
+         return row;
+       }`,
+      "x.ts",
+    );
+    expect(conferido).toEqual([]);
+    const outra = analisar(
+      `import { podeVerConversa } from "@/lib/visibilidade/regra";
+       export async function f(ator: never, ctx: never, id: string, outra: { a: string | null; d: string | null }) {
+         const db = createAdminClient();
+         const { data: row } = await db.from("conversations").select("id").eq("id", id).maybeSingle();
+         if (!podeVerConversa(ator, ctx, { assignedToUserId: outra.a, departmentId: outra.d })) return null;
+         return row;
+       }`,
+      "x.ts",
+    );
+    expect(formas(outra)).toEqual(["admin"]);
+  });
+
+  it("(n) client DESESTRUTURADO é acusado: `({ db }: Deps)` e `const { supabase } = ctx` como indeterminado, `const { admin } = ctx` como admin", () => {
+    const param = analisar(`export async function f({ db }: Deps) { return db.from("conversations").select("id"); }`, "x.ts");
+    expect(formas(param)).toEqual(["indeterminado"]);
+    const ctx = analisar(`export async function f(ctx: Ctx) { const { supabase } = ctx; return supabase.from("messages").select("id"); }`, "x.ts");
+    expect(formas(ctx)).toEqual(["indeterminado"]);
+    const admin = analisar(`export async function f(ctx: Ctx) { const { admin } = ctx; return admin.from("messages").select("id"); }`, "x.ts");
+    expect(formas(admin)).toEqual(["admin"]);
+    const alias = analisar(`export async function f({ admin: leitor }: Ctx) { return leitor.from("messages").select("id"); }`, "x.ts");
+    expect(formas(alias)).toEqual(["admin"]);
+  });
+
+  it("(o) `createClient` importado DIRETO de `@supabase/supabase-js` com a service role é admin; o de sessão do repositório não", () => {
+    const direto = analisar(
+      `import { createClient } from "@supabase/supabase-js";
+       export async function f() { const db = createClient(process.env.URL!, process.env.SERVICE_ROLE_KEY!); return db.from("conversations").select("id"); }`,
+      "x.ts",
+    );
+    expect(formas(direto)).toEqual(["admin"]);
+    const alias = analisar(
+      `import { createClient as criar } from "@supabase/supabase-js";
+       export async function f() { return criar("u", "k").from("messages").select("id"); }`,
+      "x.ts",
+    );
+    expect(formas(alias)).toEqual(["admin"]);
+    const sessao = analisar(
+      `import { createClient } from "@/lib/supabase/server";
+       export async function f() { const db = await createClient(); return db.from("conversations").select("id"); }`,
+      "x.ts",
+    );
+    expect(sessao).toEqual([]);
+  });
+
   it("o conjunto protegido tem as 25 tabelas da spec (20 do F6 + 5)", () => {
     expect(TABELAS_PROTEGIDAS).toHaveLength(25);
     expect(TABELAS_PROTEGIDAS).toContain("crm_lead_activities");

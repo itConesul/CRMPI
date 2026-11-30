@@ -11,6 +11,10 @@
  * Para acrescentar: não acrescente. Um arquivo novo que lê conversa tem de usar `lib/visibilidade/`.
  *
  * Medido em `55991ea` (develop, 2026-11-30). A contagem de chamadas está em `05-revisao.md`.
+ *
+ * **O teto SUBIU de 41 para 44 no review do #160, e isso é dívida REVELADA, não nova:** o analisador deixava de ver SQL em
+ * arquivo que não importa `pg` (o pool compartilhado `getRequestPool()`), e três arquivos já liam tabela protegida sem constar
+ * de lugar nenhum (`ai/cases/[id]/reply`, `conversations/[id]/draft-reply`, `lib/atendimento/fronteira-server.ts`).
  */
 
 export type Categoria = "sistema" | "plataforma" | "pessoa" | "mcp" | "indeterminado";
@@ -63,6 +67,7 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     "app/api/v1/agenda/agendamentos/[id]/route.ts",
     "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts",
     "app/api/v1/ai/budget/route.ts",
+    "app/api/v1/ai/cases/[id]/reply/route.ts",
     "app/api/v1/ai/evolution/route.ts",
     "app/api/v1/ai/inbox/[id]/route.ts",
     "app/api/v1/ai/inbox/resolve-all/route.ts",
@@ -70,6 +75,7 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     "app/api/v1/ai/operator-metrics/route.ts",
     "app/api/v1/ai/usage/route.ts",
     "app/api/v1/automation-rules/runs/[runId]/resend/route.ts",
+    "app/api/v1/conversations/[id]/draft-reply/route.ts",
     "app/api/v1/channel-sessions/[id]/route.ts",
     "app/api/v1/demandas/[id]/route.ts",
   ].map((arquivo): EntradaPorArquivo => ({
@@ -105,6 +111,7 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     "lib/ai/elegibilidade/consulta-supabase.ts",
     "lib/ai/inbox-destino.ts",
     "lib/atendimento/aviso-caso-obsoleto.ts",
+    "lib/atendimento/fronteira-server.ts",
     "lib/atendimento/origem-automacao.ts",
     "lib/atendimento/origem-mensagem.ts",
     "lib/automation/desfecho-do-envio.ts",
@@ -131,4 +138,4 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 12, mcp: 6, indeterminado: 23 } as const;
+export const TETO = { pessoa: 14, mcp: 6, indeterminado: 24 } as const;

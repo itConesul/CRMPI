@@ -21,9 +21,17 @@
  *   5. `indeterminado`         — `.from("<tabela protegida>")` num client que chegou por PARÂMETRO: o AST local
  *      não resolve se é admin ou sessão. Só sai da lista quando o chamador é classificado.
  *
- * NÃO COBERTO (declarado, não escondido): SQL montado por concatenação ou guardado em outro arquivo;
- * `.from(<variável>)` cujo client também é parâmetro; client admin guardado em propriedade de objeto; e
- * `.rpc()`, que lê por função. Cada um é um buraco conhecido da varredura, não uma garantia.
+ * NÃO COBERTO (declarado, não escondido): SQL montado por concatenação de pedaços ou guardado em outro arquivo;
+ * `.from(<variável>)` cujo client também é parâmetro; client admin guardado em propriedade de objeto fora do padrão de
+ * nome (`admin`, `supabase`, `client`, `db`…); cadeia montada em PASSOS (`let q = db.from(…); q = q.or(f)`), que é
+ * acusada mesmo filtrada; a CONFERÊNCIA por `podeVer*` só é vista quando o resultado está numa declaração
+ * (`const { data: row } = await …`) e o predicado menciona o que ela ligou; e `.rpc()`, que lê por função. Cada um é um
+ * buraco conhecido da varredura, não uma garantia.
+ *
+ * A legitimidade é POR CONSULTA (§2.7), não por função: uma consulta filtrada não silencia as outras da mesma função.
+ * Só a declaração de ator `sistema` com motivo vale para o ESCOPO da função, porque é o ator que se declara, não a consulta.
+ * `createClient` importado DIRETO de `@supabase/supabase-js` é tratado como client admin (aceita a service role).
+ * SQL é visto em QUALQUER `.query(…)` cujo texto cite tabela protegida, importe o arquivo `pg` ou não.
  */
 import ts from "typescript";
 
@@ -69,7 +77,6 @@ export interface Achado {
 }
 
 /** O que, dentro da mesma função, torna a leitura legítima (condição 1 e 2 de §2.7). */
-const RENDERIZADORES = new Set(["filtroPostgrest", "fragmentoSql", "podeVerConversa", "podeVerLead"]);
 const CLIENTES_ADMIN = new Set(["createAdminClient"]);
 const CLIENTES_SESSAO = new Set(["createClient", "createServerClient", "createBrowserClient"]);
 const ESCRITAS = new Set(["insert", "update", "delete", "upsert"]);
@@ -92,6 +99,20 @@ function desembrulha(e: ts.Expression): ts.Expression {
 const NOME_DE_ADMIN = /admin/i;
 /** Nome que indica um client Supabase de qualquer credencial, vindo de parâmetro ou de contexto (`ctx.supabase`). */
 const NOME_DE_CLIENT = /(supabase|client|db|cliente|leitor)$/i;
+
+/** Nomes locais de `createClient` importado DIRETO de `@supabase/supabase-js`: aceita qualquer chave, inclusive a service role. */
+function importadosDoSupabaseJs(arq: ts.SourceFile): Set<string> {
+  const locais = new Set<string>();
+  for (const st of arq.statements) {
+    if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || st.moduleSpecifier.text !== "@supabase/supabase-js") continue;
+    const nb = st.importClause?.namedBindings;
+    if (!nb || !ts.isNamedImports(nb)) continue;
+    for (const el of nb.elements) {
+      if ((el.propertyName ?? el.name).text === "createClient") locais.add(el.name.text);
+    }
+  }
+  return locais;
+}
 
 function nomeDaChamada(e: ts.Expression): string | null {
   const x = desembrulha(e);
@@ -150,13 +171,72 @@ function declaraSistemaComMotivo(escopo: ts.Node): boolean {
   });
 }
 
-function usaRenderizador(escopo: ts.Node): boolean {
-  return algumDescendente(escopo, (n) => {
-    if (!ts.isCallExpression(n)) return false;
-    const c = n.expression;
-    if (ts.isIdentifier(c)) return RENDERIZADORES.has(c.text);
-    return ts.isPropertyAccessExpression(c) && RENDERIZADORES.has(c.name.text);
-  });
+const FILTROS = new Set(["filtroPostgrest", "fragmentoSql"]);
+const PREDICADOS = new Set(["podeVerConversa", "podeVerLead"]);
+
+function chamaUmDe(n: ts.Node, nomes: ReadonlySet<string>): boolean {
+  if (!ts.isCallExpression(n)) return false;
+  const c = n.expression;
+  if (ts.isIdentifier(c)) return nomes.has(c.text);
+  return ts.isPropertyAccessExpression(c) && nomes.has(c.name.text);
+}
+
+const contemChamada = (raiz: ts.Node, nomes: ReadonlySet<string>): boolean => algumDescendente(raiz, (n) => chamaUmDe(n, nomes));
+const mencionaNome = (raiz: ts.Node, nomes: ReadonlySet<string>): boolean =>
+  algumDescendente(raiz, (n) => ts.isIdentifier(n) && nomes.has(n.text));
+
+function nomesDoBinding(nome: ts.BindingName): string[] {
+  if (ts.isIdentifier(nome)) return [nome.text];
+  return nome.elements.flatMap((e) => (ts.isOmittedExpression(e) ? [] : nomesDoBinding(e.name)));
+}
+
+/**
+ * Os identificadores da função que CARREGAM um filtro da visibilidade: declarados com um `filtroPostgrest`/`fragmentoSql`
+ * no inicializador, ou com um identificador já filtrado (ponto fixo: `const w = fragmentoSql(…); const texto = "… " + w.sql`).
+ */
+function nomesFiltrados(escopo: ts.Node): Set<string> {
+  const decls: ts.VariableDeclaration[] = [];
+  const colhe = (n: ts.Node): void => {
+    if (ts.isVariableDeclaration(n) && n.initializer) decls.push(n);
+    ts.forEachChild(n, colhe);
+  };
+  colhe(escopo);
+  const filtrados = new Set<string>();
+  for (let mudou = true; mudou; ) {
+    mudou = false;
+    for (const d of decls) {
+      const ligados = nomesDoBinding(d.name);
+      if (ligados.every((l) => filtrados.has(l))) continue;
+      if (contemChamada(d.initializer as ts.Expression, FILTROS) || mencionaNome(d.initializer as ts.Expression, filtrados)) {
+        for (const l of ligados) filtrados.add(l);
+        mudou = true;
+      }
+    }
+  }
+  return filtrados;
+}
+
+/**
+ * A CONSULTA passa pelo filtro: uma chamada a `filtroPostgrest`/`fragmentoSql` dentro dos argumentos da cadeia (ou da SQL e
+ * dos parâmetros), ou um identificador que carrega um. É por consulta, não por função (§2.7 da spec): uma consulta
+ * filtrada NÃO silencia as outras da mesma função. Cadeia montada em passos (`let q = …; q = q.or(f)`) NÃO é seguida, e
+ * é acusada: ver "NÃO COBERTO".
+ */
+function consultaFiltrada(argumentos: readonly ts.Node[], escopo: ts.Node): boolean {
+  const filtrados = nomesFiltrados(escopo);
+  return argumentos.some((a) => contemChamada(a, FILTROS) || mencionaNome(a, filtrados));
+}
+
+/**
+ * O resultado da leitura é conferido por `podeVerConversa`/`podeVerLead` (leitura de item único e depois o predicado):
+ * a consulta está numa declaração (`const { data: row } = await …`) e uma chamada ao predicado menciona o que ela ligou.
+ */
+function resultadoConferido(consulta: ts.Node, escopo: ts.Node): boolean {
+  let p: ts.Node | undefined = consulta.parent;
+  while (p && !ts.isVariableDeclaration(p) && !ts.isStatement(p)) p = p.parent;
+  if (!p || !ts.isVariableDeclaration(p)) return false;
+  const ligados = new Set(nomesDoBinding(p.name));
+  return algumDescendente(escopo, (n) => chamaUmDe(n, PREDICADOS) && mencionaNome(n, ligados));
 }
 
 function chamaAutenticacaoDePessoa(arq: ts.SourceFile): boolean {
@@ -212,12 +292,6 @@ const EMBUTIDA = new RegExp(`(?:^|[\\s,(:])(${ALTERNATIVA})(?:![a-z_]+)?\\(`, "g
 const SQL_LE = new RegExp(`\\b(from|join)\\s+(?:public\\.)?(${ALTERNATIVA})\\b`, "gi");
 const SQL_ESCREVE = new RegExp(`\\b(?:insert\\s+into|update|delete\\s+from)\\s+(?:public\\.)?(${ALTERNATIVA})\\b`, "i");
 
-function importaPg(arq: ts.SourceFile): boolean {
-  return arq.statements.some(
-    (s) => ts.isImportDeclaration(s) && ts.isStringLiteral(s.moduleSpecifier) && s.moduleSpecifier.text === "pg",
-  );
-}
-
 /** Texto de um argumento de SQL: literal, template, ou identificador que aponta para um destes no mesmo arquivo. */
 function textoDeSql(arg: ts.Expression, arq: ts.SourceFile): string | null {
   const x = desembrulha(arg);
@@ -241,6 +315,7 @@ function textoDeSql(arg: ts.Expression, arq: ts.SourceFile): string | null {
 /** Quem é cada identificador do arquivo: client admin, de sessão ou parâmetro de função. Sem escopo fino. */
 function classificaClientes(arq: ts.SourceFile): Map<string, Cliente> {
   const mapa = new Map<string, Cliente>();
+  const direto = importadosDoSupabaseJs(arq);
   const marca = (nome: string, c: Cliente): void => {
     // O mais perigoso vence: o mesmo nome admin num lugar e sessão em outro é tratado como admin.
     const atual = mapa.get(nome);
@@ -250,7 +325,7 @@ function classificaClientes(arq: ts.SourceFile): Map<string, Cliente> {
   const ir = (n: ts.Node): void => {
     if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
       const f = nomeDaChamada(n.initializer);
-      if (f && CLIENTES_ADMIN.has(f)) marca(n.name.text, "admin");
+      if (f && (CLIENTES_ADMIN.has(f) || direto.has(f))) marca(n.name.text, "admin");
       else if (f && CLIENTES_SESSAO.has(f)) marca(n.name.text, "sessao");
       else {
         // `const cliente = pode ? admin : supabase`: se QUALQUER ramo é admin, o nome é admin (o mais perigoso vence).
@@ -267,13 +342,22 @@ function classificaClientes(arq: ts.SourceFile): Map<string, Cliente> {
     if (ts.isParameter(n) && ts.isIdentifier(n.name)) {
       marca(n.name.text, "parametro");
     }
+    // Client DESESTRUTURADO: `({ db }: Deps)` e `const { supabase } = ctx`. Só o NOME diz o que é (heurística declarada).
+    if ((ts.isParameter(n) || ts.isVariableDeclaration(n)) && ts.isObjectBindingPattern(n.name)) {
+      for (const el of n.name.elements) {
+        if (!ts.isIdentifier(el.name)) continue;
+        const propriedade = el.propertyName && ts.isIdentifier(el.propertyName) ? el.propertyName.text : el.name.text;
+        if (NOME_DE_ADMIN.test(propriedade) || NOME_DE_ADMIN.test(el.name.text)) marca(el.name.text, "admin");
+        else if (NOME_DE_CLIENT.test(propriedade) || NOME_DE_CLIENT.test(el.name.text)) marca(el.name.text, "parametro");
+      }
+    }
     ts.forEachChild(n, ir);
   };
   ir(arq);
   return mapa;
 }
 
-function clienteDe(recv: ts.Expression, clientes: Map<string, Cliente>): Cliente | null {
+function clienteDe(recv: ts.Expression, clientes: Map<string, Cliente>, direto: ReadonlySet<string>): Cliente | null {
   const x = desembrulha(recv);
   if (ts.isIdentifier(x)) {
     const c = clientes.get(x.text);
@@ -288,7 +372,7 @@ function clienteDe(recv: ts.Expression, clientes: Map<string, Cliente>): Cliente
     return null;
   }
   const f = nomeDaChamada(x);
-  if (f && CLIENTES_ADMIN.has(f)) return "admin";
+  if (f && (CLIENTES_ADMIN.has(f) || direto.has(f))) return "admin";
   if (f && CLIENTES_SESSAO.has(f)) return "sessao";
   return null;
 }
@@ -305,14 +389,18 @@ export interface OpcoesDeAnalise {
 export function analisar(fonte: string, nomeDoArquivo: string, opcoes: OpcoesDeAnalise = {}): Achado[] {
   const arq = ts.createSourceFile(nomeDoArquivo, fonte, ts.ScriptTarget.Latest, true);
   const clientes = classificaClientes(arq);
+  const direto = importadosDoSupabaseJs(arq);
   const sistemaVale = (opcoes.permiteSistema ?? true) && !chamaAutenticacaoDePessoa(arq);
-  const pg = importaPg(arq);
   const achados: Achado[] = [];
 
   const linhaDe = (n: ts.Node): number => arq.getLineAndCharacterOfPosition(n.getStart(arq)).line + 1;
-  const legitima = (n: ts.Node): boolean => {
+  const legitima = (n: ts.Node, argumentos: readonly ts.Node[]): boolean => {
     const escopo = funcaoQueContem(n);
-    return usaRenderizador(escopo) || (sistemaVale && declaraSistemaComMotivo(escopo));
+    return (
+      consultaFiltrada(argumentos, escopo) ||
+      resultadoConferido(n, escopo) ||
+      (sistemaVale && declaraSistemaComMotivo(escopo))
+    );
   };
 
   const ir = (n: ts.Node): void => {
@@ -323,15 +411,17 @@ export function analisar(fonte: string, nomeDoArquivo: string, opcoes: OpcoesDeA
       // ── supabase-js: `.from(...)`
       if (nome === "from" && n.arguments.length >= 1) {
         const ehStorage = ts.isPropertyAccessExpression(recv) && recv.name.text === "storage";
-        const cliente = ehStorage ? null : clienteDe(recv, clientes);
+        const cliente = ehStorage ? null : clienteDe(recv, clientes, direto);
         if (cliente === "admin" || cliente === "parametro") {
           const arg = n.arguments[0] as ts.Expression;
           const literal = textoDoLiteral(arg);
           const metodos = cadeiaDepois(n);
           const leitura = eLeitura(metodos);
+          const naCadeia = metodos.flatMap((m) => [...m.args]);
+          const legitimaAqui = (): boolean => legitima(n, naCadeia);
 
           if (literal !== null && TABELAS_PROTEGIDAS.includes(literal)) {
-            if (leitura && !legitima(n)) {
+            if (leitura && !legitimaAqui()) {
               achados.push({
                 arquivo: nomeDoArquivo,
                 linha: linhaDe(n),
@@ -340,13 +430,13 @@ export function analisar(fonte: string, nomeDoArquivo: string, opcoes: OpcoesDeA
               });
             }
           } else if (literal === null) {
-            if (leitura && !legitima(n)) {
+            if (leitura && !legitimaAqui()) {
               achados.push({ arquivo: nomeDoArquivo, linha: linhaDe(n), forma: "indeterminado-tabela", tabela: null });
             }
           }
 
           // Leitura embutida: a partir de QUALQUER tabela, com client admin ou por parâmetro.
-          if (leitura && !legitima(n)) {
+          if (leitura && !legitimaAqui()) {
             for (const m of metodos) {
               if (m.nome !== "select") continue;
               const txt = m.args[0] ? textoDoLiteral(m.args[0]) : null;
@@ -359,8 +449,9 @@ export function analisar(fonte: string, nomeDoArquivo: string, opcoes: OpcoesDeA
         }
       }
 
-      // ── pg: `.query(sql, ...)`
-      if (pg && nome === "query" && n.arguments.length >= 1) {
+      // ── SQL: `.query(sql, ...)`. SEM a condição de o arquivo importar `pg` (review do #160): o pool chega também por
+      // `getRequestPool()` e por parâmetro, e a barreira de verdade é o TEXTO citar tabela protegida em `from`/`join`.
+      if (nome === "query" && n.arguments.length >= 1) {
         const txt = textoDeSql(n.arguments[0] as ts.Expression, arq);
         if (txt !== null) {
           const tabelasLidas = new Set<string>();
@@ -374,7 +465,7 @@ export function analisar(fonte: string, nomeDoArquivo: string, opcoes: OpcoesDeA
             const w = SQL_ESCREVE.exec(txt);
             if (w?.[1]) tabelasLidas.add(w[1].toLowerCase());
           }
-          if (tabelasLidas.size > 0 && !legitima(n)) {
+          if (tabelasLidas.size > 0 && !legitima(n, n.arguments)) {
             for (const t of tabelasLidas) achados.push({ arquivo: nomeDoArquivo, linha: linhaDe(n), forma: "pg", tabela: t });
           }
         }

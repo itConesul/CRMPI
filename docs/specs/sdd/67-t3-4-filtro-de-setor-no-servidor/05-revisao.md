@@ -45,11 +45,12 @@ com dono (sem mensagens), então as consultas que **discriminam** são poucas (o
 (2) **o desempenho com volume NÃO foi medido** (39 conversas); (3) a sonda não usou o `supabase-js`, só HTTP. O
 renderizador PostgREST **fica na tarefa**, e a CA-3 continua dizendo que ponta a ponta é da T3.5 com uma rota real.
 
-**T5 — o que a varredura acusa na árvore real (por chamada, `app/`, `lib/`, `workers/`):** 255 chamadas em 108 arquivos:
-`admin` 66, `indeterminado` 108, `pg` 73, `embutida` 4, `indeterminado-tabela` 4. Por categoria da lista de exceções:
-**plataforma** 6 arquivos; **sistema** por prefixo (cron, webhooks, workers, motor do agente, follow-up, roteamento e
-mais 9 diretórios); **pessoa 12**, **mcp 6** e **indeterminado 23** por arquivo (o teto). A lista **não nasce vazia**
-(Q-2). Para reproduzir: `pnpm exec vitest run tests/unit/visibilidade-varredura.test.ts`.
+**T5 — o que a varredura acusa na árvore real (por chamada, `app/`, `lib/`, `workers/`), depois da review do #160:**
+**279 chamadas em 120 arquivos**: `admin` 66, `indeterminado` 108, `pg` 97, `embutida` 4, `indeterminado-tabela` 4. Por
+categoria da lista de exceções: **plataforma** 6 arquivos; **sistema** por prefixo (cron, webhooks, workers, motor do
+agente, follow-up, roteamento e mais 9 diretórios); **pessoa 14**, **mcp 6** e **indeterminado 24** por arquivo (o teto).
+A lista **não nasce vazia** (Q-2). *(A primeira versão media 255 chamadas em 108 arquivos, com teto 12, 6 e 23: ver
+"Review do #160" abaixo para o que mudou e por quê.)* Para reproduzir: `pnpm exec vitest run tests/unit/visibilidade-varredura.test.ts`.
 
 **Onde a medição diverge da spec (e por quê):**
 - `.from(<variável>)` com admin: a spec mediu **8 chamadas em 7 arquivos** por `grep`, **sem separar leitura de escrita**.
@@ -79,6 +80,42 @@ mais 9 diretórios); **pessoa 12**, **mcp 6** e **indeterminado 23** por arquivo
    foi provada por **sabotagem** (6 testes reprovam), não por tê-lo visto vermelho antes.
 5. **Onde mora o analisador:** `tests/unit/visibilidade-varredura.analisador.ts`, e não `lib/`, porque importa
    `typescript` (dependência de desenvolvimento). A spec dizia só "função de análise exportada".
+
+## Review do #160 (Sciuba, `33c2ab8`): o que mudou, e o que a varredura NÃO cobre
+
+1. **SQL só era visto em arquivo que importa `pg`.** Tirei a condição: toda `.query(…)` cujo texto cite tabela protegida em
+   `from`/`join` é analisada, importe o arquivo `pg` ou não (o pool compartilhado chega por `getRequestPool()`). Acusou
+   **exatamente os três arquivos que o review listou**, e nenhum a mais: `app/api/v1/ai/cases/[id]/reply/route.ts` e
+   `app/api/v1/conversations/[id]/draft-reply/route.ts` entram como **pessoa** (o `GET` do segundo confere antes a conversa
+   com a sessão: é o motivo para a T3.5 classificar por chamada, não para isentar), e `lib/atendimento/fronteira-server.ts`
+   como **indeterminado** (conexão por parâmetro). **O teto subiu de 41 para 44 (pessoa 12→14, indeterminado 23→24). É
+   dívida REVELADA, não nova:** os três já liam tabela protegida e estavam invisíveis. Cada acusação tem caso sintético
+   ((d4) e (d5)).
+2. **A legitimidade passou de POR FUNÇÃO para POR CONSULTA**, como a §2.7 pede. Antes, um `filtroPostgrest` em qualquer ponto da
+   função silenciava todas as consultas dela. Agora a consulta só é legítima se o filtro está **nos argumentos da cadeia** (ou
+   no SQL e nos parâmetros), ou num identificador que o carrega (ponto fixo: `const w = fragmentoSql(…)`, depois
+   `"… " + w.sql`), ou se o **resultado** é conferido por `podeVer*` (`const { data: row } = await …` e o predicado menciona
+   `row`). Casos (m) a (m5): uma consulta filtrada **não** livra a ao lado; um filtro calculado e não usado **não** livra;
+   o predicado sobre OUTRA variável **não** livra. Só a declaração de ator `sistema` com motivo vale para o escopo da
+   função (é o ator que se declara, não a consulta). **Nenhum desvio da spec fica aqui.** Não apareceu arquivo novo sem
+   cobertura por causa disso: os 120 arquivos já estavam na lista.
+3. **Client desestruturado** (`({ db }: Deps)`, `const { supabase } = ctx`, `{ admin: leitor }`) é acusado como
+   `indeterminado` (ou `admin`, se o nome for admin), e **`createClient` importado direto de `@supabase/supabase-js`**
+   (inclusive com alias) é tratado como **admin**, porque aceita a service role. Caso (n) e (o). A heurística é pelo NOME e está
+   declarada no cabeçalho do analisador. Hoje nenhum arquivo novo sai disso (`lib/escalacao/retomada.ts`, que o review
+   citou, é visto e está sob o prefixo `sistema`).
+4. **Platform admin.** `fn_can_view_conversation` e `fn_can_view_lead` devolvem `true` primeiro para platform admin e o
+   espelho não tem esse ramo. **Registrado como limite e provado**: o invariante ganhou o caso, que mostra o SQL liberando
+   (`true|true` nos três modos) e o TypeScript, sem papel, negando. A diferença é para o lado **restritivo** (não vaza nada)
+   e é por desenho (§2.2b: o platform admin chega à rota de pessoa como **papel efetivo** pela sessão de suporte, e as rotas de
+   plataforma estão isentas por categoria). Se alguém "consertar" o espelho sem decidir o ator, o caso fica vermelho.
+5. **Ainda NÃO coberto pela varredura** (declarado no cabeçalho do analisador): SQL montado por concatenação de pedaços ou
+   guardado em outro arquivo; `.from(<variável>)` com client que também é parâmetro; client admin em propriedade fora do padrão
+   de nome; **cadeia montada em passos** (`let q = db.from(…); q = q.or(f)`), que é acusada mesmo filtrada; e `.rpc()`.
+6. **Ordem de merge com o #163.** A varredura acusa `lib/conversations/visita-do-gestor.ts:30` (client por parâmetro, arquivo
+   novo do #163). O #163 **não está na `develop`**, então este PR passa. **Se o #163 entrar antes**, o teste "todo achado está
+   coberto" reprova neste PR até a linha `indeterminado` entrar na lista (teto 24→25). **Se este entrar antes**, o `verify` do
+   #163 reprova até ele passar pela função ou entrar na lista. Quem entrar depois ajusta; **não resolvi no código**.
 
 ## Aprovação
 - [x] **Spec aprovada por:** Sciuba, em 2026-11-27 19:38Z, sobre `e0748b3`, com o CI verde ([review](https://github.com/itConesul/CRMPI/pull/153#pullrequestreview-6092685093)) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`. **Limite declarado pelo revisor:** reproduziu as contagens (263, 119, 58, 44 e as 8 chamadas `.from(<não literal>)`) em `ddc5b2b`, mas **não** rodou a contagem de leitura embutida **nem a sonda do PostgREST**: as duas são medidas da implementação (a T0 é a sonda)
