@@ -1,0 +1,28 @@
+# 03 — Testes e provas
+
+## Matriz de aceite
+| Critério | Prova | Tipo | Arquivo / comando | Evidência |
+|---|---|---|---|---|
+| CA-1 | Dois contatos com um negócio cada, ligados à mesma empresa: a página lista os dois contatos e os dois negócios | e2e | `tests/e2e/empresas.spec.ts` | — |
+| CA-2 | Validador: numéricos e alfanuméricos válidos, dígito errado, repetidos, tamanho, pontuação e minúsculas | unit | `lib/schemas/cnpj.test.ts` | — |
+| CA-2 | Rota: CNPJ inválido → 422; repetido → 409; ausente → 201 | unit | `app/api/v1/companies/route.test.ts` | — |
+| CA-2 | O índice recusa CNPJ repetido na mesma organização e aceita em organizações diferentes | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
+| CA-3 | A organização B não lê empresa da A; contato da B apontando para ela é recusado pela FK | invariante | idem | — |
+| CA-3 | `company_id` de outra organização na API → 422 | unit | testes das rotas de contatos | — |
+| CA-4 | Apagar a empresa deixa contatos e negócios, com `company_id` nulo e `organization_id` intacto | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
+| CA-5 | Sob RLS: `viewer` não insere nem altera empresa; `agent` não apaga; `manager` apaga; suporte somente leitura não escreve | invariante | idem | — |
+| CA-5 | As rotas negam por papel | unit | `app/api/v1/companies/route.test.ts` | — |
+| Q1 | Anonimizar o contato zera `company_id` | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
+| Q2 | Mesclar: o principal mantém a empresa dele; sem empresa, herda | invariante | `tests/invariants/juntar-contatos-duplicados.test.ts` (estender) | — |
+
+## Prova pela tela
+Ambiente fresco estilo VPS (`docs/testing/user-journey-map.md`), envs opcionais ausentes: cadastrar
+empresa sem CNPJ, vincular dois contatos (um deles cadastrando a empresa pelo próprio diálogo), abrir a
+página da empresa, tentar CNPJ repetido. Evidência em `.superpowers/evidence/` e jornada nova no mapa.
+
+## Gates antes do PR de código
+- [ ] `pnpm typecheck`
+- [ ] `pnpm lint`
+- [ ] `pnpm test:unit` (suíte inteira, rodapé conferido)
+- [ ] `pnpm test:db` (schema e RLS)
+- [ ] `pnpm release:conferir` (fragmento `capacidade_nova`)
