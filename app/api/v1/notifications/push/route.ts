@@ -11,6 +11,9 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
+import { env } from "@/lib/env";
+import { logger } from "@/lib/logger";
+import { endpointPermitido, hostParaLog } from "@/lib/notifications/endpoint-permitido";
 import { createClient } from "@/lib/supabase/server";
 import { vapidPronto, vapidPublica } from "@/lib/notifications/vapid";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -67,12 +70,21 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
 
   const { user, org } = authz;
+  const endpoint = endpointPermitido(parsed.data.endpoint, env.PUSH_ENDPOINT_HOSTS_EXTRA);
+  if (!endpoint) {
+    logger.warn("web_push_endpoint_recusado", {
+      host: hostParaLog(parsed.data.endpoint),
+      organizationId: org.orgId,
+      userId: user.id,
+    });
+    return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  }
   const supabase = await createClient();
   const { error } = await supabase.from("push_subscriptions" as never).upsert(
     {
       organization_id: org.orgId,
       user_id: user.id,
-      endpoint: parsed.data.endpoint,
+      endpoint,
       p256dh: parsed.data.keys.p256dh,
       auth: parsed.data.keys.auth,
       updated_at: new Date().toISOString(),

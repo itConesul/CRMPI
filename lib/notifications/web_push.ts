@@ -3,6 +3,7 @@ import webpush from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { env } from "@/lib/env";
+import { endpointPermitido, hostParaLog } from "./endpoint-permitido";
 import { vapidPronto, vapidPublica, vapidSubject } from "./vapid";
 import type { PushPayload } from "./push_payload";
 
@@ -51,9 +52,19 @@ export async function enviarPushDaOrg(
 
   await Promise.all(
     rows.map(async (row) => {
+      // Linha gravada antes da regra: fica no banco, mas não gera requisição.
+      const endpoint = endpointPermitido(row.endpoint, env.PUSH_ENDPOINT_HOSTS_EXTRA);
+      if (!endpoint) {
+        logger.warn("web_push_endpoint_recusado", {
+          host: hostParaLog(row.endpoint),
+          organizationId,
+          subscriptionId: row.id,
+        });
+        return;
+      }
       try {
         await webpush.sendNotification(
-          { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+          { endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
           body,
         );
         sent += 1;
