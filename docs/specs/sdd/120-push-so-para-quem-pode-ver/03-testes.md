@@ -1,0 +1,50 @@
+# 03 — Testes e provas
+
+## Matriz de aceite
+| Critério | Prova | Tipo | Arquivo / comando | Evidência |
+|---|---|---|---|---|
+| CA-1 | 5 assinantes (dono da conversa, outro `agent` em `own`, `manager`, `viewer`, membro **revogado**): o conjunto devolvido por `destinatariosDeMensagem` é exatamente o de quem vê **e** está ativo. Fase A: filtra ativos (revogado fora). Fase B: filtra visibilidade com `podeVerConversa`. O handler envia **só** a esse conjunto | unit com cliente falso | `lib/notifications/destinatarios.test.ts` (a criar), `lib/notifications/push.handler.test.ts` (existe) | a preencher |
+| CA-2 | Menção a `viewer` → zero envios; a `agent` que **não** vê a conversa → zero (Fase B); a `agent` que vê → um envio; a membro revogado → zero | unit | `lib/notifications/destinatarios.test.ts`, `lib/notifications/push.handler.test.ts` | a preencher |
+| CA-3 | `emitirMencoesDaNota` não chama a RPC de emissão para `viewer`, e continua chamando para `agent`+ ativo. O teste falha se o emissor voltar a ler só `user_id` | unit com cliente falso | `app/api/v1/conversations/[id]/notes/route.test.ts` (**não existe, a criar**) | a preencher |
+| CA-4 | A revogação apaga as inscrições do usuário **na organização revogada** e **não** as da mesma pessoa em outra organização, nem as de outro usuário | unit com cliente falso | `app/api/v1/team/[user_id]/revoke/route.test.ts` (**não existe, a criar**) | a preencher |
+| CA-5 | Conversa inexistente; erro de leitura da conversa, do contexto, dos atores ou dos membros; ator sem papel: **zero** envios, e o log tem ids e contagens, **nunca** o texto da mensagem nem da nota (o teste procura o `body_preview` no que o logger recebeu) | unit | `lib/notifications/destinatarios.test.ts`, `lib/notifications/push.handler.test.ts` | a preencher |
+| CA-6 | Contra um **receiver HTTPS real** (o serviço de push de mentira), os `endpoint`s que recebem a requisição são **exatamente** os de CA-1, e o do revogado não recebe | e2e (dreno do `event_log`) | `tests/e2e/push-so-para-quem-pode-ver.spec.ts` (a criar; **viável só se a T0 passar**) | a preencher |
+| CA-7 | O JSON do payload enviado é **idêntico** ao de hoje (mesmas chaves, mesmo corte em 140) para mensagem e para menção | unit | `lib/notifications/push_payload.test.ts` (existe), `lib/notifications/push.handler.test.ts` | a preencher |
+
+Tipos: `unit` (`pnpm test:unit`, **sem caminho**) · `e2e` (`pnpm test:e2e`, com o dev server) · `revisão`.
+
+**Mudança num teste existente (Q-4).** `push.handler.test.ts:98` ("sem conversation_id cai na caixa de entrada") afirma o
+comportamento que esta spec **remove** (menção sem `conversation_id` deixa de enviar). O teste passa a afirmar o contrário
+(`skipped`, sem envio) e isso **tem de estar dito no PR de código**, não escondido num diff de teste.
+
+## O que esta spec NÃO prova
+- **Entrega a aparelho.** Nenhum teste aqui prova que um navegador exibiu o aviso. CA-6 prova o que o **servidor** pediu ao
+  serviço de push, não o que o serviço entregou.
+- **Volume.** O custo por evento (RNF-1) é de desenho; nenhum teste mede latência com milhares de inscrições.
+- **O SSRF do `endpoint`** (Q-6): fora de escopo; o receiver de CA-6 é um destino permitido pelo ambiente de teste, não uma
+  prova de que destinos arbitrários são barrados.
+
+## Sabotagem (o teste vigia?)
+Cada teste é visto **vermelho pelo motivo certo** antes do código, e **sabotado** depois:
+- **CA-1 (Fase A):** remover o filtro `revoked_at is null` de `assinantesAtivos` → o assinante revogado aparece e o teste reprova.
+- **CA-1 (Fase B):** trocar `podeVerConversa` por `() => true` → o `agent` em `own` que não é dono aparece.
+- **CA-1 (anti-retorno):** reintroduzir um envio que recebe só o `organizationId` (a função antiga) → o teste que lê a
+  assinatura de `web_push.ts` (nenhum export aceita só a organização) reprova.
+- **CA-2:** retirar a checagem de papel do consumidor, deixando só a do emissor → o `viewer` mencionado recebe e o teste reprova.
+- **CA-3:** o emissor volta a ler só `user_id` → o `viewer` recebe a RPC e o teste reprova.
+- **CA-4:** o `delete` perde o filtro de `organization_id` → apaga a inscrição da outra organização e o teste reprova.
+- **CA-5:** trocar falha fechada por "na dúvida, envia" → zero envios deixa de valer e o teste reprova.
+- **CA-6:** o handler volta a enviar à organização inteira → o receiver recebe o endpoint do revogado e a spec reprova.
+
+## Prova do alvo (medição, não teste)
+Antes do PR de código, na T0: registrar se um receiver HTTPS local consegue fazer o papel do serviço de push (o `web-push` só
+fala HTTPS; o processo do app precisa confiar no certificado, por exemplo via `NODE_EXTRA_CA_CERTS`). **Se não passar,** CA-6 sai
+desta tarefa e fica registrada como **NÃO PROVADO** em `05-revisao.md`, em vez de um mock que finge a prova (o e2e do repo
+sobe receivers HTTP reais, ver `tests/e2e/vps-webhook-outbound-ssrf.spec.ts`; o padrão HTTPS é novo).
+
+## Gates antes do PR de código
+- [ ] `pnpm typecheck`
+- [ ] `pnpm lint`
+- [ ] `pnpm test:unit` (suíte inteira, **rodapé conferido** contra `grep FAIL`, ver `CLAUDE.md`)
+- [ ] `pnpm test:e2e` na spec nova, se a T0 passar (porta própria se a 3001 estiver ocupada)
+- [ ] `pnpm release:conferir` (esta tarefa **traz** fragmento `nada_mudou` com `corrigido`: muda quem recebe aviso)
