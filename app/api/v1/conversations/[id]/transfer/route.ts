@@ -17,11 +17,14 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { roleAtLeast } from "@/lib/auth/types";
+import { decidirTransferenciaEntreSetores } from "@/lib/departamentos/transferencia-entre-setores";
 import { transferConversationSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Conversation } from "@/lib/types/messaging";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { carregarAtores, carregarContexto } from "@/lib/visibilidade/carregar";
 
 export const dynamic = "force-dynamic";
 
@@ -76,6 +79,50 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       return fail("unprocessable_entity", t("Destino não é um atendente desta organização."), 422, {
         requestId,
       });
+    }
+
+    // REGRA B do dono (RF-15, #67, T5c-2): o `agent` não passa conversa para quem é de FORA do setor dela. `manager` e
+    // `admin` passam para qualquer um e nem chegam a ler os setores. FALHA FECHADA: se o `agent` não consegue ser decidido
+    // (conversa, interruptor ou setores ilegíveis), a conversa NÃO é transferida. A leitura da conversa é inline, com o
+    // client de sessão criado aqui (`tests/unit/visibilidade-varredura.test.ts` só aceita esse); a trava no banco é da T4b.
+    if (!roleAtLeast(authz.org.role, "manager")) {
+      const { data: conv, error: convErr } = await supabase
+        .from("conversations")
+        .select("department_id")
+        .eq("organization_id", orgId)
+        .eq("id", id)
+        .maybeSingle();
+      if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
+      // A RLS devolve vazio para a conversa que o `agent` não enxerga: não há o que transferir.
+      if (!conv) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+      const setorDaConversa = (conv as { department_id: string | null }).department_id;
+
+      let setorLigado = false;
+      let setoresDoDestino: readonly string[] = [];
+      try {
+        // Sem setor na conversa não há "fora do setor": nada mais a ler.
+        if (setorDaConversa !== null) {
+          setorLigado = (await carregarContexto(admin, orgId)).setorLigado;
+          if (setorLigado) {
+            const ator = (await carregarAtores(admin, orgId, [input.to_user_id])).get(input.to_user_id);
+            setoresDoDestino = ator?.tipo === "usuario" ? ator.setores : [];
+          }
+        }
+      } catch (err) {
+        return fail("internal_error", err instanceof Error ? err.message : "falha ao ler o setor", 500, { requestId });
+      }
+
+      const decisao = decidirTransferenciaEntreSetores({
+        papel: authz.org.role,
+        setorLigado,
+        setorDaConversa,
+        setoresDoDestino,
+      });
+      if (!decisao.permitida) {
+        return fail("forbidden_role", t("Só gerente ou administrador passa a conversa para fora do setor."), 403, {
+          requestId,
+        });
+      }
     }
   }
 

@@ -216,6 +216,14 @@
       "sublabel": "GET agent+; POST, PATCH e DELETE só admin, com client de sessão (a RLS vale) e a organização da sessão; DELETE recusa setor com conversas (409 department_not_empty); POST /[id]/reassign move as conversas do setor (admin)"
     },
     {
+      "id": "regrab",
+      "lane": "servidor",
+      "col": 9,
+      "type": "service",
+      "label": "Regra B no transfer (T5c-2)",
+      "sublabel": "agent só transfere para membro do setor da conversa; manager e admin, para qualquer um; sem setor e interruptor desligado liberam; falha fechada; a trava no banco é da T4b"
+    },
+    {
       "id": "vinculos",
       "lane": "dados",
       "col": 9,
@@ -387,6 +395,9 @@
     { "id": "e60", "from": "rotasdepto", "to": "departamentos", "label": "cadastra, renomeia e apaga o setor; nome único sem caixa vira 409 department_name_taken" },
     { "id": "e61", "from": "rotasdepto", "to": "convsetor", "label": "antes de apagar conta as conversas do setor: com alguma, 409 department_not_empty e nada é apagado" },
     { "id": "e63", "from": "rotasdepto", "to": "convsetor", "label": "reassign: move TODAS as conversas do setor para outro setor, ou para sem setor, por ato explícito do admin; é o passo que antecede o DELETE (N1)" },
+    { "id": "e64", "from": "regrab", "to": "convsetor", "label": "lê o setor da conversa que o agent quer transferir (client de sessão: a RLS vale)" },
+    { "id": "e65", "from": "regrab", "to": "vinculos", "label": "lê os setores de quem vai receber a conversa; destino sem setor está fora do setor" },
+    { "id": "e66", "from": "regrab", "to": "viscarregar", "label": "reusa carregarContexto (o interruptor de setor) e carregarAtores, em vez de ler os mesmos dados de novo" },
     { "id": "e62", "from": "rotasdepto", "to": "audit", "label": "department.created, .updated, .deleted e .conversations_reassigned (com a contagem), com o id do setor" },
     { "id": "e50", "from": "admin", "to": "telaconfig", "label": "abre a seção e monta o horário na tela, sem tocar na API" },
     { "id": "e51", "from": "telaconfig", "to": "patch", "label": "salva: PATCH /settings/expediente, só admin; a tela recusa fuso inexistente e início = fim antes de enviar" },
@@ -400,7 +411,7 @@
         "lib/visibilidade/ não tem chamador de produção ainda, de propósito: a T3.4 entrega a função e a varredura, e nenhuma rota é migrada aqui. O consumidor hoje é o invariante de paridade com o banco e a varredura de AST; o primeiro chamador de produção é o push (#120) e depois a T3.5, que muda o que um agent em visibility_mode own vê nas rotas admin. As rotas que ainda leem sem a função estão na lista de exceções da varredura (pessoa, mcp, indeterminado), com um teto que só desce",
         "crm_lead_activities.conversation_id é gravada e ninguém a lê em produção, de propósito: o consumidor declarado é a policy da T4b (atividade de conversa exige a visibilidade do lead E da conversa; sem origem, só manager ou acima). followup_scheduled tem duas populações, separadas por source_id, e a regra não pode decidir só pelo tipo",
         "o push (#120) só confere membro ativo e papel: a Fase B, que decide pela visibilidade da conversa (lib/visibilidade), vem em outro PR. Até lá o push de mensagem vai a todo membro ativo, viewer inclusive, como a regra de hoje deixa ver",
-        "departments e department_members não têm consumidor ainda, de propósito: a T4a entrega só a estrutura. As rotas de cadastro /departments existem (T5a) e não leem a coluna para decidir visibilidade; o vínculo de operador e a tela vêm nas T5b e T6, e a regra B do transfer na T5c-2; quem lê conversations.department_id para decidir visibilidade é a T4b, só depois da T3. Até lá a coluna é nula em toda conversa e nenhuma policy a lê",
+        "departments e department_members não têm consumidor ainda, de propósito: a T4a entrega só a estrutura. As rotas de cadastro /departments existem (T5a) e não leem a coluna para decidir visibilidade; o vínculo de operador e a tela vêm nas T5b e T6, e a regra B do transfer já existe (T5c-2), só na rota; quem lê conversations.department_id para decidir visibilidade é a T4b, só depois da T3. Até lá a coluna é nula em toda conversa e nenhuma policy a lê",
         "não existe aresta gate → audit(), de propósito: a marca do RF-10 (admin e manager fora do expediente) é decidida DENTRO do audit() (T2c), na linha da mutação, e não por quem barra; a tentativa barrada não grava linha",
         "não existe aresta do gate para cron/* nem webhooks/*: a mensagem do cliente recebida fora do horário entra na fila normalmente (RF-11) e o cron autentica por segredo (RNF-1); uma varredura de AST vigia isso",
         "o aviso ao lead (lib/ai/handoff/aviso-ao-lead.ts) e a ferramenta MCP de escalação NÃO respeitam o expediente: ficam para a #73 (PRD-07), por decisão do dono do produto",

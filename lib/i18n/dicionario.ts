@@ -7628,6 +7628,7 @@ export const DICIONARIO: Traducoes = {
   "O setor tem conversas. Reatribua as conversas antes de apagá-lo.": { es: "El sector tiene conversaciones. Reasigna las conversaciones antes de eliminarlo." },
   "O setor de destino é o próprio setor.": { es: "El sector de destino es el mismo sector." },
   "Setor de destino não encontrado.": { es: "Sector de destino no encontrado." },
+  "Só gerente ou administrador passa a conversa para fora do setor.": { es: "Solo un gerente o administrador pasa la conversación fuera del sector." },
   "Dê um nome ao material (2 a 120 caracteres).": { es: "Ponle un nombre al material (2 a 120 caracteres)." },
   "Erro ao ativar a versão da memória.": { es: "Error al activar la versión de la memoria." },
   "Erro ao duplicar versão.": { es: "Error al duplicar versión." },
