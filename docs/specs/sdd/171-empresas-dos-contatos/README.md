@@ -1,14 +1,14 @@
 # Cadastro de empresas vinculadas aos contatos
 
 **Issue:** #171 — https://github.com/itConesul/CRMPI/issues/171
-**Estado:** `implementando`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** Sciuba (com Claude)
 **Medido em:** `f1ac145d4` (develop, 2026-11-30)
 
 ## Resumo
 Contato e negócio não têm vínculo com empresa; o CRM só guarda o CNPJ da própria organização. Esta spec
 cria o cadastro de empresas (`crm_companies`) e liga cada contato a **uma** delas (`contacts.company_id`).
-Os negócios aparecem na empresa **através dos contatos**. Tem **migration**, rotas novas e duas telas.
+Empresa e contato ganham **endereço**, e a empresa ganha **inscrição estadual e municipal** (Q8). Os negócios aparecem na empresa **através dos contatos**. Tem **migration**, rotas novas e duas telas.
 
 ## Documentos
 | Arquivo | Conteúdo |
