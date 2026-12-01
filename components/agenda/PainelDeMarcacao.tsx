@@ -152,8 +152,23 @@ export function PainelDeMarcacao({
   );
   const [horario, setHorario] = React.useState<HorarioLivre | null>(horarioInicial ?? null);
   const [marcado, setMarcado] = React.useState<HorarioLivre | null>(null);
-  const [mes, setMes] = React.useState(() =>
-    startOfMonth(horarioInicial ? new Date(horarioInicial.instante) : ancora),
+  /**
+   * O mês na tela é o que a pessoa FIXOU (navegando, clicando num dia ou
+   * chegando por um bloco da grade). Enquanto não fixou nada, é o mês da
+   * primeira vaga: abrindo sempre no mês de hoje, o fim de mês dizia "Nenhum
+   * horário livre" com vaga logo no mês seguinte (#173). É calculado, e não
+   * estado inicial, porque os horários chegam DEPOIS de o painel abrir.
+   */
+  const [mesFixado, setMesFixado] = React.useState<Date | null>(() =>
+    horarioInicial ? startOfMonth(new Date(horarioInicial.instante)) : null,
+  );
+  const [abertura] = React.useState(() => ancora);
+  const primeiraVaga = Object.keys(horariosPorDia)
+    .filter((chave) => (horariosPorDia[chave]?.length ?? 0) > 0)
+    .sort()[0];
+  const mes = React.useMemo(
+    () => mesFixado ?? startOfMonth(primeiraVaga ? new Date(`${primeiraVaga}T12:00:00`) : abertura),
+    [mesFixado, primeiraVaga, abertura],
   );
 
   /**
@@ -171,7 +186,7 @@ export function PainelDeMarcacao({
     const d = new Date(instanteInicial);
     setDia(d);
     setHorario({ instante: instanteInicial, rotulo: format(d, "HH:mm") });
-    setMes(startOfMonth(d));
+    setMesFixado(startOfMonth(d));
     setMarcado(null);
   }, [instanteInicial]);
 
@@ -203,7 +218,7 @@ export function PainelDeMarcacao({
    *   - instalação fresca: ninguém em `attendant_availability` ⇒ a rota devolve
    *     422 ⇒ o hook joga o erro num toast e `data` fica `undefined` ⇒ o
    *     `?? true` do chamador diz "publicou" ⇒ 42 dias mortos, zero aviso;
-   *   - navegar para frente: a consulta pede 30 dias e o mês visível é estado
+   *   - navegar para frente: a consulta cobre um período limitado e o mês é estado
    *     LOCAL deste painel. Dois cliques em "Próximo mês", numa organização
    *     perfeitamente configurada, e a grade some — sem toast e sem aviso.
    *
@@ -396,7 +411,7 @@ export function PainelDeMarcacao({
               size="icon"
               aria-label={t("Mês anterior")}
               data-testid="mes-anterior"
-              onClick={() => setMes((m) => startOfMonth(addDays(startOfMonth(m), -1)))}
+              onClick={() => setMesFixado(startOfMonth(addDays(startOfMonth(mes), -1)))}
             >
               <CaretLeft size={16} weight="bold" aria-hidden />
             </Button>
@@ -408,13 +423,13 @@ export function PainelDeMarcacao({
               // NÃO leva a um mês que a consulta nunca cobriu.
               //
               // O mês visível é estado LOCAL deste painel e navegar não
-              // reconsulta nada: a busca pede 30 dias a partir de hoje. Dois
+              // reconsulta nada: a busca cobre um período limitado a partir de hoje. Dois
               // cliques aqui, numa organização perfeitamente configurada,
               // entregavam 42 dias mortos sem toast e sem aviso. O bloco de
               // motivo acima já explica quando acontece; desabilitar evita
               // PRODUZIR o estado, que é melhor que explicá-lo.
               disabled={!temDiaConsultadoDepois}
-              onClick={() => setMes((m) => startOfMonth(addDays(startOfMonth(m), 32)))}
+              onClick={() => setMesFixado(startOfMonth(addDays(startOfMonth(mes), 32)))}
             >
               <CaretRight size={16} weight="bold" aria-hidden />
             </Button>
@@ -494,7 +509,7 @@ export function PainelDeMarcacao({
             </p>
             <p className="mt-1 text-xs leading-4 text-text-muted">
               {t(
-                "Os próximos 30 dias são o que está publicado hoje — meses adiante aparecem conforme a data se aproxima.",
+                "Os horários abrem por um período limitado a partir de hoje — meses adiante aparecem conforme a data se aproxima.",
               )}
             </p>
           </div>
@@ -551,7 +566,7 @@ export function PainelDeMarcacao({
                     : `${format(d, t("d 'de' MMMM"), { locale: localeDaData })} — ${razaoDoDia(isSameMonth(d, mes))}`
                 }
                 title={disponivel ? undefined : razaoDoDia(isSameMonth(d, mes))}
-                onClick={() => { setDia(d); setHorario(null); }}
+                onClick={() => { setMesFixado(mes); setDia(d); setHorario(null); }}
                 className={cn(
                   "flex h-9 items-center justify-center rounded-md text-sm tabular-nums transition-colors duration-fast ease-out",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500",
