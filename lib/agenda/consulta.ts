@@ -37,6 +37,7 @@ import { googleRpc } from "./google/sync-store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { horariosLivres, type ExcecaoDeData, type Slot } from "./horarios-livres";
+import { MAXIMO_DE_DIAS } from "./janela-de-busca";
 import { lerJornadaDoBanco } from "./jornada";
 import {
   agendaExternaNuncaLida,
@@ -46,8 +47,7 @@ import {
 } from "./ocupados";
 import type { SituacaoDaConexao, SituacaoDoAgendamento } from "./tipos";
 
-/** Teto de dias por consulta: uma varredura de ano inteiro é erro de chamada, não pedido. */
-export const MAXIMO_DE_DIAS = 62;
+export { MAXIMO_DE_DIAS };
 
 export type CodigoDeRecusaDaConsulta =
   | "tipo_desconhecido"

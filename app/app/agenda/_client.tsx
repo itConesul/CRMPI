@@ -19,6 +19,7 @@ import type { Agendamento, HorarioLivre, VisaoDaAgenda } from "@/components/agen
 import { EmptyAgenda } from "@/components/empty";
 import { ancoraEm, andarNaGrade, dataDaAncora, janelaDaGrade } from "@/lib/agenda/janela-da-grade";
 import { rotuloDoLocal } from "@/lib/agenda/locais";
+import { janelaDeBuscaDoPainel, MAXIMO_DE_DIAS } from "@/lib/agenda/janela-de-busca";
 import { Button } from "@/components/ui/button";
 import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -90,6 +91,8 @@ export function AgendaClient({
     donoId: string | null;
     localKind: string | null;
     localDetalhes: string | null;
+    /** `booking_window_days`: até quantos dias à frente o tipo aceita marcação. */
+    janelaDias: number;
   }>;
   /** A semana corrente, resolvida no servidor: `GET /agendamentos` não existe. */
   agendamentosIniciais: Agendamento[];
@@ -161,10 +164,10 @@ export function AgendaClient({
   //
   // `useMemo` sem dependência de tempo: a janela é fixada quando o painel abre.
   const janelaDeBusca = React.useMemo(
-    () => ({ de: new Date().toISOString(), ate: addDays(new Date(), 30).toISOString() }),
+    () => janelaDeBuscaDoPainel(new Date(), tipo?.janelaDias ?? MAXIMO_DE_DIAS),
     // A janela só precisa mudar quando o painel REABRE ou o tipo muda — nunca a
     // cada render. `marcando` na lista é o que a renova entre duas aberturas.
-    [marcando, tipo?.id],
+    [marcando, tipo?.id, tipo?.janelaDias],
   );
 
   // Os horários vêm da rota real — a mesma que a IA usa, então tela e agente
