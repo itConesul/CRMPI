@@ -131,6 +131,41 @@ export type ActivityType =
    */
   | "contacts_merged";
 
+/**
+ * As atividades que carregam conteúdo DE CONVERSA e por isso gravam `conversation_id` (T3.3 da #67, decisão F6-2).
+ *
+ * É a lista que o backfill da migration 0245 usa em SQL (paridade vigiada em
+ * `tests/unit/atividades-de-conversa.test.ts`) e que a policy da T4b vai ler. Acrescentar um tipo aqui é decisão sobre
+ * quem vê a linha, não detalhe de implementação.
+ *
+ * ⚠️ `followup_scheduled` tem DOIS caminhos: o da IA grava a conversa (e `source_id` nulo); o do CRM não tem conversa
+ * (e `source_id` = id do lead). A regra de quem vê não pode decidir só pelo `type`.
+ */
+export const ATIVIDADES_DE_CONVERSA = [
+  "ai_turn",
+  "handoff_triggered",
+  "handoff_resolved",
+  "conversation_claimed",
+  "conversation_transferred",
+  "conversation_released",
+  "conversation_ai_paused",
+  "followup_scheduled",
+] as const satisfies readonly ActivityType[];
+
+export type AtividadeDeConversa = (typeof ATIVIDADES_DE_CONVERSA)[number];
+
+/** As que o compilador obriga a trazer a conversa: todas menos a que tem dois caminhos. */
+export type AtividadeQueExigeConversa = Exclude<AtividadeDeConversa, "followup_scheduled">;
+
+/**
+ * O par tipo/conversa de todo emissor. União discriminada de propósito: um dos sete tipos sem `conversationId` não
+ * compila, e um tipo que não é de conversa não a aceita.
+ */
+export type TipoEConversa =
+  | { type: AtividadeQueExigeConversa; conversationId: string }
+  | { type: "followup_scheduled"; conversationId?: string }
+  | { type: Exclude<ActivityType, AtividadeDeConversa>; conversationId?: never };
+
 export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   lead_created: "Entrou pelo WhatsApp",
   stage_changed: "Mudou de estágio",
