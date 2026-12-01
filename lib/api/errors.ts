@@ -34,6 +34,9 @@ export const ApiErrorCodes = {
   // 404
   not_found: "not_found",
 
+  // 409 — empresas (#171): o CNPJ já é de outra empresa da organização.
+  company_cnpj_taken: "company_cnpj_taken",
+
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //
   // A assinatura é `code: ApiErrorCode | (string & {})`, e o segundo ramo aceita

@@ -75,6 +75,7 @@ interface Excecao {
  * linhas da OUTRA organização, não uma leitura como superusuário.
  */
 const PROVA_PROPRIA: readonly Excecao[] = [
+  { tabela: "crm_companies", razao: "tests/invariants/empresas-isolamento-e-papel.test.ts — JWT de A e de B não leem a empresa da outra, admin de B não escreve em A, e a FK composta recusa contato de outra organização" },
   {
     tabela: "departments",
     razao:
