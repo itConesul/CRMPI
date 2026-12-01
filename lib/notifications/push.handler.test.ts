@@ -178,7 +178,8 @@ describe("push de message.received — só aos destinatários decididos", () => 
     vapid.pronto = true;
     destinatariosDeMensagem.mockResolvedValue([assinante("s1", "u-1")]);
     await webPushInboundHandler.handle(evento({ conversation_id: "c1", body_preview: "x".repeat(300), type: "text" }));
-    const payload = enviarPushAosAssinantes.mock.calls[0]![2] as Record<string, unknown>;
+    // O que importa é o que vai no fio: `icon` indefinido some do JSON.
+    const payload = JSON.parse(JSON.stringify(enviarPushAosAssinantes.mock.calls[0]![2])) as Record<string, unknown>;
     expect(Object.keys(payload).sort()).toEqual(["body", "href", "tag", "title"].sort());
     expect(String(payload.body).length).toBeLessThanOrEqual(140);
   });

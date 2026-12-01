@@ -39,13 +39,15 @@ const adminQueApaga = () => ({
   from: () => ({
     delete: () => {
       const f: { id?: unknown; org?: unknown } = {};
-      const cadeia = {
-        eq: async (coluna: string, valor: unknown) => {
+      apagados.push(f);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const cadeia: any = {
+        eq: (coluna: string, valor: unknown) => {
           if (coluna === "id") f.id = valor;
           if (coluna === "organization_id") f.org = valor;
-          apagados.push(f);
-          return { error: null };
+          return cadeia;
         },
+        then: (r: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(r),
       };
       return cadeia;
     },

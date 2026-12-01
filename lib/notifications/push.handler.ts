@@ -2,7 +2,8 @@ import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/disp
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { montarPayloadDeInbound, truncar } from "./push_payload";
-import { enviarPushAoUsuario, enviarPushDaOrg } from "./web_push";
+import { destinatariosDeMensagem, podeReceberMencao } from "./destinatarios";
+import { enviarPushAoUsuario, enviarPushAosAssinantes } from "./web_push";
 import { vapidPronto } from "./vapid";
 import type { PushPayload } from "./push_payload";
 import { rotuloDoContato, SEM_NOME } from "@/lib/contacts/rotulo-do-contato";
@@ -16,6 +17,19 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
   const preview = typeof previewRaw === "string" && previewRaw.trim() ? previewRaw : "Nova mensagem";
   const type = typeof row.payload.type === "string" ? row.payload.type : "text";
   const body = type === "text" ? preview : "Mídia";
+
+  // QUEM recebe se decide ANTES de montar o payload: o nome e a foto do contato só chegam a quem foi decidido, e sem
+  // ninguém para receber não se gasta nem a leitura do contato. Sem a conversa não há como decidir: fecha.
+  if (!conversationId) {
+    return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_conversa" };
+  }
+  const assinantes = await destinatariosDeMensagem(createAdminClient(), {
+    organizationId: row.organization_id,
+    conversationId,
+  });
+  if (assinantes.length === 0) {
+    return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_destinatarios" };
+  }
 
   const marca = await marcaDaSaida(row.organization_id);
   const contactId = typeof row.payload.contact_id === "string" ? row.payload.contact_id : null;
@@ -63,7 +77,7 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
     contactName,
     icon,
   });
-  const { sent } = await enviarPushDaOrg(row.organization_id, payload);
+  const { sent } = await enviarPushAosAssinantes(row.organization_id, assinantes, payload);
   return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${sent}` };
 }
 
@@ -122,6 +136,22 @@ export const webPushInboundHandler: EventHandler = {
         typeof row.payload.conversation_id === "string" ? row.payload.conversation_id : null;
       const preview =
         typeof row.payload.body_preview === "string" ? row.payload.body_preview : "Você foi mencionado";
+      if (!toUserId) {
+        return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_destinatario" };
+      }
+      // Sem a conversa não há como conferir quem a vê, e a caixa de entrada não é destino (Q-4). O emissor também
+      // filtra por papel; o consumidor repete a conferência porque o evento pode vir de um emissor futuro (RF-4).
+      if (!conversationId) {
+        return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_conversa" };
+      }
+      const recebe = await podeReceberMencao(createAdminClient(), {
+        organizationId: row.organization_id,
+        conversationId,
+        toUserId,
+      });
+      if (!recebe) {
+        return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "destinatario_nao_recebe" };
+      }
       return enviarParaUsuario(row.organization_id, toUserId, {
         title: "Você foi mencionado",
         body: truncar(preview),
