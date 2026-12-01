@@ -74,4 +74,26 @@ describe("o `ai_turn` passa a conversa do turno", () => {
     visitar(fonte);
     expect(achados).toEqual(["input.conversationId"]);
   });
+
+  it("`applyScheduleFollowup` recebe a conversa do turno (o tipo a aceita ausente)", () => {
+    const caminho = join(RAIZ, "lib", "agent-engine", "agent", "inbound-turn.ts");
+    const fonte = ts.createSourceFile(caminho, readFileSync(caminho, "utf8"), ts.ScriptTarget.Latest, true);
+    const achados: Array<string | undefined> = [];
+    const visitar = (no: ts.Node): void => {
+      if (ts.isCallExpression(no) && no.expression.getText(fonte) === "applyScheduleFollowup") {
+        const ids = no.arguments[2];
+        const prop =
+          ids && ts.isObjectLiteralExpression(ids)
+            ? ids.properties.find(
+                (p): p is ts.PropertyAssignment =>
+                  ts.isPropertyAssignment(p) && p.name.getText(fonte) === "conversationId",
+              )
+            : undefined;
+        achados.push(prop?.initializer.getText(fonte));
+      }
+      ts.forEachChild(no, visitar);
+    };
+    visitar(fonte);
+    expect(achados).toEqual(["input.conversationId"]);
+  });
 });

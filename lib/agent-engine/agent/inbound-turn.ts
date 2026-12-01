@@ -3029,7 +3029,7 @@ async function executarTurnoDoAgente(
           const res = await applyScheduleFollowup(
             pool,
             { clock, knobs: followupKnobs },
-            { tenantId, leadId, agentId: agentConfig?.agentId ?? null },
+            { tenantId, leadId, agentId: agentConfig?.agentId ?? null, conversationId: input.conversationId },
             raw,
           );
           if (!res.ok) {
