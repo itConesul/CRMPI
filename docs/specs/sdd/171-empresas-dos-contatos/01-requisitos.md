@@ -44,7 +44,7 @@ empresa ficam sem ligação entre si, e não dá para ver os negócios de uma em
   RG, estado civil, nacionalidade e profissão do contato (não pedidos; dependem de validação jurídica).
 
 ## Perguntas decididas
-Q1 a Q6 foram aceitas em 2026-11-30, Q7 e Q8 em 2026-12-01 (`05-revisao.md`). A Q9 é **proposta**, ainda sem decisão.
+Q1 a Q6 foram aceitas em 2026-11-30, Q7, Q8 e Q9 em 2026-12-01 (`05-revisao.md`).
 
 | # | Pergunta | Decisão |
 |---|---|---|
@@ -56,4 +56,4 @@ Q1 a Q6 foram aceitas em 2026-11-30, Q7 e Q8 em 2026-12-01 (`05-revisao.md`). A 
 | Q6 | A interface já chama a **organização** de "empresa" ("Configurações da empresa", "Expediente da empresa"). Que nome o menu usa? | "Empresas", com a descrição "As empresas dos seus contatos" |
 | Q7 | Em empresário individual, o cadastro da empresa pode guardar dado da pessoa anonimizada. O que fazer? | Manter a Q1 e abrir aviso na Central para um gestor revisar a empresa; nada é apagado sozinho |
 | Q8 | Endereço e inscrições entram nesta versão? | Sim (RF-7, RF-8): quem contrata, pessoa ou empresa, precisa ter endereço e inscrições para integrações de faturamento e de documentos, e hoje não há onde gravá-los. Sem busca por CEP e sem formato imposto |
-| Q9 | **Proposta, sem decisão.** Ao juntar contatos duplicados, o que acontece com o endereço do contato absorvido? | O principal mantém o endereço dele; herda o do absorvido só se não tiver **nenhuma** parte de endereço (não mistura dois endereços) |
+| Q9 | Ao juntar contatos duplicados, o que acontece com o endereço do contato absorvido? | O principal mantém o endereço dele; herda o do absorvido só se não tiver **nenhuma** parte de endereço (não mistura dois endereços). **Decidida pelo dono em 2026-12-01** |

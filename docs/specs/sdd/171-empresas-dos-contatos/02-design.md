@@ -27,8 +27,9 @@ tenant-aware sem prova de isolamento (reprovou `crm_companies` até a tabela ent
 policies de suporte do baseline roda antes de qualquer tabela nova, então as três policies `support_write_*` vão
 escritas à mão no apêndice. A `zona-de-perigo-apaga-so-a-propria-org` fixa a lista de raízes e foi atualizada.
 
-**NÃO VERIFICADO (T9, endereço e inscrições):** como o gatilho de anonimização e `redact-cascade` zeram colunas do
-contato (para incluir as de endereço); quem mais lê `contacts` por lista fixa de colunas.
+**NÃO VERIFICADO (T9, endereço e inscrições):** como o gatilho de anonimização zera colunas do contato hoje (para as de
+endereço entrarem no mesmo lugar) e se a rota de anonimização e o `redact-cascade` passam por ele; quem mais lê `contacts`
+por lista fixa de colunas.
 
 ## 2. Decisão de design
 
@@ -104,7 +105,7 @@ exige Postgres 15, que é o piso. A FK é composta porque a checagem de FK **nã
 `delete` para `manager`+; políticas restritivas `support_write_*`, escritas à mão para a tabela nova
 (modelo na migration 0239). Sem acesso para `anon`.
 
-**Gatilhos:** `updated_at`; a anonimização do contato zera `company_id` (Q1). O aviso de revisão (Q7)
+**Gatilhos:** `updated_at`; a anonimização do contato zera `company_id` (Q1) e, a partir da `0248`, as colunas de endereço. O aviso de revisão (Q7)
 entra no segundo PR. `fn_mesclar_contatos` ganha a herança da Q2. Nenhum gatilho faz HTTP.
 
 **Aviso de revisão (Q7):** o gatilho pendura no estado `is_anonymized`, como os que já existem, e assim
@@ -137,12 +138,26 @@ social e CNPJ).
 **Endereço e inscrições (RF-7, RF-8, Q8):** colunas, e não `jsonb`, para filtrar por cidade e estado e
 validar cada parte. Todas anuláveis, sem índice nesta versão. Os nomes são genéricos, sem termo de país
 ou de sistema de terceiros. O CEP e as inscrições são texto: o produto é genérico, então o banco não
-impõe formato brasileiro. O limite de tamanho fica no schema Zod (200 caracteres; número, CEP e estado
-menores), não no banco. O mesmo conjunto de sete colunas vale para empresa e contato.
+impõe formato brasileiro. O limite de tamanho fica no schema Zod, não no banco, e é um por campo (valor acima dele → 422, sem gravar nada). O mesmo
+conjunto de sete colunas de endereço vale para empresa e contato; as inscrições são só da empresa. Em todos, texto com `trim`,
+vazio vale como `null` e `null` no `PATCH` limpa o valor, como nos demais campos da empresa.
 
-- **Anonimização:** o gatilho do contato e `redact-cascade` zeram as colunas de endereço (CA-7). A T0 mede como
-  eles zeram colunas hoje, para a lista nova entrar no mesmo lugar.
-- **Juntar duplicados (Q9, proposta):** `fn_mesclar_contatos` herda o endereço do absorvido só se o
+| Coluna | Limite | Por quê |
+|---|---|---|
+| `postal_code` | 20 | cabe com e sem máscara e em códigos postais de outros países |
+| `street` | 200 | o mesmo teto do nome da empresa |
+| `street_number` | 20 | "S/N", "1200-B", "Km 14" |
+| `address_complement` | 100 | "Sala 3, bloco B, 2º andar" |
+| `district` | 100 | |
+| `city` | 100 | |
+| `state` | 100 | sigla ou nome por extenso; sem fixar em 2 para não travar quem digita o nome |
+| `state_registration` | 40 | o mesmo teto do telefone; o formato varia por estado, então é texto livre |
+| `municipal_registration` | 40 | idem |
+
+- **Anonimização:** o **gatilho do contato é o único lugar** que zera o endereço (CA-7). A `0248` o redefine
+  (`create or replace`), na mesma função que já desfaz o vínculo com a empresa, para nenhum caminho paralelo esquecer uma
+  coluna. A spec **não** cita o `redact-cascade` como segundo ponto; a T9 só confirma que a anonimização passa pelo gatilho.
+- **Juntar duplicados (Q9, decidida em 2026-12-01):** `fn_mesclar_contatos` herda o endereço do absorvido só se o
   principal não tiver nenhuma parte de endereço.
 - **Exportação LGPD:** `export-collector.ts` passa a trazer o endereço do contato e, na empresa vinculada,
   o endereço e as inscrições.

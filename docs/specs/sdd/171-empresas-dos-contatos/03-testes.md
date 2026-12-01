@@ -14,11 +14,11 @@
 | CA-4 | Apagar a empresa deixa contatos e negócios, com `company_id` nulo e `organization_id` intacto | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
 | CA-5 | Sob RLS: `viewer` não insere nem altera empresa; `agent` não apaga; `manager` apaga; suporte somente leitura não escreve | invariante | idem | — |
 | CA-5 | As rotas negam por papel | unit | `app/api/v1/companies/route.test.ts` | — |
-| CA-6 | Criar e editar empresa e contato com e sem endereço; `null` limpa uma parte; parte acima do limite → 422 | unit | `app/api/v1/companies/route.test.ts` e testes das rotas de contatos | — |
+| CA-6 | Criar e editar empresa e contato com e sem endereço; `null` limpa uma parte; parte acima do limite de `02-design.md` §2.2 → 422 e nada gravado (um campo por tabela) | unit | `app/api/v1/companies/route.test.ts` e testes das rotas de contatos | — |
 | CA-6 | O endereço aparece nas páginas e nos diálogos e fica recolhido quando vazio | e2e | `tests/e2e/empresas.spec.ts` | — |
 | CA-7 | Anonimizar o contato zera **cada** coluna de endereço (uma asserção por coluna) | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
 | CA-8 | As inscrições voltam como foram digitadas, inclusive com pontuação, e sem validação | unit | `app/api/v1/companies/route.test.ts` | — |
-| Q9 (proposta) | Mesclar: principal sem endereço herda o do absorvido; principal com endereço parcial mantém só o seu | invariante | `tests/invariants/juntar-contatos-duplicados.test.ts` (estender) | — |
+| Q9 | Mesclar: principal sem endereço herda o do absorvido; principal com endereço parcial mantém só o seu | invariante | `tests/invariants/juntar-contatos-duplicados.test.ts` (estender) | — |
 | LGPD | A exportação do titular traz o endereço do contato e, na empresa, endereço e inscrições | unit | teste de `lib/lgpd/export-collector.ts` | — |
 | Q1 | Anonimizar o contato zera `company_id` | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
 | Q2 | Mesclar: o principal mantém a empresa dele; sem empresa, herda | invariante | `tests/invariants/juntar-contatos-duplicados.test.ts` (estender) | — |
