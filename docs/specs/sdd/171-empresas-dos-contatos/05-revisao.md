@@ -15,6 +15,8 @@
 | 2026-11-30 | Q6 · nome no menu | "Empresas", com a descrição "As empresas dos seus contatos" | Sciuba (no chat: "seguir com as propostas") |
 
 | 2026-12-01 | Q7 · empresário individual na anonimização | Manter a Q1 e abrir aviso na Central para revisar a empresa; nada é apagado sozinho | Sciuba (no chat: "A") |
+| 2026-12-01 | Q8 · endereço (empresa e contato) e inscrições (empresa) | Entram na #171 (RF-7, RF-8, CA-6 a CA-8) | Sciuba (no chat: "inserir na 171 todos os requisitos que precisamos de informações") |
+| 2026-12-01 | Q9 · endereço ao juntar contatos duplicados | **Proposta**: o principal mantém o dele e só herda se não tiver nenhuma parte. Aguarda decisão | — |
 
 ## Comentários de review
 | Data | Revisor | Comentário | Resolução |
