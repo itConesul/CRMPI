@@ -375,6 +375,11 @@ export const AUDIT_ACTIONS = [
   "ai.budget_enforcement_disarmed",
   "contact.deleted",
 
+  // Empresas dos contatos (#171).
+  "company.created",
+  "company.updated",
+  "company.deleted",
+
   // A poda do histórico (issue #261). UMA linha por rodada que de fato
   // apagou algo — rodada que não apagou nada não é mutação e não ocupa
   // trilha (o mesmo critério do snooze-watcher e do recover-stuck-messages).
