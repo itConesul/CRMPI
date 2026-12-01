@@ -5,22 +5,29 @@
  * Foi a existência de um envio à organização inteira que tornou fácil mandar o texto de uma mensagem a quem não podia
  * lê-la, e a quem já nem era da equipe.
  *
- * Fase A (este arquivo): membro ATIVO (`revoked_at is null`) e, na menção, papel `agent` ou acima. A Fase B acrescenta
- * a visibilidade da conversa, sobre `lib/visibilidade/`.
+ * **Quem recebe é quem PODE VER a conversa**, pela decisão compartilhada de `lib/visibilidade/` (T3.4), a mesma de
+ * `fn_can_view_conversation`. Este módulo NÃO inventa regra de produto (RF-6): se a regra deixa o `viewer` ver, o
+ * `viewer` recebe. O membro revogado, ou que nem é membro, volta de `carregarAtores` com papel nulo e a regra o nega.
  *
  * **Falha fechada.** Se algo não puder ser lido, ninguém recebe, e o motivo vai para o log com ids e contagens, nunca com
  * o texto da mensagem ou da nota. Avisar de menos é recuperável; avisar a quem não devia, não.
  *
- * O estado é lido NA HORA DO ENVIO: o evento pode ter nascido antes de a pessoa ser revogada.
+ * O estado é lido NA HORA DO ENVIO: o evento pode ter nascido antes de a conversa mudar de dono ou de setor, ou de a
+ * pessoa ser revogada.
+ *
+ * Custo por evento (RNF-1): uma leitura das inscrições, uma da conversa, uma do contexto e uma em lote dos atores. Nenhuma
+ * por assinante.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { roleAtLeast, type Role } from "@/lib/auth/types";
+import { roleAtLeast } from "@/lib/auth/types";
 import { logger } from "@/lib/logger";
+import { carregarAtores, carregarContexto } from "@/lib/visibilidade/carregar";
+import { podeVerConversa, type ConversaParaDecidir } from "@/lib/visibilidade/regra";
 
 import type { Assinante } from "./web_push";
 
-type Db = Pick<SupabaseClient, "from">;
+type Db = SupabaseClient;
 
 class Indisponivel extends Error {
   constructor(readonly motivo: string) {
@@ -36,79 +43,103 @@ interface LinhaDeAssinatura {
   auth: string;
 }
 
-/**
- * Os assinantes da organização que ainda são membros, com o papel de cada um. **Lança** `Indisponivel` se não consegue ler:
- * quem chama é que decide fechar.
- */
-export async function assinantesAtivos(
-  db: Db,
-  organizationId: string,
-): Promise<Array<{ assinante: Assinante; papel: Role }>> {
-  const { data: subs, error: subsErr } = await db
+async function listarAssinaturas(db: Db, organizationId: string): Promise<LinhaDeAssinatura[]> {
+  const { data, error } = await db
     .from("push_subscriptions")
     .select("id, user_id, endpoint, p256dh, auth")
     .eq("organization_id", organizationId);
-  if (subsErr) throw new Indisponivel("assinantes_ilegiveis");
-  const linhas = (subs ?? []) as LinhaDeAssinatura[];
-  if (linhas.length === 0) return [];
+  if (error) throw new Indisponivel("assinantes_ilegiveis");
+  return (data ?? []) as LinhaDeAssinatura[];
+}
 
-  const userIds = [...new Set(linhas.map((l) => l.user_id))];
-  const { data: membros, error: membrosErr } = await db
-    .from("user_organizations")
-    .select("user_id, role")
+/** A conversa com a ORGANIZAÇÃO no filtro. Inexistente (ou de outra organização) é um motivo próprio, não "sem restrição". */
+async function lerConversa(db: Db, organizationId: string, conversationId: string): Promise<ConversaParaDecidir> {
+  const { data, error } = await db
+    .from("conversations")
+    .select("assigned_to_user_id, department_id")
     .eq("organization_id", organizationId)
-    .is("revoked_at", null)
-    .in("user_id", userIds);
-  if (membrosErr) throw new Indisponivel("membros_ilegiveis");
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (error) throw new Indisponivel("conversa_ilegivel");
+  if (!data) throw new Indisponivel("conversa_inexistente");
+  const c = data as { assigned_to_user_id: string | null; department_id: string | null };
+  return { assignedToUserId: c.assigned_to_user_id, departmentId: c.department_id };
+}
 
-  const papelDe = new Map(((membros ?? []) as Array<{ user_id: string; role: Role }>).map((m) => [m.user_id, m.role]));
-  return linhas.flatMap((l) => {
-    const papel = papelDe.get(l.user_id);
-    if (!papel) return []; // revogado, ou nem é membro desta organização
-    return [{ assinante: { id: l.id, userId: l.user_id, endpoint: l.endpoint, p256dh: l.p256dh, auth: l.auth }, papel }];
-  });
+/** As leituras de `lib/visibilidade/` lançam em erro; aqui viram um motivo que não repete a mensagem do banco. */
+async function deVisibilidade<T>(leitura: Promise<T>): Promise<T> {
+  try {
+    return await leitura;
+  } catch {
+    throw new Indisponivel("visibilidade_ilegivel");
+  }
 }
 
 /**
- * Quem recebe o push de uma mensagem recebida. Fase A: os assinantes de membro ativo.
- *
- * `conversationId` entra no contrato desde já: a Fase B o usa para decidir quem vê a conversa. O `viewer` recebe, porque
- * a regra de visibilidade de hoje o deixa ver toda conversa (RF-6: esta spec não inventa regra de produto).
+ * Quem recebe o push de uma mensagem recebida: os assinantes de membro ATIVO que podem ver a conversa.
+ * O `viewer` recebe quando a regra o deixa ver (RF-6).
  */
 export async function destinatariosDeMensagem(
   db: Db,
   i: { organizationId: string; conversationId: string },
 ): Promise<Assinante[]> {
   try {
-    const ativos = await assinantesAtivos(db, i.organizationId);
-    logger.info("push_destinatarios", { evento: "message.received", organizationId: i.organizationId, ativos: ativos.length });
-    return ativos.map((a) => a.assinante);
+    const linhas = await listarAssinaturas(db, i.organizationId);
+    if (linhas.length === 0) return [];
+
+    const userIds = [...new Set(linhas.map((l) => l.user_id))];
+    const [conversa, contexto, atores] = await Promise.all([
+      lerConversa(db, i.organizationId, i.conversationId),
+      deVisibilidade(carregarContexto(db, i.organizationId)),
+      deVisibilidade(carregarAtores(db, i.organizationId, userIds)),
+    ]);
+
+    // `sistema` não existe aqui: `carregarAtores` só devolve usuários, e papel nulo é quem não é membro ativo.
+    const ativos = linhas.filter((l) => {
+      const ator = atores.get(l.user_id);
+      return ator?.tipo === "usuario" && ator.papel !== null;
+    });
+    const visiveis = ativos.filter((l) => {
+      const ator = atores.get(l.user_id);
+      return ator !== undefined && podeVerConversa(ator, contexto, conversa);
+    });
+    logger.info("push_destinatarios", {
+      evento: "message.received",
+      organizationId: i.organizationId,
+      assinantes: linhas.length,
+      ativos: ativos.length,
+      visiveis: visiveis.length,
+    });
+    return visiveis.map((l) => ({ id: l.id, userId: l.user_id, endpoint: l.endpoint, p256dh: l.p256dh, auth: l.auth }));
   } catch (err) {
     return fechar(i.organizationId, err);
   }
 }
 
 /**
- * O destinatário da menção lê notas e é membro ativo: `viewer` não lê nem escreve nota, então o trecho dela não pode sair
- * por push. Sem a conversa citada não há como conferir quem a vê, e a caixa de entrada não é um destino: fecha (Q-4).
+ * O destinatário da menção é membro ativo, lê notas (`agent` ou acima) E vê a conversa citada: `viewer` não lê nem
+ * escreve nota, e quem não vê a conversa não pode receber o trecho dela. Sem a conversa citada não há como conferir, e
+ * a caixa de entrada não é um destino: fecha (Q-4).
  */
 export async function podeReceberMencao(
   db: Db,
   i: { organizationId: string; conversationId: string | null; toUserId: string },
 ): Promise<boolean> {
   if (!i.conversationId) return false;
-  const { data, error } = await db
-    .from("user_organizations")
-    .select("role")
-    .eq("organization_id", i.organizationId)
-    .eq("user_id", i.toUserId)
-    .is("revoked_at", null)
-    .maybeSingle();
-  if (error) {
-    fechar(i.organizationId, new Indisponivel("membros_ilegiveis"));
+  const conversationId = i.conversationId;
+  try {
+    const [conversa, contexto, atores] = await Promise.all([
+      lerConversa(db, i.organizationId, conversationId),
+      deVisibilidade(carregarContexto(db, i.organizationId)),
+      deVisibilidade(carregarAtores(db, i.organizationId, [i.toUserId])),
+    ]);
+    const ator = atores.get(i.toUserId);
+    if (!ator || ator.tipo !== "usuario" || !roleAtLeast(ator.papel, "agent")) return false;
+    return podeVerConversa(ator, contexto, conversa);
+  } catch (err) {
+    fechar(i.organizationId, err);
     return false;
   }
-  return roleAtLeast((data as { role?: string } | null)?.role, "agent");
 }
 
 function fechar(organizationId: string, err: unknown): never[] {

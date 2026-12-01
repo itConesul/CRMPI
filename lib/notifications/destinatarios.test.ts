@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { criarBanco, type Linha } from "@/tests/helpers/banco-em-memoria";
 
-import { assinantesAtivos, destinatariosDeMensagem, podeReceberMencao } from "./destinatarios";
+import { destinatariosDeMensagem, podeReceberMencao } from "./destinatarios";
 
 const { warn, info } = vi.hoisted(() => ({ warn: vi.fn(), info: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn, info, error: vi.fn() } }));
@@ -85,26 +85,6 @@ function cinco(c: Cenario = {}) {
 beforeEach(() => {
   warn.mockClear();
   info.mockClear();
-});
-
-describe("assinantesAtivos (Fase A)", () => {
-  it("devolve só assinante de membro ATIVO desta organização, com o papel", async () => {
-    const r = await assinantesAtivos(cinco(), ORG);
-    expect(r.map((x) => x.assinante.id).sort()).toEqual(["s-agent", "s-dono", "s-manager", "s-viewer"]);
-    expect(Object.fromEntries(r.map((x) => [x.assinante.userId, x.papel]))).toEqual({
-      "u-dono": "agent",
-      "u-agent": "agent",
-      "u-manager": "manager",
-      "u-viewer": "viewer",
-    });
-  });
-
-  it("o membro revogado e quem não é membro não aparecem, nem a inscrição de outra organização", async () => {
-    const ids = (await assinantesAtivos(cinco(), ORG)).map((x) => x.assinante.id);
-    expect(ids).not.toContain("s-revogado");
-    expect(ids).not.toContain("s-fantasma");
-    expect(ids).not.toContain("s-outra-org");
-  });
 });
 
 describe("destinatariosDeMensagem (Fase B: ativos E que veem a conversa)", () => {
@@ -217,7 +197,8 @@ describe("destinatariosDeMensagem: falha fechada (CA-5)", () => {
   it("o `info` de uma decisão normal traz só contagens", async () => {
     await rodar(cinco());
     const [, ctx] = info.mock.calls.find((c) => c[0] === "push_destinatarios")!;
-    expect(ctx).toMatchObject({ organizationId: ORG, assinantes: 4, visiveis: 3 });
+    // 6 inscrições na organização; 4 de membro ativo (o revogado e o fantasma saem); 3 veem a conversa.
+    expect(ctx).toMatchObject({ organizationId: ORG, assinantes: 6, ativos: 4, visiveis: 3 });
   });
 });
 
