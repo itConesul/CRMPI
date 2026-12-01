@@ -13,6 +13,8 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
+import { logger } from "@/lib/logger";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -74,6 +76,22 @@ export async function POST(
     .update({ revoked_at: nowIso, updated_at: nowIso })
     .eq("id", target.id);
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
+
+  // As inscrições de push do membro saem junto: o `endpoint` identifica o aparelho (dado pessoal). Quem já não é
+  // membro também não recebe por causa do filtro de membro ativo (RF-3), que continua sendo a fonte da verdade; esta
+  // limpeza é higiene e não bloqueia a revogação.
+  //
+  // ⚠️ CLIENT ADMIN, de propósito. A policy `push_subscriptions_own` exige `user_id = auth.uid()`: com o client de
+  // SESSÃO o admin apaga 0 linhas, SEM erro, e a inscrição do membro fica (medido). Service role não passa pela RLS, então
+  // a organização vem de `requireRole` (nunca do body) e o usuário do caminho, os dois explícitos no filtro.
+  const { error: pushErr } = await createAdminClient()
+    .from("push_subscriptions")
+    .delete()
+    .eq("organization_id", activeOrg.orgId)
+    .eq("user_id", targetUserId);
+  if (pushErr) {
+    logger.warn("revogacao_nao_apagou_inscricoes_de_push", { organizationId: activeOrg.orgId, detail: pushErr.message });
+  }
 
   await audit({
     action: "member.revoked",

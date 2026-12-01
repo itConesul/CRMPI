@@ -12,6 +12,7 @@ import { audit } from "@/lib/audit";
 import { requestIdDe } from "@/lib/api/request-id";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { roleAtLeast } from "@/lib/auth/types";
 import { mencaoAtingeUsuario, tokensDeMencao } from "@/lib/notifications/mentions";
 import { createNoteSchema } from "@/lib/schemas/notes";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -122,10 +123,16 @@ async function emitirMencoesDaNota(input: {
   const admin = createAdminClient();
   const { data: members } = await admin
     .from("user_organizations")
-    .select("user_id")
+    .select("user_id, role")
     .eq("organization_id", input.organizationId)
     .is("revoked_at", null);
-  const ids = ((members ?? []) as Array<{ user_id: string }>).map((m) => m.user_id).filter((id) => id !== input.fromUserId);
+  // Só quem LÊ notas (agent ou acima): viewer não lê nem escreve nota, então o trecho dela não sai por push (#120, RF-4).
+  // O consumidor repete a conferência (`podeReceberMencao`); filtro de um lado só reabre o defeito com um segundo emissor.
+  // Também poupa uma consulta ao auth por membro que nunca receberia.
+  const ids = ((members ?? []) as Array<{ user_id: string; role: string }>)
+    .filter((m) => roleAtLeast(m.role, "agent"))
+    .map((m) => m.user_id)
+    .filter((id) => id !== input.fromUserId);
   const preview = input.body.trim().slice(0, 140);
   await Promise.all(
     ids.map(async (userId) => {
