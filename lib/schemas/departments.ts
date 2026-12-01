@@ -13,3 +13,17 @@ export type DepartmentCreate = z.output<typeof departmentCreateSchema>;
 /** Só o nome é editável: o setor não tem outro campo. */
 export const departmentPatchSchema = departmentCreateSchema;
 export type DepartmentPatch = z.output<typeof departmentPatchSchema>;
+
+/**
+ * `POST /departments/[id]/reassign` (T5c-1): ou um setor de destino, ou `sem_setor: true`, e SÓ um dos dois. A volta a
+ * "sem setor" é um ato explícito (N1): sem destino e sem `sem_setor`, nada acontece.
+ */
+export const departmentReassignSchema = z
+  .object({
+    to_department_id: z.uuid().optional(),
+    sem_setor: z.literal(true).optional(),
+  })
+  .refine((v) => (v.to_department_id !== undefined) !== (v.sem_setor === true), {
+    message: "Informe to_department_id ou sem_setor: true, e só um dos dois",
+  });
+export type DepartmentReassign = z.output<typeof departmentReassignSchema>;
