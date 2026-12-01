@@ -107,7 +107,7 @@ https://github.com/itConesul/CRMPI/pull/158#issuecomment-7282705379 (2026-11-30,
 - **A proporção real de atividades conversacionais sem origem** (T3.2 (iv)): exige instalação real.
 - **Que os seis emissores gravem a conversa**: é o PR do código (T4 a T6).
 
-## O que o PR do código mediu e provou (T4 a T8; aguardando review)
+## O que o PR do código (#180) mediu e provou (T4 a T8; mergeado em 2026-12-01)
 - **Vermelho antes do código:** 20 casos, todos pela coluna ou pela constante ausentes.
 - **O compilador apontou os emissores** assim que a união entrou, mais três chamadores genéricos que passavam `ActivityType`
   solto (`intervencao`, `retorno-crm`, `risk-worker`), estreitados sem mudar comportamento. Os commits entre a T4 e o último
@@ -132,5 +132,5 @@ A união do nono dígito (bloco da 0198) não reaponta `crm_lead_activities.conv
 coluna. **Não está neste PR.**
 
 ## Aprovação
-- [ ] **Spec aprovada por:** (revisor), em (data) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
+- [x] **Spec aprovada por:** Sciuba, em 2026-11-30 ([review `APPROVED` do PR #158](https://github.com/itConesul/CRMPI/pull/158#pullrequestreview-6117653724), sobre `5942a2e`) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
 - [x] **Q-1 a Q-7** respondidas e registradas acima (2026-11-30, pelo comentário do Sciuba)

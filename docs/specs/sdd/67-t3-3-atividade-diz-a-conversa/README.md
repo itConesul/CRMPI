@@ -1,7 +1,7 @@
 # A atividade passa a dizer de qual conversa veio (T3.3 da #67)
 
 **Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T3.3** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`; decisão F6-2 do dono, 2026-11-27; não há issue própria, como as outras T3.x)
-**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `concluida`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** cMoreiraSul (com Claude)
 **Medido em:** `a28f695` (develop, 2026-11-30)
 
@@ -24,13 +24,14 @@ coluna é da T4b.** Linha cuja origem não se identifica fica `null`, e a regra 
 | [`05-revisao.md`](05-revisao.md) | Review e aprovação |
 
 ## Checklist de aprovação
-- [ ] Cada requisito rastreia para um trecho da decisão F6-2 ou da spec da #67
-- [ ] Toda afirmação sobre o código existente cita arquivo e foi verificada (ou está em "NÃO VERIFICADO")
-- [ ] Todo critério de aceite tem dono de prova em `03-testes.md`
-- [ ] Fora de escopo está explícito
-- [ ] Impacto em schema, RLS, API e `.changes/` declarado
-- [ ] Living System Checklist respondido em `02-design.md`
+- [x] Cada requisito rastreia para um trecho da decisão F6-2 ou da spec da #67
+- [x] Toda afirmação sobre o código existente cita arquivo e foi verificada (ou está em "NÃO VERIFICADO")
+- [x] Todo critério de aceite tem dono de prova em `03-testes.md`
+- [x] Fora de escopo está explícito
+- [x] Impacto em schema, RLS, API e `.changes/` declarado
+- [x] Living System Checklist respondido em `02-design.md`
 - [x] As perguntas Q-1 a Q-7 respondidas e registradas em `05-revisao.md`
-- [ ] Revisor registrou a aprovação em `05-revisao.md`
+- [x] Revisor registrou a aprovação em `05-revisao.md`
 
-**Nenhum código nem migration é escrito antes da aprovação.** O PR de código cita esta spec e segue `04-tarefas.md`.
+Aprovada pelo Sciuba em 2026-11-30 ([review `APPROVED` do PR #158](https://github.com/itConesul/CRMPI/pull/158#pullrequestreview-6117653724), sobre `5942a2e`). As caixas acima foram marcadas com base nessa aprovação.
+**Implementada e mergeada em 2026-12-01**, em dois PRs: o banco ([#170](https://github.com/itConesul/CRMPI/pull/170), merge `83b822a`) e o código ([#180](https://github.com/itConesul/CRMPI/pull/180), merge `d28748c`), seguindo `04-tarefas.md`; os desvios estão em `05-revisao.md`. **A coluna é gravada e ninguém a lê ainda**: a regra é da T4b. **Pendência antes da T4b:** a união do nono dígito (bloco da 0198) não reaponta a coluna.
