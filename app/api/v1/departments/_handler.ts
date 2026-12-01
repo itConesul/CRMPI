@@ -1,0 +1,186 @@
+/**
+ * Departamentos (PRD-01 / #67, T5a). Sempre com o client de SESSÃO: a RLS da `0239` vale (escrever é do `admin`,
+ * ler é de membro) e este arquivo ainda filtra `organization_id` explicitamente, que vem da sessão e nunca do corpo.
+ *
+ * Apagar nunca devolve conversa a "sem setor" em silêncio (N1, RF-13): setor com conversa responde
+ * `409 department_not_empty`, e quem reatribui é a rota `reassign` (T5c), por um ato explícito.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { ApiError } from "@/lib/api/types";
+import { audit } from "@/lib/audit";
+import { traduzir } from "@/lib/i18n/dicionario";
+import { createClient } from "@/lib/supabase/server";
+import type { Idioma } from "@/lib/i18n/idiomas";
+import type { DepartmentCreate, DepartmentPatch } from "@/lib/schemas/departments";
+
+export interface DepartmentCtx {
+  organizationId: string;
+  userId: string;
+  requestId: string;
+  idioma?: Idioma;
+}
+
+export interface Department {
+  id: string;
+  organization_id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+const COLS = "id, organization_id, name, created_at, updated_at";
+/** Teto da lista. Acima dele a resposta diz que há mais (`has_more`), e não corta em silêncio. */
+export const LIMITE_DA_LISTA = 500;
+
+const msg = (ctx: DepartmentCtx, texto: string) => traduzir(texto, ctx.idioma ?? "pt-BR");
+const interno = (ctx: DepartmentCtx, detalhe: string) =>
+  new ApiError(500, "internal_error", undefined, ctx.requestId, detalhe);
+const naoEncontrado = (ctx: DepartmentCtx) =>
+  new ApiError(404, "not_found", undefined, ctx.requestId, msg(ctx, "Setor não encontrado."));
+const nomeEmUso = (ctx: DepartmentCtx) =>
+  new ApiError(409, "department_name_taken", undefined, ctx.requestId, msg(ctx, "Já existe um setor com este nome."));
+const naoEstaVazio = (ctx: DepartmentCtx, conversas: number) =>
+  new ApiError(
+    409,
+    "department_not_empty",
+    { conversation_count: conversas },
+    ctx.requestId,
+    msg(ctx, "O setor tem conversas. Reatribua as conversas antes de apagá-lo."),
+  );
+
+export async function listDepartmentsHandler(
+  supabase: SupabaseClient,
+  ctx: DepartmentCtx,
+): Promise<{ departments: Department[]; has_more: boolean }> {
+  const { data, error } = await supabase
+    .from("departments")
+    .select(COLS)
+    .eq("organization_id", ctx.organizationId)
+    .order("name", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(LIMITE_DA_LISTA + 1);
+  if (error) throw interno(ctx, error.message);
+  const todos = (data ?? []) as Department[];
+  return { departments: todos.slice(0, LIMITE_DA_LISTA), has_more: todos.length > LIMITE_DA_LISTA };
+}
+
+export async function createDepartmentHandler(
+  supabase: SupabaseClient,
+  ctx: DepartmentCtx,
+  input: DepartmentCreate,
+): Promise<Department> {
+  const { data, error } = await supabase
+    .from("departments")
+    .insert({ name: input.name, organization_id: ctx.organizationId })
+    .select(COLS)
+    .single();
+  if (error?.code === "23505") throw nomeEmUso(ctx);
+  if (error) throw interno(ctx, error.message);
+  const department = data as Department;
+
+  await audit({
+    action: "department.created",
+    actorUserId: ctx.userId,
+    organizationId: ctx.organizationId,
+    resourceType: "department",
+    resourceId: department.id,
+    requestId: ctx.requestId,
+  });
+  return department;
+}
+
+export async function patchDepartmentHandler(
+  supabase: SupabaseClient,
+  ctx: DepartmentCtx,
+  id: string,
+  input: DepartmentPatch,
+): Promise<Department> {
+  const { data, error } = await supabase
+    .from("departments")
+    .update({ name: input.name })
+    .eq("organization_id", ctx.organizationId)
+    .eq("id", id)
+    .select(COLS)
+    .maybeSingle();
+  if (error?.code === "23505") throw nomeEmUso(ctx);
+  if (error) throw interno(ctx, error.message);
+  if (!data) throw naoEncontrado(ctx);
+
+  await audit({
+    action: "department.updated",
+    actorUserId: ctx.userId,
+    organizationId: ctx.organizationId,
+    resourceType: "department",
+    resourceId: id,
+    requestId: ctx.requestId,
+    metadata: { fields: ["name"] },
+  });
+  return data as Department;
+}
+
+/**
+ * Quantas conversas o setor tem. `conversations` é tabela protegida pela varredura de visibilidade
+ * (`tests/unit/visibilidade-varredura.test.ts`), que só aceita leitura com o client de SESSÃO criado no próprio
+ * arquivo, e não um recebido por parâmetro. O papel aqui é `admin`, que a RLS deixa ver todas as conversas da organização.
+ */
+async function contarConversasDoSetor(ctx: DepartmentCtx, id: string): Promise<number> {
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .from("conversations")
+    .select("id", { count: "exact", head: true })
+    .eq("organization_id", ctx.organizationId)
+    .eq("department_id", id);
+  if (error) throw interno(ctx, error.message);
+  return count ?? 0;
+}
+
+async function contarVinculosDoSetor(supabase: SupabaseClient, ctx: DepartmentCtx, id: string): Promise<number> {
+  const { count, error } = await supabase
+    .from("department_members")
+    .select("user_id", { count: "exact", head: true })
+    .eq("organization_id", ctx.organizationId)
+    .eq("department_id", id);
+  if (error) throw interno(ctx, error.message);
+  return count ?? 0;
+}
+
+/**
+ * Apaga o setor. Os vínculos de operador saem junto (a FK de `department_members` é `on delete cascade`);
+ * as conversas NÃO: se houver alguma, nada é apagado e a resposta diz quantas.
+ */
+export async function deleteDepartmentHandler(supabase: SupabaseClient, ctx: DepartmentCtx, id: string): Promise<void> {
+  const { data: existente, error: erroLeitura } = await supabase
+    .from("departments")
+    .select("id, name")
+    .eq("organization_id", ctx.organizationId)
+    .eq("id", id)
+    .maybeSingle();
+  if (erroLeitura) throw interno(ctx, erroLeitura.message);
+  if (!existente) throw naoEncontrado(ctx);
+
+  const conversas = await contarConversasDoSetor(ctx, id);
+  if (conversas > 0) throw naoEstaVazio(ctx, conversas);
+  const membros = await contarVinculosDoSetor(supabase, ctx, id);
+
+  const { data, error } = await supabase
+    .from("departments")
+    .delete()
+    .eq("organization_id", ctx.organizationId)
+    .eq("id", id)
+    .select("id");
+  // Uma conversa pode chegar entre a contagem e o `delete`: a FK (`no action`) recusa, e a resposta é a mesma.
+  if (error?.code === "23503") throw naoEstaVazio(ctx, await contarConversasDoSetor(ctx, id));
+  if (error) throw interno(ctx, error.message);
+  if (!data || data.length === 0) throw naoEncontrado(ctx);
+
+  await audit({
+    action: "department.deleted",
+    actorUserId: ctx.userId,
+    organizationId: ctx.organizationId,
+    resourceType: "department",
+    resourceId: id,
+    requestId: ctx.requestId,
+    metadata: { name: (existente as { name: string }).name, membros_desvinculados: membros },
+  });
+}

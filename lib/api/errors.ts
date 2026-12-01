@@ -37,6 +37,12 @@ export const ApiErrorCodes = {
   // 409 — empresas (#171): o CNPJ já é de outra empresa da organização.
   company_cnpj_taken: "company_cnpj_taken",
 
+  // 409 — departamentos (PRD-01 / #67, T5a). Um setor COM conversas não se apaga (N1, RF-13):
+  // `details.conversation_count` diz quantas, e o admin as reatribui antes. O nome é único por organização
+  // sem diferenciar caixa.
+  department_not_empty: "department_not_empty",
+  department_name_taken: "department_name_taken",
+
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //
   // A assinatura é `code: ApiErrorCode | (string & {})`, e o segundo ramo aceita
