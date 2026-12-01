@@ -3029,7 +3029,7 @@ async function executarTurnoDoAgente(
           const res = await applyScheduleFollowup(
             pool,
             { clock, knobs: followupKnobs },
-            { tenantId, leadId, agentId: agentConfig?.agentId ?? null },
+            { tenantId, leadId, agentId: agentConfig?.agentId ?? null, conversationId: input.conversationId },
             raw,
           );
           if (!res.ok) {
@@ -3722,6 +3722,8 @@ async function executarTurnoDoAgente(
           type: 'ai_turn',
           sourceModule: 'agent',
           sourceId: liveJob().id,
+          // `source_id` é o JOB, que a retenção expurga: sem a coluna a origem se perde.
+          conversationId: input.conversationId,
           // O lastro é a chamada de modelo que PRODUZIU este checkpoint
           // (llm_calls.id). Sem ele a linha entraria como 'system' e perderia a
           // autoria justamente no evento mais "de IA" que existe.

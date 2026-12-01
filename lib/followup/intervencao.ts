@@ -353,7 +353,7 @@ async function registraEvento(
 async function registraNaTimeline(
   deps: DepsDaIntervencao,
   alvo: EnrollmentParaIntervir,
-  tipo: ActivityType,
+  tipo: Extract<ActivityType, "followup_paused" | "followup_resumed" | "followup_snoozed" | "followup_step_skipped">,
   reason: string,
   payload: Record<string, unknown>,
 ): Promise<void> {

@@ -77,7 +77,9 @@ function teachInvalidPayload(issues: string): ScheduleFollowupResult {
 export async function applyScheduleFollowup(
   db: pg.Pool,
   cfg: { clock: () => Date; knobs: FollowupWindowKnobs },
-  ids: { tenantId: string; leadId: string; agentId?: string | null },
+  // `conversationId` vai para a linha da timeline (T3.3 da #67). Opcional no tipo; o motor sempre a passa, e é o
+  // teste de `tests/unit/atividades-de-conversa.test.ts` que o cobra.
+  ids: { tenantId: string; leadId: string; agentId?: string | null; conversationId?: string },
   rawInput: unknown,
 ): Promise<ScheduleFollowupResult> {
   const forbidden = findForbiddenKey(rawInput);
@@ -174,6 +176,7 @@ export async function applyScheduleFollowup(
     organizationId: ids.tenantId,
     contactId: ids.leadId,
     type: 'followup_scheduled',
+    conversationId: ids.conversationId,
     reason: `Retorno agendado — ${input.reason}`,
     sourceModule: 'followup',
     sourceId: null,

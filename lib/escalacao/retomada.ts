@@ -34,6 +34,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Actor } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
+import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { logger } from "@/lib/logger";
 import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
@@ -317,6 +318,7 @@ async function emitirAtividadeDeRetomada(
     leadId: alvo.leadId,
     contactId,
     type: "handoff_resolved",
+    conversationId,
     sourceModule: "escalacao.retomada",
     sourceId: conversationId,
     actor: deps.actor,
@@ -333,6 +335,15 @@ async function emitirAtividadeDeRetomada(
     logger.warn("[escalacao.retomada] atividade da volta não foi gravada", {
       conversation_id: conversationId,
       error: resultado.error,
+    });
+    // A volta já aconteceu: não bloqueia, mas conta a linha perdida.
+    await registraFalhaDeAtividade(deps.supabase, {
+      organizationId: deps.organizationId,
+      leadId: alvo.leadId,
+      tipo: "handoff_resolved",
+      origem: "lib/escalacao/retomada",
+      erro: resultado.error,
+      requestId: deps.requestId,
     });
   }
 }
