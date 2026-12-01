@@ -89,8 +89,16 @@ function makeSupabase(botSilencedUntil: string | null, snapshot?: () => Record<s
             return chain;
           },
           update: (patch: Row) => {
-            patches.push(patch);
-            return { eq: async () => ({ error: null }) };
+            // A escrita do contador é separada (#176) e não carrega o silêncio: fica de fora do registro.
+            if (!("unread_count_for_assignee" in patch)) patches.push(patch);
+            // Encadeável sem limite: a conversa recebe duas escritas, e a do contador filtra pelo titular.
+            const escrita = {
+              eq: () => escrita,
+              is: () => escrita,
+              or: () => escrita,
+              then: (resolve: (v: { error: null }) => unknown) => Promise.resolve({ error: null }).then(resolve),
+            };
+            return escrita;
           },
         };
       }

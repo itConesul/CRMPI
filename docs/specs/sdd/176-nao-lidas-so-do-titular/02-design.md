@@ -15,8 +15,9 @@
 caminho `outbound` de `lib/channels/zernio/ingest.ts` ainda zera.
 
 ## 2. Decisão
-- **Envio pelo CRM:** o handler lê `assigned_to_user_id` e só grava `unread_count_for_assignee: 0` sem
-  titular ou quando o ator é a pessoa titular.
+- **Envio pelo CRM:** o handler grava o zero numa escrita à parte, filtrada no banco: sem titular, ou
+  titular igual à pessoa que envia. O titular vale no momento da escrita, então uma transferência durante
+  o envio não deixa o antigo zerar o contador do novo.
 - **IA aprovada:** a migration `0246` redefine o recibo: zera sem titular ou quando `approved_by` é o titular.
 - **Eco:** quando `ehEcoDeEnvioNosso` reconhece o próprio envio, a ingestão não carimba a conversa; o envio
   já faz isso. A consulta é uma só, usada também pela pausa da IA.

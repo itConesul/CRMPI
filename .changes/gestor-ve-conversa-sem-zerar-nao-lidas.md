@@ -11,5 +11,4 @@ responsável zera. Gerentes e administradores veem no cabeçalho o selo "Convers
 conversa.
 
 Muda também para a fila: abrir uma conversa **sem responsável** não zera mais o
-contador, que continua até alguém assumir. Responder a conversa de outro atendente
-continua zerando o contador, como antes. Você não precisa fazer nada ao atualizar.
+contador, que continua até alguém assumir. Você não precisa fazer nada ao atualizar.

@@ -883,7 +883,13 @@ async function handleOutboundFromUserPhone(
     return;
   }
 
-  await markConversation(admin, session.organization_id, conversationId, "outbound", previewFromMessage(p), now);
+  // O eco de um envio que o CRM ainda está fazendo não carimba a conversa: `outbound` aqui zera as
+  // não lidas sem saber o autor, e quem decide isso é o próprio envio (#176). Digitação real no
+  // celular segue zerando.
+  const eco = await ehEcoDeEnvioNosso(admin, session.organization_id, conversationId, p);
+  if (!eco) {
+    await markConversation(admin, session.organization_id, conversationId, "outbound", previewFromMessage(p), now);
+  }
 
   // Uma PESSOA respondeu este cliente pelo celular, fora do composer/IA — a IA
   // para NESTA conversa para não responder junto, por uma janela que expira
@@ -912,7 +918,7 @@ async function handleOutboundFromUserPhone(
   //   silenciar o bot -> ESTRITO    (na dúvida NÃO cala; calar a IA por engano é
   //                                  pior que não calar)
   // Quem reaproveitar esta condição para pular o INSERT reabre o #108.
-  if (!(await ehEcoDeEnvioNosso(admin, session.organization_id, conversationId, p))) {
+  if (!eco) {
     await pausarIaPorAtendimentoManual(admin, {
       organizationId: session.organization_id,
       conversationId,

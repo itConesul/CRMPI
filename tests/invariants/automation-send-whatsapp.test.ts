@@ -49,7 +49,7 @@ type RowResult = {
   error: { message: string; code?: string } | null;
 };
 
-type FilterOp = "eq" | "in";
+type FilterOp = "eq" | "in" | "is" | "or";
 interface Filter {
   op: FilterOp;
   col: string;
@@ -111,6 +111,18 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
+  /** Só `is null`, que é o que o envio usa (#176). */
+  is(col: string, val: null): this {
+    this.filters.push({ op: "is", col, val });
+    return this;
+  }
+
+  /** Só os operadores `is.null` e `eq` da sintaxe de `.or()` do PostgREST (#176). */
+  or(expr: string): this {
+    this.filters.push({ op: "or", col: "", val: expr });
+    return this;
+  }
+
   order(col: string, opts: { ascending: boolean }): this {
     this.orderCol = col;
     this.orderAsc = opts.ascending;
@@ -148,6 +160,18 @@ class FakeQuery implements PromiseLike<QResult> {
   private buildWhere(prefix: string): string {
     if (!this.filters.length) return "";
     const clauses = this.filters.map((f) => {
+      if (f.op === "is") return `${prefix}${f.col} is null`;
+      if (f.op === "or") {
+        const partes = String(f.val)
+          .split(",")
+          .map((parte) => {
+            const [col, op, valor] = parte.split(".");
+            if (op === "is" && valor === "null") return `${prefix}${col} is null`;
+            if (op === "eq") return `${prefix}${col} = ${sqlLiteral(valor)}`;
+            throw new Error(`FakeQuery: operador .or() não suportado: ${parte}`);
+          });
+        return `(${partes.join(" or ")})`;
+      }
       if (f.op === "in") {
         const vals = (f.val as unknown[]).map(sqlLiteral).join(", ");
         return `${prefix}${f.col} in (${vals})`;

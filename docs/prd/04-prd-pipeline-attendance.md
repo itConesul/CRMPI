@@ -202,7 +202,7 @@ O vocabulário operacional aceito é `open`, `pending`, `ai_handling`, `claimed`
 
 **Quick replies / templates.** Lista plana por tenant (gerenciada por `manager`+). Cada template: `title`, `body` com variáveis `{nome}`, `{pedido_id}`, `{tracking_url}`. Atendente escolhe via menu (`/` ou botão); variáveis preenchidas do contexto antes do envio. Pre-flight check: variável obrigatória vazia bloqueia envio. Formato (jsonb vs tabela própria) **deferido pra Spec**.
 
-**Lidas/não lidas.** `unread_count_for_owner` denormalizado; badge na lista. Abrir thread marca como lida (debounced) **só quando quem abre é o titular** da conversa; conversa de outro ou sem titular não zera o contador (#70); "marcar como não lida" disponível.
+**Lidas/não lidas.** `unread_count_for_owner` denormalizado; badge na lista. Abrir thread marca como lida (debounced) **só quando quem abre é o titular** da conversa; conversa de outro ou sem titular não zera o contador (#70). Responder segue a mesma regra: em conversa com titular, só a resposta dele pelo CRM zera; resposta digitada no celular e resposta em conversa sem titular zeram (#176). "Marcar como não lida" disponível.
 
 **ACs principais.**
 - Claim concorrente: 1 vencedor, outro recebe 409 + toast amigável
