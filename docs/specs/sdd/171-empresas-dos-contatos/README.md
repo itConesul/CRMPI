@@ -26,5 +26,5 @@ Os negócios aparecem na empresa **através dos contatos**. Tem **migration**, r
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [x] Perguntas Q1 a Q6 decididas
+- [x] Perguntas Q1 a Q7 decididas
 - [ ] Revisor registrou a aprovação em `05-revisao.md`

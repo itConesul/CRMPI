@@ -25,6 +25,9 @@ empresa ficam sem ligação entre si, e não dá para ver os negócios de uma em
 | CA-4 | Apagar a empresa não apaga contatos nem negócios. | RNF-2 |
 | CA-5 | `viewer` vê e não altera; `agent` não apaga. | RF-6 |
 
+**Quem olha, no CA-1:** os negócios seguem a visibilidade do funil. O critério se verifica com um
+`manager`; um `agent` vê na página da empresa só os negócios que já veria no funil.
+
 ## Fora de escopo
 - Um contato em várias empresas.
 - Negócio ligado à empresa sem um contato.
@@ -33,7 +36,7 @@ empresa ficam sem ligação entre si, e não dá para ver os negócios de uma em
   personalizados de empresa. Ver Q4 e Q5.
 
 ## Perguntas decididas
-As propostas abaixo foram aceitas em 2026-11-30 (`05-revisao.md`).
+Q1 a Q6 foram aceitas em 2026-11-30 e Q7 em 2026-12-01 (`05-revisao.md`).
 
 | # | Pergunta | Decisão |
 |---|---|---|
@@ -43,3 +46,4 @@ As propostas abaixo foram aceitas em 2026-11-30 (`05-revisao.md`).
 | Q4 | A importação CSV ganha a coluna "empresa" já nesta versão? | Não; issue própria |
 | Q5 | Ferramentas MCP de empresa já nesta versão? | Não; issue própria |
 | Q6 | A interface já chama a **organização** de "empresa" ("Configurações da empresa", "Expediente da empresa"). Que nome o menu usa? | "Empresas", com a descrição "As empresas dos seus contatos" |
+| Q7 | Em empresário individual, o cadastro da empresa pode guardar dado da pessoa anonimizada. O que fazer? | Manter a Q1 e abrir aviso na Central para um gestor revisar a empresa; nada é apagado sozinho |

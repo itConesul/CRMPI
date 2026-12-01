@@ -14,9 +14,16 @@
 | 2026-11-30 | Q5 · ferramentas MCP de empresa | Fora desta versão; issue própria | Sciuba (no chat: "seguir com as propostas") |
 | 2026-11-30 | Q6 · nome no menu | "Empresas", com a descrição "As empresas dos seus contatos" | Sciuba (no chat: "seguir com as propostas") |
 
+| 2026-12-01 | Q7 · empresário individual na anonimização | Manter a Q1 e abrir aviso na Central para revisar a empresa; nada é apagado sozinho | Sciuba (no chat: "A") |
+
 ## Comentários de review
 | Data | Revisor | Comentário | Resolução |
 |---|---|---|---|
+| 2026-12-01 | cMoreiraSul | A linha de RLS do design está incorreta; o CA-1 precisa dizer quem olha | Corrigido em `02-design.md` §1 e §2.5, nota no CA-1 e caso de `agent` em `03-testes.md` |
+| 2026-12-01 | cMoreiraSul | Contato absorvido continuaria ligado à empresa | Filtro `is_merged_into is null` (§2.2), com prova |
+| 2026-12-01 | cMoreiraSul | Faltam provas de Q3 e da exportação LGPD; trazer a T6 para o primeiro PR | Linhas em `03-testes.md`; T6 no primeiro PR |
+| 2026-12-01 | cMoreiraSul | `0245` está no #170; rotas de escrita precisam de `requireSupportWrite()` | Ajustado em §2.2 e §2.4 |
+| 2026-12-01 | cMoreiraSul | Empresário individual: dado da pessoa fica no cadastro da empresa. É aceito? | Decidido na Q7 |
 
 ## Aprovação
 - [ ] **Aprovada por:** (nome e data) — implementação liberada

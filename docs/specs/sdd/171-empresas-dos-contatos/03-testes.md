@@ -3,7 +3,9 @@
 ## Matriz de aceite
 | Critério | Prova | Tipo | Arquivo / comando | Evidência |
 |---|---|---|---|---|
-| CA-1 | Dois contatos com um negócio cada, ligados à mesma empresa: a página lista os dois contatos e os dois negócios | e2e | `tests/e2e/empresas.spec.ts` | — |
+| CA-1 | Dois contatos com um negócio cada, ligados à mesma empresa: o `manager` vê na página os dois contatos e os dois negócios | e2e | `tests/e2e/empresas.spec.ts` | — |
+| CA-1 | O `agent`, no modo `own_and_unassigned`, não vê na página da empresa o negócio de outro atendente | unit + invariante | `app/api/v1/companies/route.test.ts` (client de sessão) e `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
+| CA-1 | Contato absorvido numa mesclagem não aparece nem conta na empresa | unit | `app/api/v1/companies/route.test.ts` | — |
 | CA-2 | Validador: numéricos e alfanuméricos válidos, dígito errado, repetidos, tamanho, pontuação e minúsculas | unit | `lib/schemas/cnpj.test.ts` | — |
 | CA-2 | Rota: CNPJ inválido → 422; repetido → 409; ausente → 201 | unit | `app/api/v1/companies/route.test.ts` | — |
 | CA-2 | O índice recusa CNPJ repetido na mesma organização e aceita em organizações diferentes | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
@@ -14,6 +16,10 @@
 | CA-5 | As rotas negam por papel | unit | `app/api/v1/companies/route.test.ts` | — |
 | Q1 | Anonimizar o contato zera `company_id` | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
 | Q2 | Mesclar: o principal mantém a empresa dele; sem empresa, herda | invariante | `tests/invariants/juntar-contatos-duplicados.test.ts` (estender) | — |
+| Q3 | Apagar dados operacionais remove as empresas da organização e não as de outra | unit | teste de `lib/settings/apagar-dados-operacionais.ts` (estender) | — |
+| LGPD | A exportação do titular traz a empresa vinculada | unit | teste de `lib/lgpd/export-collector.ts` | — |
+| Q7 | Anonimizar contato com empresa abre um item na Central, sem dado da pessoa; sem empresa, não abre; um item aberto por empresa | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
+| RF-6 | Sessão de suporte somente leitura é recusada nas rotas de escrita (`requireSupportWrite`) | unit | `app/api/v1/companies/route.test.ts` | — |
 
 ## Prova pela tela
 Ambiente fresco estilo VPS (`docs/testing/user-journey-map.md`), envs opcionais ausentes: cadastrar

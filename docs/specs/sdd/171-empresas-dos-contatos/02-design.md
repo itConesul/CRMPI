@@ -7,7 +7,11 @@
 |---|---|---|
 | `contacts` | `supabase/baseline.sql` (tabela) | Sem coluna de empresa. CPF cifrado + hash. Únicos parciais por organização (`uniq_contacts_org_*`) |
 | `crm_leads` | idem | `contact_id` **anulável**; sem coluna de empresa |
-| RLS de `contacts` e `crm_leads` | `tenant_isolation_*` | Só organização; não separa papel |
+| RLS de `contacts` | políticas por comando no apêndice do baseline | `select`, `insert` e `update` só por organização; `delete` é `manager`+ (`contacts_delete_manager`) |
+| RLS de `crm_leads` | `crm_leads_select/insert/update/delete` | Leitura por `fn_can_view_lead` (o `agent` pode não ver o negócio de outro, conforme o modo da organização); escrita é `agent`+ |
+| Apagar dados operacionais | `lib/settings/apagar-dados-operacionais.ts` | `RAIZES_DO_APAGAMENTO` é lista fixa: não alcançaria `crm_companies` |
+| Exportação LGPD | `lib/lgpd/export-collector.ts` | Seleciona colunas fixas de `contacts`, sem `company_id` |
+| Central de avisos | `agent_inbox_items`, `app/api/v1/ai/inbox/route.ts` | Leitura por `agent`+; `kind` tem CHECK e espelho `InboxKind` |
 | Papel na API de contatos | `app/api/v1/contacts/route.ts`, `app/api/v1/contacts/[id]/route.ts` | `requireRole("agent")` para escrever |
 | Escrita por papel no banco | apêndice do baseline (ex.: políticas `conversation_notes_*`) | `fn_user_org_ids` + `fn_role_at_least` por comando |
 | Sessão de suporte somente leitura | políticas restritivas `support_write_*` + `fn_support_write_allowed` | Tabela nova com escrita precisa delas |
@@ -16,9 +20,7 @@
 | CNPJ da organização | `lib/schemas/settings.ts` | Texto livre; não encontrei validador de CNPJ no repo |
 | Navegação | `lib/navigation/catalogo.ts` | "Contatos" no grupo `crm` |
 
-**NÃO VERIFICADO (T0):** o que `apagarDadosOperacionaisDaOrganizacao` apaga por baixo; o que
-`lib/lgpd/export-collector.ts` precisa para incluir a empresa; que invariantes de varredura reprovam
-tabela nova.
+**NÃO VERIFICADO (T0):** que invariantes de varredura reprovam tabela nova.
 
 ## 2. Decisão de design
 
@@ -28,7 +30,7 @@ tabela nova.
 pessoa troca de empresa, os negócios antigos passam a aparecer na empresa nova.
 
 ### 2.2 Banco
-Migration `<ts>_0245_empresas_dos_contatos.sql` (número a confirmar na hora), apêndice no
+Migration `<ts>_0246_empresas_dos_contatos.sql` (o `0245` está no #170; confirmar na hora), apêndice no
 `baseline.sql` e linha no `MANIFEST.md`.
 
 ```sql
@@ -64,10 +66,29 @@ O `add constraint` entra com a guarda de idempotência usual do apêndice. `on d
 exige Postgres 15, que é o piso. A FK é composta porque a checagem de FK **não passa pela RLS**.
 
 **RLS** em `crm_companies`: `select` para membro da organização; `insert` e `update` para `agent`+;
-`delete` para `manager`+; políticas restritivas `support_write_*`. Sem acesso para `anon`.
+`delete` para `manager`+; políticas restritivas `support_write_*`, escritas à mão para a tabela nova
+(modelo na migration 0239). Sem acesso para `anon`.
 
-**Gatilhos:** `updated_at`; a anonimização do contato zera `company_id` (Q1). `fn_mesclar_contatos`
-ganha a herança da Q2. Nenhum gatilho faz HTTP.
+**Gatilhos:** `updated_at`; a anonimização do contato zera `company_id` (Q1) e abre o aviso de revisão
+(Q7). `fn_mesclar_contatos` ganha a herança da Q2. Nenhum gatilho faz HTTP.
+
+**Aviso de revisão (Q7):** o gatilho pendura no estado `is_anonymized`, como os que já existem, e assim
+cobre a cascata e a rota direta. Quando o contato anonimizado tinha empresa, ele insere em
+`agent_inbox_items` um item `kind = 'company_data_review'`, `ref_kind = 'company'`, `ref_id` = a
+empresa, com texto que **não** repete dado da pessoa: "Um contato anonimizado estava ligado a esta
+empresa. Um gestor deve conferir se nome, telefone, e-mail ou observações dela são da pessoa." Um item
+aberto por empresa. Nada na empresa é apagado automaticamente. O `kind` novo entra no CHECK (no bloco
+único do baseline), em `InboxKind` e nos textos de `lib/ai/agent-inbox-copy.ts`. A Central é lida por
+`agent`+, então o `agent` também vê o aviso.
+
+**Contatos mesclados:** o absorvido continua na tabela, com `is_merged_into` e o `company_id` que
+tinha. Lista, contagem, página da empresa e a contagem do audit de exclusão filtram
+`is_merged_into is null`.
+
+**Zona de perigo (Q3):** `crm_companies` entra em `RAIZES_DO_APAGAMENTO`, depois de `contacts`.
+
+**Exportação LGPD:** `export-collector.ts` passa a trazer a empresa vinculada ao titular (nome, razão
+social e CNPJ).
 
 **CNPJ em texto claro** (diferente do CPF): é dado cadastral público e precisa de busca. Em empresário
 individual há uma pessoa por trás do CNPJ: por isso a Q1.
@@ -90,7 +111,7 @@ fixar os casos de teste. Grava normalizado; a tela formata.
 | `POST` e `PATCH` de contatos | como hoje | Aceitam `company_id` (nulo desvincula); de outra organização → 422 |
 
 Todas com **client de sessão** (a RLS vale) e `organization_id` do cookie, nunca do corpo; `ok()`/`fail()`,
-Zod, e audit `company.created`, `company.updated`, `company.deleted` (com a contagem de contatos
+Zod, `requireSupportWrite()` em toda rota de escrita, e audit `company.created`, `company.updated`, `company.deleted` (com a contagem de contatos
 desvinculados). O vínculo é auditado pelo `contact.updated` que já existe.
 
 ### 2.5 Telas
@@ -100,7 +121,9 @@ desvinculados). O vínculo é auditado pelo `contact.updated` que já existe.
 - Textos com `useT` e entrada em `lib/i18n/dicionario.ts`.
 
 Os contatos e negócios da página da empresa são lidos com o client de sessão, então seguem as mesmas
-regras de visibilidade das telas de contatos e do funil, inclusive o que a #67 vier a restringir.
+regras de visibilidade das telas de contatos e do funil, inclusive o que a #67 vier a restringir. Logo,
+a página não mostra a mesma coisa a todos: o `manager` vê os negócios de todos os contatos; o `agent`
+vê só os que `fn_can_view_lead` permite.
 
 ### Alternativas recusadas
 | Alternativa | Por que não |
@@ -133,6 +156,8 @@ regras de visibilidade das telas de contatos e do funil, inclusive o que a #67 v
 |---|---|
 | Empresa duplicada sem CNPJ (nome escrito diferente) | A busca aparece antes do "cadastrar". Juntar empresas fica fora desta versão |
 | Colisão do nome "empresa" com a organização | Q6 |
-| Contato absorvido ou anonimizado manter o vínculo | Q1 e Q2, com invariante |
+| Contato anonimizado manter o vínculo | Q1, com invariante |
+| Contato absorvido aparecer na empresa | Filtro `is_merged_into is null` (§2.2), com prova |
+| Dado de empresário individual ficar no cadastro da empresa | Aviso de revisão na Central (Q7); a limpeza é decisão de quem revisa |
 | Leituras de contato com lista fixa de colunas ignorarem `company_id` | `SELECT_COLS` do handler e os tipos entram na T3 |
-| `viewer` alterar `contacts.company_id` direto no banco | Limitação que já vale para o contato inteiro (RLS só por organização); não é resolvida aqui |
+| `viewer` alterar `contacts.company_id` direto no banco | Limitação que já vale para o `update` do contato inteiro (só por organização); não é resolvida aqui |
