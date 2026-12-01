@@ -36,4 +36,4 @@
 
 ## Aprovação
 - [x] **Aprovada por:** cMoreiraSul, 2026-12-01, em `596e4c9` (#172) — implementação liberada, da versão sem endereço e sem inscrições
-- [ ] **Reaprovação do acréscimo da Q8** (endereço e inscrições, RF-7, RF-8, T9 a T12): pendente deste PR (#188)
+- [x] **Reaprovação do acréscimo da Q8** (endereço e inscrições, RF-7, RF-8, T9 a T12): cMoreiraSul, 2026-12-01, em `513e113` (#188)

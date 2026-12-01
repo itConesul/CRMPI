@@ -27,11 +27,12 @@ import type {
   ContactListQueryParams,
 } from "@/lib/schemas";
 import { contactListQuerySchema } from "@/lib/schemas";
+import { COLUNAS_DO_ENDERECO } from "@/lib/schemas/endereco";
 
 type SB = SupabaseClient;
 
 const SELECT_COLS =
-  "id, organization_id, name, display_name, email, email_normalized, phone_number, cpf_hash, birthdate, is_blocked, blocked_reason, is_anonymized, anonymized_at, is_merged_into, merged_at, consent, tags, source, source_metadata, custom_fields, company_id, created_at, updated_at, last_activity_at";
+  "id, organization_id, name, display_name, email, email_normalized, phone_number, cpf_hash, birthdate, is_blocked, blocked_reason, is_anonymized, anonymized_at, is_merged_into, merged_at, consent, tags, source, source_metadata, custom_fields, company_id, postal_code, street, street_number, address_complement, district, city, state, created_at, updated_at, last_activity_at";
 
 interface CursorPayload {
   sort: string | null;
@@ -403,6 +404,8 @@ export async function createContactHandler(
     consent: input.consent ?? {},
     // Só entra quando informado: um envio sem empresa não depende da coluna.
     ...(input.company_id ? { company_id: input.company_id } : {}),
+    // O endereço também só entra quando informado (a coluna é opcional e nasce nula).
+    ...Object.fromEntries(COLUNAS_DO_ENDERECO.filter((c) => input[c] != null).map((c) => [c, input[c]])),
   };
 
   if (input.cpf) {
@@ -529,6 +532,9 @@ export async function patchContactHandler(
   }
   if (input.birthdate !== undefined) patch.birthdate = input.birthdate;
   if (input.company_id !== undefined) patch.company_id = input.company_id;
+  for (const coluna of COLUNAS_DO_ENDERECO) {
+    if (input[coluna] !== undefined) patch[coluna] = input[coluna];
+  }
   if (input.tags !== undefined) patch.tags = input.tags;
   if (input.source !== undefined) patch.source = input.source;
   if (input.source_metadata !== undefined) patch.source_metadata = input.source_metadata;
