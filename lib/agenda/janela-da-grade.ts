@@ -18,7 +18,7 @@
  * Funções puras: sem I/O e sem relógio. A âncora é argumento, o que também é o
  * que torna a prova independente do dia em que o teste roda.
  */
-import { addDays, startOfDay, startOfMonth, startOfWeek } from "date-fns";
+import { addDays, addMonths, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 
 import type { VisaoDaAgenda } from "@/components/agenda/tipos";
 
@@ -51,4 +51,41 @@ export function janelaDaGrade(visao: VisaoDaAgenda, ancora: Date): { de: string;
         : startOfDay(ancora);
   const dias = visao === "mes" ? DIAS_DA_GRADE_DO_MES : visao === "semana" ? 7 : 1;
   return { de: inicio.toISOString(), ate: addDays(inicio, dias).toISOString() };
+}
+
+/**
+ * Onde a grade está: a data de PARTIDA e quantos meses se andou desde ela.
+ *
+ * A data na tela é sempre calculada da partida, nunca do resultado anterior.
+ * Guardando só a data, 31/01 virava 28/02 e seguia no dia 28 em março e abril.
+ */
+export interface AncoraDaGrade {
+  partida: Date;
+  meses: number;
+}
+
+/** Uma partida nova: "Hoje", o clique num dia, e a primeira pintura. */
+export function ancoraEm(data: Date): AncoraDaGrade {
+  return { partida: data, meses: 0 };
+}
+
+/** A data que a tela mostra. `addMonths` encosta no último dia do mês curto. */
+export function dataDaAncora({ partida, meses }: AncoraDaGrade): Date {
+  return addMonths(partida, meses);
+}
+
+/**
+ * Para onde "Período anterior" (`-1`) e "Próximo período" (`1`) levam a grade.
+ *
+ * No Mês é um mês de CALENDÁRIO, nunca 30 dias: somar dias deixava a tela parada
+ * no mês no dia 1 de um mês de 31, e pulava fevereiro em 30 e 31/01 (#173).
+ * Semana e Dia andam a partir do que está na tela, e isso vira a partida nova.
+ */
+export function andarNaGrade(
+  visao: VisaoDaAgenda,
+  ancora: AncoraDaGrade,
+  sentido: 1 | -1,
+): AncoraDaGrade {
+  if (visao === "mes") return { partida: ancora.partida, meses: ancora.meses + sentido };
+  return ancoraEm(addDays(dataDaAncora(ancora), sentido * (visao === "semana" ? 7 : 1)));
 }
