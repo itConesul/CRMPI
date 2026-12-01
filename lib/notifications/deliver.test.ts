@@ -36,4 +36,39 @@ describe("entregarAviso", () => {
     expect(toast).toHaveBeenCalledTimes(1);
     expect(emitNotification).not.toHaveBeenCalled();
   });
+
+  it("com rótulo e href, o toast ganha a ação que abre o destino", () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { assign } });
+    try {
+      entregarAviso({
+        category: "mention",
+        kind: "mention",
+        title: "Você foi mencionado",
+        body: "oi",
+        href: "/app/inbox?id=c1",
+        rotuloDoLink: "Abrir conversa",
+      });
+      const opcoes = vi.mocked(toast).mock.calls[0]![1] as unknown as {
+        action: { label: string; onClick: () => void };
+      };
+      expect(opcoes.action.label).toBe("Abrir conversa");
+      opcoes.action.onClick();
+      expect(assign).toHaveBeenCalledWith("/app/inbox?id=c1");
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
+  });
+
+  it("sem rótulo, o toast segue sem ação", () => {
+    entregarAviso({
+      category: "lead_won",
+      kind: "lead_won",
+      title: "Lead ganho",
+      body: "ok",
+      href: "/app/kanban",
+    });
+    expect(vi.mocked(toast).mock.calls[0]![1]).not.toHaveProperty("action");
+  });
 });

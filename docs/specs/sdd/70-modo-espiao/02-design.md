@@ -61,7 +61,15 @@ da aprovação.
 | (e) outros chamadores do `mark-read` | `grep -rnE "mark-read\|useMarkAsRead\|markConversationReadHandler"` em `app components hooks lib workers`, sem testes: **só** `hooks/inbox/useMarkAsRead.ts`, usado em `components/inbox/InboxLayout.tsx:248`, e a própria rota | Nenhum worker, MCP ou outra tela chama a rota. Mudar o comportamento dela só afeta o inbox |
 | Tipo de ator na rota | `mark-read/route.ts` monta `actor: { type: "user", id }` fixo a partir de `requireRole`; `grep Bearer` em `lib/auth/require-role.ts` não acha tratamento de token | A rota hoje só atende sessão de usuário. Mesmo assim o handler **recusa escrever** se `ctx.actor.type !== "user"` (defesa em profundidade; ex.: `_handler.ts:193` já faz essa checagem em outra função) |
 
-**Ainda não medido (continuam na T0, mas não mudam a regra):** (a) componente do cabeçalho do chat;
+**Medido na implementação (2026-11-30):** (a) o cabeçalho é `components/inbox/ConversationHeader.tsx`;
+(c) o painel deriva o filtro de `AUDIT_ACTIONS`, sem mais nada a fazer; (d) a rota `mark-read` não tem rate
+limit e continua sem; o dedupe usa `armazemDeProducao().setNx` (`lib/messaging/envio-unico-armazem.ts`);
+(f) o `ctx` de `listMessagesHandler` traz o ator, mas não o papel na rota (passou a mandar), e o token MCP
+chegava como `user` com o id do token: ganhou `api_token_id` e é auditado como token, não como pessoa;
+(g) o helper é `tests/invariants/gov-helpers.ts`. **Consequência fora do texto:** em
+`expediente-na-tela.spec.ts` a conversa é sem dono, então o contador agora continua (Q2).
+
+**Lista original:** (a) componente do cabeçalho do chat;
 (c) o que o painel de auditoria exige para a ação nova; (d) helper de rate limit; (f) se
 `listMessagesHandler` recebe o ator no `ctx` (decide o ponto de auditoria da §2.3).
 
@@ -115,9 +123,11 @@ lendo a própria não é espionagem.
 **Dedupe (obrigatório):** uma linha por (organização, conversa, ator) por janela de **30 minutos**
 (`JANELA_SPY_VIEW_MIN`, constante nomeada). A rota de mensagens é chamada a cada página e a cada
 reabertura, então sem isso um gestor supervisionando o dia gera centenas de linhas. Mecanismo: chave
-no Redis do rate limit (`SET NX EX`), sem schema novo. **Falha aberta:** Redis ausente ou fora do ar →
-audita sem dedupe (excesso de log é pior que o normal, mas falta de rastro é pior que excesso). O
-helper concreto é **[NÃO VERIFICADO]**, T0.
+no Redis do rate limit (`SET NX EX`), sem schema novo. **Redis ausente** (não configurado) → o dedupe
+vale na memória do processo. **Redis configurado e fora do ar** → cai para uma reserva em memória do
+processo: a primeira leitura da janela continua auditada e as repetições não somam. A reserva é por
+processo e se perde no reinício, então pode sobrar linha repetida, nunca faltar a primeira (revisão do
+PR #163; antes, cada leitura gravava uma linha).
 
 **Fire-and-forget:** `audit()` não bloqueia nem muda a resposta da leitura (RNF-3). Falha de gravação
 vai para o Sentry, como o resto do audit.
@@ -171,7 +181,7 @@ expõe conteúdo nenhum.
 | Badge do titular nunca zera se ele estiver com a conversa aberta e o `assigned_to_user_id` divergir do `auth.uid()` | Medido na §1.6: dono IA tem `assigned_to_user_id` nulo (CHECK da migration 0032), então só o titular humano casa. CA-2 trava o caso feliz |
 | Conversa na fila deixa de zerar ao ser aberta por `agent` (mudança perceptível) | É a Q2; a spec propõe e o review decide |
 | Volume de `spy_viewed` | Dedupe por (org, conversa, ator) em 30 min (§2.3); fire-and-forget; só grava com titular humano ≠ ator |
-| Redis fora do ar anula o dedupe | Falha aberta: audita mesmo assim. Aceito — falta de rastro é pior que excesso |
+| Redis fora do ar | Dedupe cai para a memória do processo (§2.3). Aceito: reinício ou mais de um processo pode repetir linha; a primeira da janela não se perde |
 | Usuário zera contador alheio direto pelo PostgREST | Limitação declarada (§2.5, RNF-4); issue própria de endurecimento |
 | Gestor responde e zera (Q5) — o PRD continua parcialmente aberto | Declarado em "Fora de escopo" e Q5 |
 
@@ -184,6 +194,6 @@ expõe conteúdo nenhum.
 | Porta na navegação | Sem tela nova; nada a declarar em `lib/navigation/registry.ts` |
 | Anti-morte | O não lido do titular deixa de morrer por olhar alheio — é o objetivo da issue |
 | Laço de retorno (invariante 7) | Se o gestor espiar demais, o audit mostra quem viu o quê; se RF-1 errar para o titular, o badge nunca zera e aparece no e2e (CA-2) |
-| Mapa vivo | **[A decidir no review]** se a peça (auditoria de leitura em `listMessagesHandler`) merece nó em `docs/architecture/`; exige ≥2 arestas (rota de mensagens/MCP → handler → audit) |
+| Mapa vivo | **Decidido no review do PR #163: sim.** `docs/architecture/supervisao-sem-zerar.architecture.json` (rota de mensagens/MCP → handler → visita → audit) |
 | `.changes/` | 1 fragmento, `capacidade_nova` (o operador passa a ver o selo e o contador deixa de ser zerado por terceiros) |
 | Schema / RLS / API | Schema: nenhum. RLS: nenhuma. API: RF-1 muda comportamento do `mark-read`; `GET …/messages` passa a auditar; **nenhuma rota nova** |

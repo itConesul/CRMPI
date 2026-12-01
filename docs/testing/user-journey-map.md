@@ -2017,9 +2017,9 @@ autora), Beto, Beto Santos (colide com o Beto por primeiro nome) e João D'Ávil
 | J23.3 | Salvar a nota faz **1** `POST …/notes` (201) e **nenhum** `POST /api/v1/messages`: nada vai ao cliente | **PASS** — local |
 | J23.4 | O servidor emite `user.mentioned` **só** para Beto e João; o Beto Santos não recebe (conferido no `event_log`) | **PASS** — local |
 | J23.5 | A lista fica dentro da janela e acima do campo, sem rolagem lateral, a 1440 px **e a 390 px** (`getBoundingClientRect`) | **PASS** — local |
-| J23.6 | O mencionado recebe o aviso **ao vivo**, sem recarregar, e o clique nele abre a conversa | **BLOQUEADO** — `test.fixme`, issue #137. **CA-2 e RF-6 da #69 não atendidos** enquanto ela existir. Ver abaixo |
+| J23.6 | O mencionado recebe o aviso **ao vivo**, sem recarregar, e o clique nele abre a conversa | **PASS** — CI (`1c9b915`, PR #161), com o botão "Abrir conversa" do aviso; não executado localmente |
 
-**J23.6 — dívida conhecida (#137):** `conversation_notes` **não está** na publicação `supabase_realtime`:
+**J23.6 — histórico da dívida (#137, resolvida no #156 pela migration 0244):** em 2026-11-25, `conversation_notes` **não está** na publicação `supabase_realtime`:
 nem no `baseline.sql` nem em nenhuma migration (`select tablename from pg_publication_tables where
 pubname='supabase_realtime'` não a lista num banco montado só com o baseline). A tabela já constava em
 `DIVIDA_CONHECIDA` de `tests/unit/realtime-assinatura-tem-publicacao.test.ts`; o e2e da #69 só a expôs, ao
@@ -2029,7 +2029,7 @@ isso é anterior à #69. A página do Beto, logado e com a conversa aberta, fico
 tinha emitido o evento.
 
 Consertar é mudança de schema (migration + apêndice do baseline + MANIFEST), que a spec #69 proíbe nesta
-issue (`02-design.md` §4). Medido num experimento local em 2026-11-25: publicar a tabela faz este caso
+issue (`02-design.md` §4). O que segue neste parágrafo descreve o estado de antes do #156. Medido num experimento local em 2026-11-25: publicar a tabela faz este caso
 passar, e tirá-la da publicação o faz falhar de novo. **Publicar sozinho não basta e vaza:** a política de
 leitura das notas só exige ser membro da organização, e a `FOR ALL` de escrita também concede SELECT, então
 um agente que não vê a conversa passaria a receber o texto da nota por Realtime. A #137 propõe apertar a
@@ -2041,3 +2041,22 @@ classe `Notification` e dispararia o `onclick` real do produto); a acessibilidad
 (só por papéis/ARIA nos testes unitários); a tela em **espanhol** pelo browser (o guarda de i18n cobre as
 chaves). **Visível na evidência:** a nota salva mostra o `@<user_id>` cru no `NoteCard` — é o custo da Q1
 (o id é o único token inequívoco), e destacar a menção no cartão ficou fora de escopo (Q4).
+
+## J24 — Gestor acompanha a conversa de outro sem zerar as não lidas `[P1]` (2026-11-30)
+
+**Por que importa:** o contador é como o atendente sabe que há cliente esperando. Até a #70, quem abria a
+conversa o zerava, inclusive um gestor que só olhava.
+
+**Onde:** Inbox › conversa de outro atendente (selo "Conversa de <nome>" no cabeçalho).
+
+Spec: `tests/e2e/modo-espiao.spec.ts`. Passou no CI em 2026-11-30 (`a82922f`, PR #163); **não** foi executada localmente.
+
+| # | Caso | Resultado |
+|---|---|---|
+| J24.1 | A gerente abre a conversa do atendente: vê o selo, nenhum `mark-read` sai e o contador segue 3 | PASSOU no CI |
+| J24.2 | A leitura dela gera 1 linha `conversation.spy_viewed`, e reler na janela não soma | PASSOU no CI |
+| J24.3 | O titular abre: sem selo, e o contador zera | PASSOU no CI |
+| J24.4 | A gerente vira titular: o selo some e o contador volta a zerar para ela | PASSOU no CI |
+
+**Limites:** o J24.2 foi provado com o Redis inalcançável (reserva em memória). No J24.4 a troca de titular é
+feita direto no banco, não pelos botões de assumir ou transferir.
