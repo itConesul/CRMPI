@@ -23,15 +23,15 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** Suporte somente leitura, papel, id válido e tradução de `ApiError`, comuns aos dois métodos. */
+/**
+ * Papel, id válido e tradução de `ApiError`, comuns aos dois métodos. A guarda de suporte somente leitura NÃO mora aqui:
+ * `tests/unit/suporte-cobertura-de-efeitos.test.ts` lê o texto de cada handler exportado e exige `requireSupportWrite(` nele.
+ */
 async function comSetor(
   req: NextRequest,
   params: Params["params"],
   fazer: (c: DepartmentCtx, id: string, requestId: string) => Promise<Response>,
 ): Promise<Response> {
-  const supportDenied = await requireSupportWrite();
-  if (supportDenied) return supportDenied;
-
   const requestId = requestIdDe(req);
   const authz = await requireRole("admin", { requestId, resource: "departments" });
   if (!authz.ok) return authz.response;
@@ -59,6 +59,8 @@ async function comSetor(
 }
 
 export async function PATCH(req: NextRequest, { params }: Params): Promise<Response> {
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
   return comSetor(req, params, async (c, id, requestId) => {
     const input = (await validateRequest(departmentPatchSchema, req)) as DepartmentPatch;
     return ok(await patchDepartmentHandler(await createClient(), c, id, input), { requestId });
@@ -66,6 +68,8 @@ export async function PATCH(req: NextRequest, { params }: Params): Promise<Respo
 }
 
 export async function DELETE(req: NextRequest, { params }: Params): Promise<Response> {
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
   return comSetor(req, params, async (c, id, requestId) => {
     await deleteDepartmentHandler(await createClient(), c, id);
     return noContent(requestId);
