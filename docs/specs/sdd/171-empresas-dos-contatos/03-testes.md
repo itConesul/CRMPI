@@ -19,12 +19,14 @@
 | Q3 | Apagar dados operacionais remove as empresas da organização e não as de outra | unit | teste de `lib/settings/apagar-dados-operacionais.ts` (estender) | — |
 | LGPD | A exportação do titular traz a empresa vinculada | unit | teste de `lib/lgpd/export-collector.ts` | — |
 | Q7 | Anonimizar contato com empresa abre um item na Central, sem dado da pessoa; sem empresa, não abre; um item aberto por empresa | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
+| Q7 | O aviso tem destino: o `manager` recebe o link da empresa; o `agent`, a orientação de pedir ao gestor; empresa de outra organização ou apagada fica indisponível | unit | `lib/ai/inbox-destino.test.ts` (estender) | — |
 | RF-6 | Sessão de suporte somente leitura é recusada nas rotas de escrita (`requireSupportWrite`) | unit | `app/api/v1/companies/route.test.ts` | — |
 
 ## Prova pela tela
 Ambiente fresco estilo VPS (`docs/testing/user-journey-map.md`), envs opcionais ausentes: cadastrar
 empresa sem CNPJ, vincular dois contatos (um deles cadastrando a empresa pelo próprio diálogo), abrir a
-página da empresa, tentar CNPJ repetido. Evidência em `.superpowers/evidence/` e jornada nova no mapa.
+página da empresa, tentar CNPJ repetido, e anonimizar um contato vinculado e chegar à empresa pelo aviso
+da Central. Evidência em `.superpowers/evidence/` e jornada nova no mapa.
 
 ## Gates antes do PR de código
 - [ ] `pnpm typecheck`

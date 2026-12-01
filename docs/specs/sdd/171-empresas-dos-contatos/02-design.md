@@ -12,6 +12,7 @@
 | Apagar dados operacionais | `lib/settings/apagar-dados-operacionais.ts` | `RAIZES_DO_APAGAMENTO` é lista fixa: não alcançaria `crm_companies` |
 | Exportação LGPD | `lib/lgpd/export-collector.ts` | Seleciona colunas fixas de `contacts`, sem `company_id` |
 | Central de avisos | `agent_inbox_items`, `app/api/v1/ai/inbox/route.ts` | Leitura por `agent`+; `kind` tem CHECK e espelho `InboxKind` |
+| Destino do aviso | `lib/ai/inbox-destino.ts` | Catálogo fechado: `REFERENCIAS_DE_AVISO` (por `ref_kind`) e `POLITICAS_DE_AVISO` (por `kind`). Referência fora da política aparece como contexto indisponível |
 | Papel na API de contatos | `app/api/v1/contacts/route.ts`, `app/api/v1/contacts/[id]/route.ts` | `requireRole("agent")` para escrever |
 | Escrita por papel no banco | apêndice do baseline (ex.: políticas `conversation_notes_*`) | `fn_user_org_ids` + `fn_role_at_least` por comando |
 | Sessão de suporte somente leitura | políticas restritivas `support_write_*` + `fn_support_write_allowed` | Tabela nova com escrita precisa delas |
@@ -30,8 +31,9 @@
 pessoa troca de empresa, os negócios antigos passam a aparecer na empresa nova.
 
 ### 2.2 Banco
-Migration `<ts>_0246_empresas_dos_contatos.sql` (o `0245` está no #170; confirmar na hora), apêndice no
-`baseline.sql` e linha no `MANIFEST.md`.
+Duas migrations, cada uma com apêndice no `baseline.sql` e linha no `MANIFEST.md`:
+`<ts>_0247_empresas_dos_contatos.sql` no primeiro PR (a `0246` é do #178; confirmar na hora) e a do aviso
+da Q7 no segundo PR, com o número do momento.
 
 ```sql
 create table if not exists public.crm_companies (
@@ -69,8 +71,8 @@ exige Postgres 15, que é o piso. A FK é composta porque a checagem de FK **nã
 `delete` para `manager`+; políticas restritivas `support_write_*`, escritas à mão para a tabela nova
 (modelo na migration 0239). Sem acesso para `anon`.
 
-**Gatilhos:** `updated_at`; a anonimização do contato zera `company_id` (Q1) e abre o aviso de revisão
-(Q7). `fn_mesclar_contatos` ganha a herança da Q2. Nenhum gatilho faz HTTP.
+**Gatilhos:** `updated_at`; a anonimização do contato zera `company_id` (Q1). O aviso de revisão (Q7)
+entra no segundo PR. `fn_mesclar_contatos` ganha a herança da Q2. Nenhum gatilho faz HTTP.
 
 **Aviso de revisão (Q7):** o gatilho pendura no estado `is_anonymized`, como os que já existem, e assim
 cobre a cascata e a rota direta. Quando o contato anonimizado tinha empresa, ele insere em
@@ -80,6 +82,15 @@ empresa. Um gestor deve conferir se nome, telefone, e-mail ou observações dela
 aberto por empresa. Nada na empresa é apagado automaticamente. O `kind` novo entra no CHECK (no bloco
 único do baseline), em `InboxKind` e nos textos de `lib/ai/agent-inbox-copy.ts`. A Central é lida por
 `agent`+, então o `agent` também vê o aviso.
+
+**Destino do aviso:** sem entrada no catálogo de `lib/ai/inbox-destino.ts`, o aviso não leva a lugar
+nenhum. `REFERENCIAS_DE_AVISO` ganha `company` (tabela `crm_companies`, papel `manager`, rótulo
+"Revisar empresa", destino `/app/companies/[id]`) e `POLITICAS_DE_AVISO` ganha `company_data_review`
+com `refs: ["company"]`. O `manager` abre a empresa; o `agent` recebe a orientação de pedir ao gestor.
+
+**Quando entra:** no segundo PR, junto da página da empresa, para o aviso não chegar antes da tela.
+Limitação declarada: um contato anonimizado entre os dois merges é desvinculado (Q1) sem abrir aviso.
+Nesse intervalo não há tela para vincular, só a API.
 
 **Contatos mesclados:** o absorvido continua na tabela, com `is_merged_into` e o `company_id` que
 tinha. Lista, contagem, página da empresa e a contagem do audit de exclusão filtram

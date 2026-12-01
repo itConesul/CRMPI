@@ -24,6 +24,9 @@
 | 2026-12-01 | cMoreiraSul | Faltam provas de Q3 e da exportação LGPD; trazer a T6 para o primeiro PR | Linhas em `03-testes.md`; T6 no primeiro PR |
 | 2026-12-01 | cMoreiraSul | `0245` está no #170; rotas de escrita precisam de `requireSupportWrite()` | Ajustado em §2.2 e §2.4 |
 | 2026-12-01 | cMoreiraSul | Empresário individual: dado da pessoa fica no cadastro da empresa. É aceito? | Decidido na Q7 |
+| 2026-12-01 | cMoreiraSul | O aviso da Q7 não tem destino no catálogo de `lib/ai/inbox-destino.ts` | Exigido em §2.2, com prova (T8) |
+| 2026-12-01 | cMoreiraSul | O aviso chegaria antes da tela | A Q7 passou para o segundo PR |
+| 2026-12-01 | cMoreiraSul | A `0246` é do #178 | A migration desta spec passa para a `0247` |
 
 ## Aprovação
 - [ ] **Aprovada por:** (nome e data) — implementação liberada
