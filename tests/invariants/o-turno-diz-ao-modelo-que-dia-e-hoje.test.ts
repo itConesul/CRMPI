@@ -78,6 +78,12 @@ const CRM_EVENT = "dddddddd-0000-4000-8000-0000000000b6";
 /** Sexta, 14:30 em São Paulo — e 13:30 em Manaus, que é o fuso desta org. */
 const INSTANTE = new Date("2026-09-04T17:30:00Z");
 
+/**
+ * Quando o cliente escreveu: cinco minutos antes do turno. Em São Paulo é 14:25 e em Manaus 13:25, nenhuma das
+ * duas é `HORA_DO_PACING`, então o horário da mensagem nunca confunde a asserção sobre o bloco `## Agora`.
+ */
+const MENSAGEM_ENVIADA_EM = new Date(INSTANTE.getTime() - 5 * 60_000);
+
 /** O que o bloco tem de dizer. Se sair a hora de São Paulo, a fonte está errada. */
 const ESPERADO_MANAUS = "sexta-feira, 04/09/2026, 13:30 (America/Manaus)";
 /** O que ele NÃO pode dizer — é a hora que `channel_knobs`/pacing daria. */
@@ -242,9 +248,12 @@ beforeAll(async () => {
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at)
-     values ($1,$2,$3,$4,$5,'text','inbound','delivered','oi, dá pra marcar quinta?','external_device', now())
+     values ($1,$2,$3,$4,$5,'text','inbound','delivered','oi, dá pra marcar quinta?','external_device', $6)
      on conflict (id) do nothing`,
-    [MSG, ORG, CONV, SESSION, CONTACT],
+    // Fixo, e derivado do INSTANTE do turno: o prompt leva o horário da mensagem do cliente (`quando`, de
+    // `sent_at`), e com `now()` o relógio real entrava no texto. Entre 14:30:00 e 14:30:59 em Manaus ele dizia
+    // "14:30", a hora do fuso do pacing, e o caso "NÃO usa o fuso do pacing" reprovava sem relação com o PR (#168).
+    [MSG, ORG, CONV, SESSION, CONTACT, MENSAGEM_ENVIADA_EM.toISOString()],
   );
   await pool.query(
     `with v as (
