@@ -66,3 +66,31 @@ describe('applyScheduleFollowup — guard anti-empilhamento (1 pendente por lead
     expect(res.error.message).toContain('amanhã');
   });
 });
+
+describe('applyScheduleFollowup — a linha na timeline (CA-3 e CA-9 da T3.3, #67)', () => {
+  it('caminho da IA: `source_id` NULO e `conversation_id` da conversa', async () => {
+    let insert: { sql: string; params: unknown[] } | null = null;
+    const db = {
+      async query(sql: string, params: unknown[] = []) {
+        if (/insert into crm_lead_activities/i.test(sql)) insert = { sql, params };
+        if (/insert into cron_jobs/i.test(sql)) return { rows: [{ id: 'cron-novo', next_run_at: new Date('2026-07-25T13:00:00Z') }] };
+        if (/from crm_leads/i.test(sql)) {
+          return { rows: [{ id: 'lead-neg', organization_id: 'org-1', pipeline_id: 'p', status: 'open', last_activity_at: null, created_at: '2026-01-01T00:00:00Z' }] };
+        }
+        return { rows: [] };
+      },
+    } as unknown as pg.Pool;
+
+    const res = await applyScheduleFollowup(db, CFG, { ...IDS, conversationId: 'conversa-1' }, VALID);
+    expect(res.ok).toBe(true);
+
+    const gravado = insert as unknown as { sql: string; params: unknown[] };
+    const colunas = gravado.sql
+      .slice(gravado.sql.indexOf('(') + 1, gravado.sql.indexOf(')'))
+      .split(',')
+      .map((s) => s.trim());
+    expect(gravado.params[colunas.indexOf('type')]).toBe('followup_scheduled');
+    expect(gravado.params[colunas.indexOf('source_id')]).toBeNull();
+    expect(gravado.params[colunas.indexOf('conversation_id')]).toBe('conversa-1');
+  });
+});
