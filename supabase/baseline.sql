@@ -23752,7 +23752,17 @@ begin
     alter table public.contacts add constraint contacts_company_fk
       foreign key (organization_id, company_id)
       references public.crm_companies (organization_id, id)
-      on delete set null (company_id);
+      on delete set null (company_id)
+      not valid;
+  end if;
+end $fk$;
+
+-- VALIDATE à parte, como a 0245: o lock não bloqueia leitura nem escrita em `contacts`. A coluna acabou de nascer,
+-- toda nula (uma FK não valida `null`), então não há dado que a reprove. Re-aplicar é um no-op.
+do $fk$
+begin
+  if exists (select 1 from pg_constraint where conname = 'contacts_company_fk' and conrelid = 'public.contacts'::regclass and not convalidated) then
+    alter table public.contacts validate constraint contacts_company_fk;
   end if;
 end $fk$;
 create index if not exists idx_contacts_company

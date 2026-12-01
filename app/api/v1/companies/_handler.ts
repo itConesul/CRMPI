@@ -32,7 +32,7 @@ export interface Company {
 }
 
 const COLS = "id, organization_id, name, legal_name, cnpj, phone, email, website, notes, created_at, updated_at";
-/** Teto da página da empresa. Acima disso a resposta avisa que há mais. */
+/** Teto de contatos e de negócios na página da empresa. Acima dele a resposta traz `has_more_contacts` e `has_more_leads`. */
 export const LIMITE_VINCULADOS = 200;
 
 const msg = (ctx: CompanyCtx, texto: string) => traduzir(texto, ctx.idioma ?? "pt-BR");
@@ -132,11 +132,13 @@ export async function getCompanyHandler(supabase: SupabaseClient, ctx: CompanyCt
     .eq("company_id", id)
     .is("is_merged_into", null)
     .order("display_name", { ascending: true })
-    .limit(LIMITE_VINCULADOS);
+    .limit(LIMITE_VINCULADOS + 1);
   if (erroContatos) throw interno(ctx, erroContatos.message);
-  const contacts = (contatos ?? []) as Array<{ id: string }>;
+  const todosContatos = (contatos ?? []) as Array<{ id: string }>;
+  const contacts = todosContatos.slice(0, LIMITE_VINCULADOS);
 
   let leads: unknown[] = [];
+  let hasMoreLeads = false;
   if (contacts.length > 0) {
     const { data, error } = await supabase
       .from("crm_leads")
@@ -144,12 +146,21 @@ export async function getCompanyHandler(supabase: SupabaseClient, ctx: CompanyCt
       .eq("organization_id", ctx.organizationId)
       .in("contact_id", contacts.map((c) => c.id))
       .order("created_at", { ascending: false })
-      .limit(LIMITE_VINCULADOS);
+      .limit(LIMITE_VINCULADOS + 1);
     if (error) throw interno(ctx, error.message);
-    leads = data ?? [];
+    const todos = data ?? [];
+    hasMoreLeads = todos.length > LIMITE_VINCULADOS;
+    leads = todos.slice(0, LIMITE_VINCULADOS);
   }
 
-  return { company, contacts, leads, contacts_count: await contarContatos(supabase, ctx, id) };
+  return {
+    company,
+    contacts,
+    leads,
+    contacts_count: await contarContatos(supabase, ctx, id),
+    has_more_contacts: todosContatos.length > LIMITE_VINCULADOS,
+    has_more_leads: hasMoreLeads,
+  };
 }
 
 /** 23505 no índice de CNPJ: diz qual empresa já o usa. */

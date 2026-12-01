@@ -6,6 +6,7 @@
 | CA-1 | Dois contatos com um negócio cada, ligados à mesma empresa: o `manager` vê na página os dois contatos e os dois negócios | e2e | `tests/e2e/empresas.spec.ts` | — |
 | CA-1 | O `agent`, no modo `own_and_unassigned`, não vê na página da empresa o negócio de outro atendente | unit + invariante | `app/api/v1/companies/route.test.ts` (client de sessão) e `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
 | CA-1 | Contato absorvido numa mesclagem não aparece nem conta na empresa | unit | `app/api/v1/companies/route.test.ts` | — |
+| CA-1 | A lista, a busca (inclusive por nome com vírgula, aspas e `%`), o cursor e a página da empresa funcionam contra um PostgREST real | unit opcional (`POSTGREST_URL`) | `tests/unit/empresas-contra-postgrest-real.test.ts` | rodado em 2026-12-01 com PostgREST 12.2.12: 5 de 5 |
 | CA-2 | Validador: numéricos e alfanuméricos válidos, dígito errado, repetidos, tamanho, pontuação e minúsculas | unit | `lib/schemas/cnpj.test.ts` | — |
 | CA-2 | Rota: CNPJ inválido → 422; repetido → 409; ausente → 201 | unit | `app/api/v1/companies/route.test.ts` | — |
 | CA-2 | O índice recusa CNPJ repetido na mesma organização e aceita em organizações diferentes | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |

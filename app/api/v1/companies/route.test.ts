@@ -23,6 +23,8 @@ const auditadas: Array<Record<string, unknown>> = [];
 let papel = "agent";
 let suporteBloqueia = false;
 let erroDoInsert: { code: string; message: string } | null = null;
+/** Quantos contatos e negócios a consulta devolve (o handler pede um a mais que o teto, para saber se há mais). */
+let linhasVinculadas = 1;
 
 const ORDEM = ["viewer", "agent", "manager", "admin"];
 
@@ -53,7 +55,12 @@ function clienteFalso() {
       const resposta = () => {
         if (consulta.operacao === "insert" && erroDoInsert) return { data: null, error: erroDoInsert };
         if (tabela === "crm_companies") return { data: [empresa], error: null, count: 1 };
-        if (tabela === "contacts") return { data: [{ id: CONTATO }], error: null, count: 1 };
+        if (tabela === "contacts") {
+          return { data: Array.from({ length: linhasVinculadas }, () => ({ id: CONTATO })), error: null, count: linhasVinculadas };
+        }
+        if (tabela === "crm_leads") {
+          return { data: Array.from({ length: linhasVinculadas }, () => ({ id: "lead" })), error: null, count: linhasVinculadas };
+        }
         return { data: [], error: null, count: 0 };
       };
       const cadeia: Record<string, unknown> = new Proxy(
@@ -102,6 +109,7 @@ beforeEach(() => {
   papel = "agent";
   suporteBloqueia = false;
   erroDoInsert = null;
+  linhasVinculadas = 1;
 });
 
 describe("papel e suporte", () => {
@@ -169,6 +177,20 @@ describe("leitura", () => {
       expect(filtros).toContainEqual(["is", "is_merged_into", null]);
     }
     expect(filtrosDe("crm_leads")[0]).toContainEqual(["in", "contact_id", [CONTATO]]);
+  });
+
+  it("avisa quando há mais contatos e negócios do que o teto", async () => {
+    linhasVinculadas = 201;
+    const corpo = (await (await GET_UMA(req("GET"), params)).json()).data;
+    expect(corpo).toMatchObject({ has_more_contacts: true, has_more_leads: true });
+    expect(corpo.contacts).toHaveLength(200);
+    expect(corpo.leads).toHaveLength(200);
+  });
+
+  it("até o teto, não avisa", async () => {
+    linhasVinculadas = 200;
+    const corpo = (await (await GET_UMA(req("GET"), params)).json()).data;
+    expect(corpo).toMatchObject({ has_more_contacts: false, has_more_leads: false });
   });
 
   it("a lista traz a contagem de contatos", async () => {
