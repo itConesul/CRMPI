@@ -71,6 +71,16 @@ justificativa nova.
 5. **A revogação não falha se a limpeza falhar:** só registra `revogacao_nao_apagou_inscricoes_de_push`. O filtro de membro ativo é a fonte da verdade (§2.5).
 6. **Não provado nesta fase:** CA-6 (e2e com receiver HTTPS) e a visibilidade da conversa (CA-1 da Fase B, CA-2 do `agent` que não vê) são da Fase B.
 
+## O que o PR da Fase B mediu e provou (T4; aguardando review)
+- **Vermelho antes do código:** 19 casos reprovavam (a Fase A seguia passando, como controle). Os conjuntos esperados são os do CA-1 da spec, para conversa com dono em `own`: setor desligado = dono, manager e viewer (o outro agent sai); setor ligado e conversa de setor a que o viewer não pertence = dono e manager.
+- **Sabotagens, todas pegas (6):** `podeVerConversa` sempre verdadeiro (8 casos); menção sem checar a conversa (1); conversa lida sem a organização no filtro (1); revogado contado como ativo (1: a regra já nega papel nulo, então este filtro só alimenta a contagem do log); conversa inexistente liberando (2); contexto fixo ignorando setor e modo (10).
+- **Custo por evento (RNF-1):** o teste afirma uma leitura de inscrições, conversa, contexto, vínculos e setores, nenhuma por assinante. **Não medido em volume.**
+
+### Desvios da spec (Fase B)
+1. **`assinantesAtivos` saiu**: era da Fase A, e os atores em lote de `carregarAtores` já trazem o papel e quem é membro ativo (papel nulo = não é).
+2. **Fica para outro PR:** a **T5** (e2e com receiver HTTPS real, CA-6). A T0 mostrou que é viável, mas o e2e precisa de build, de `NODE_EXTRA_CA_CERTS` no processo do app e de VAPID configurado, e entra em `e2e.yml`. **CA-6 segue NÃO PROVADO.**
+3. **O `viewer` recebe o push de mensagem**, porque `fn_can_view_conversation` o deixa ver toda conversa. É o comportamento da regra (RF-6), afirmado em teste.
+
 ## Aprovação
 - [x] **Spec aprovada por:** Sciuba, em 2026-12-01 ([review `APPROVED` do PR #159](https://github.com/itConesul/CRMPI/pull/159#pullrequestreview-6138496705), sobre `e294281`; mergeada pelo dono) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
 - [x] **Q-1 a Q-7** respondidas e registradas acima (2026-11-30, pelo comentário do Sciuba). **A Q-6 pede uma conversa antes do merge**

@@ -23,7 +23,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { roleAtLeast } from "@/lib/auth/types";
 import { logger } from "@/lib/logger";
 import { carregarAtores, carregarContexto } from "@/lib/visibilidade/carregar";
-import { podeVerConversa, type ConversaParaDecidir } from "@/lib/visibilidade/regra";
+import { podeVerConversa } from "@/lib/visibilidade/regra";
 
 import type { Assinante } from "./web_push";
 
@@ -52,20 +52,6 @@ async function listarAssinaturas(db: Db, organizationId: string): Promise<LinhaD
   return (data ?? []) as LinhaDeAssinatura[];
 }
 
-/** A conversa com a ORGANIZAÇÃO no filtro. Inexistente (ou de outra organização) é um motivo próprio, não "sem restrição". */
-async function lerConversa(db: Db, organizationId: string, conversationId: string): Promise<ConversaParaDecidir> {
-  const { data, error } = await db
-    .from("conversations")
-    .select("assigned_to_user_id, department_id")
-    .eq("organization_id", organizationId)
-    .eq("id", conversationId)
-    .maybeSingle();
-  if (error) throw new Indisponivel("conversa_ilegivel");
-  if (!data) throw new Indisponivel("conversa_inexistente");
-  const c = data as { assigned_to_user_id: string | null; department_id: string | null };
-  return { assignedToUserId: c.assigned_to_user_id, departmentId: c.department_id };
-}
-
 /** As leituras de `lib/visibilidade/` lançam em erro; aqui viram um motivo que não repete a mensagem do banco. */
 async function deVisibilidade<T>(leitura: Promise<T>): Promise<T> {
   try {
@@ -87,9 +73,20 @@ export async function destinatariosDeMensagem(
     const linhas = await listarAssinaturas(db, i.organizationId);
     if (linhas.length === 0) return [];
 
+    // A conversa, com a ORGANIZAÇÃO no filtro. Inexistente (ou de outra organização) tem motivo próprio e NUNCA vira "sem
+    // restrição". É lida AQUI, e não numa função à parte, porque a varredura de visibilidade só aceita a leitura de
+    // conversa cujo resultado é conferido por `podeVerConversa` na mesma função.
+    const { data: conversa, error: conversaErr } = await db
+      .from("conversations")
+      .select("assigned_to_user_id, department_id")
+      .eq("organization_id", i.organizationId)
+      .eq("id", i.conversationId)
+      .maybeSingle();
+    if (conversaErr) throw new Indisponivel("conversa_ilegivel");
+    if (!conversa) throw new Indisponivel("conversa_inexistente");
+
     const userIds = [...new Set(linhas.map((l) => l.user_id))];
-    const [conversa, contexto, atores] = await Promise.all([
-      lerConversa(db, i.organizationId, i.conversationId),
+    const [contexto, atores] = await Promise.all([
       deVisibilidade(carregarContexto(db, i.organizationId)),
       deVisibilidade(carregarAtores(db, i.organizationId, userIds)),
     ]);
@@ -101,7 +98,13 @@ export async function destinatariosDeMensagem(
     });
     const visiveis = ativos.filter((l) => {
       const ator = atores.get(l.user_id);
-      return ator !== undefined && podeVerConversa(ator, contexto, conversa);
+      return (
+        ator !== undefined &&
+        podeVerConversa(ator, contexto, {
+          assignedToUserId: conversa.assigned_to_user_id,
+          departmentId: conversa.department_id,
+        })
+      );
     });
     logger.info("push_destinatarios", {
       evento: "message.received",
@@ -126,16 +129,26 @@ export async function podeReceberMencao(
   i: { organizationId: string; conversationId: string | null; toUserId: string },
 ): Promise<boolean> {
   if (!i.conversationId) return false;
-  const conversationId = i.conversationId;
   try {
-    const [conversa, contexto, atores] = await Promise.all([
-      lerConversa(db, i.organizationId, conversationId),
+    const { data: conversa, error: conversaErr } = await db
+      .from("conversations")
+      .select("assigned_to_user_id, department_id")
+      .eq("organization_id", i.organizationId)
+      .eq("id", i.conversationId)
+      .maybeSingle();
+    if (conversaErr) throw new Indisponivel("conversa_ilegivel");
+    if (!conversa) throw new Indisponivel("conversa_inexistente");
+
+    const [contexto, atores] = await Promise.all([
       deVisibilidade(carregarContexto(db, i.organizationId)),
       deVisibilidade(carregarAtores(db, i.organizationId, [i.toUserId])),
     ]);
     const ator = atores.get(i.toUserId);
     if (!ator || ator.tipo !== "usuario" || !roleAtLeast(ator.papel, "agent")) return false;
-    return podeVerConversa(ator, contexto, conversa);
+    return podeVerConversa(ator, contexto, {
+      assignedToUserId: conversa.assigned_to_user_id,
+      departmentId: conversa.department_id,
+    });
   } catch (err) {
     fechar(i.organizationId, err);
     return false;
