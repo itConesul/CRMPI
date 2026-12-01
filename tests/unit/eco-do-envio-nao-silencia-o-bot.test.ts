@@ -169,16 +169,18 @@ function banco(preexistentes: Array<Partial<Linha>> = []) {
     },
   });
 
+  const rpcs: string[] = [];
   const admin = {
     from: (nome: string) => tabela(nome),
     rpc: async (fn: string) => {
+      rpcs.push(fn);
       if (fn === "fn_upsert_wa_contact") return { data: "contato-1", error: null };
       if (fn === "fn_upsert_wa_conversation") return { data: "conversa-1", error: null };
       return { data: null, error: null };
     },
   };
 
-  return { admin, messages, conversa };
+  return { admin, messages, conversa, rpcs };
 }
 
 const SESSION = { id: "sessao-1", organization_id: "org-1" };
@@ -320,5 +322,23 @@ ${TEXTO}`)), "req-1");
     await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco("digitei no celular")), "req-7");
 
     expect(conversa.bot_silenced_until, "encurtou um handoff formal").toBe("infinity");
+  });
+});
+
+describe("eco do próprio envio — não zera o contador do titular (#176)", () => {
+  it("envio em voo: o eco não carimba a conversa como respondida", async () => {
+    const { admin, rpcs } = banco([emVoo()]);
+
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-176a");
+
+    expect(rpcs).not.toContain("fn_mark_conversation_message");
+  });
+
+  it("CONTROLE: digitação real no celular ainda carimba (e zera)", async () => {
+    const { admin, rpcs } = banco([]);
+
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-176b");
+
+    expect(rpcs).toContain("fn_mark_conversation_message");
   });
 });

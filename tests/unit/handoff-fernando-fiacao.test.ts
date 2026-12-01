@@ -97,8 +97,10 @@ describe("fiação — resposta manual pelo WhatsApp silencia o bot temporariame
     const i = FONTE_INGEST.indexOf("async function handleOutboundFromUserPhone(");
     const j = FONTE_INGEST.indexOf("async function handleAck(", i);
     const corpo = FONTE_INGEST.slice(i, j);
-    expect(corpo).toMatch(
-      /if \(!\(await ehEcoDeEnvioNosso\([^)]*\)\)\) \{[\s\S]{0,300}?pausarIaPorAtendimentoManual\(/,
-    );
+    // Uma consulta só, usada pelo carimbo da conversa (#176) e pela pausa: duas poderiam
+    // discordar se o envio terminasse entre uma e outra.
+    expect(corpo.match(/await ehEcoDeEnvioNosso\(/g)).toHaveLength(1);
+    expect(corpo).toMatch(/const eco = await ehEcoDeEnvioNosso\(/);
+    expect(corpo).toMatch(/if \(!eco\) \{\s*await pausarIaPorAtendimentoManual\(/);
   });
 });

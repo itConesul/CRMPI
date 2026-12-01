@@ -2057,6 +2057,7 @@ Spec: `tests/e2e/modo-espiao.spec.ts`. Passou no CI em 2026-11-30 (`a82922f`, PR
 | J24.2 | A leitura dela gera 1 linha `conversation.spy_viewed`, e reler na janela não soma | PASSOU no CI |
 | J24.3 | O titular abre: sem selo, e o contador zera | PASSOU no CI |
 | J24.4 | A gerente vira titular: o selo some e o contador volta a zerar para ela | PASSOU no CI |
+| J24.5 | A gerente responde a conversa do atendente: o contador dele se mantém (#176) | NÃO PROVADO pela tela; coberto por teste unitário e de banco |
 
 **Limites:** o J24.2 foi provado com o Redis inalcançável (reserva em memória). No J24.4 a troca de titular é
 feita direto no banco, não pelos botões de assumir ou transferir.

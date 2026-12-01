@@ -313,7 +313,7 @@ export async function sendMessageHandler(
   // envio com 42703. Sem a coluna, nada está arquivado — e a consulta sem ela é a
   // consulta certa (ver lib/channels/archived).
   const convSelect = (comArchived: boolean) =>
-    `id, organization_id, contact_id, channel_session_id, is_group, group_chat_id, bot_silenced_until, provider_conversation_id, contacts:contact_id(phone_number, wa_identity, wa_lid, is_blocked), channel_sessions:channel_session_id(${CHANNEL_SESSION_REF_COLUMNS}, status${comArchived ? `, ${ARCHIVED_AT}` : ""})`;
+    `id, organization_id, contact_id, channel_session_id, assigned_to_user_id, is_group, group_chat_id, bot_silenced_until, provider_conversation_id, contacts:contact_id(phone_number, wa_identity, wa_lid, is_blocked), channel_sessions:channel_session_id(${CHANNEL_SESSION_REF_COLUMNS}, status${comArchived ? `, ${ARCHIVED_AT}` : ""})`;
   const { data: conv, error: convErr } = await queryTolerantToMissingArchived(
     () =>
       supabase
@@ -347,6 +347,7 @@ export async function sendMessageHandler(
     organization_id: string;
     contact_id: string;
     channel_session_id: string;
+    assigned_to_user_id: string | null;
     is_group: boolean;
     group_chat_id: string | null;
     bot_silenced_until: string | null;
@@ -895,7 +896,7 @@ export async function sendMessageHandler(
     last_outbound_at: string;
     last_message_at: string;
     last_message_preview: string;
-    unread_count_for_assignee: number;
+    unread_count_for_assignee?: number;
     bot_silenced_until?: string;
   } = {
     last_outbound_at: now,
@@ -906,10 +907,12 @@ export async function sendMessageHandler(
       media_storage_path: input.media_storage_path,
       type: input.type,
     }),
-    // Resposta humana/CRM zera pendências — espelha fn_mark_conversation_message
-    // outbound, que o envio pelo CRM não chama (só atualiza colunas à mão).
-    unread_count_for_assignee: 0,
   };
+  // #176: o contador é do titular. Com titular, só a resposta dele o zera; resposta de outra
+  // pessoa, de token, de IA ou de automação o mantém. Sem titular, responder zera.
+  if (!c.assigned_to_user_id || (ctx.actor.type === "user" && ctx.actor.id === c.assigned_to_user_id)) {
+    conversationUpdate.unread_count_for_assignee = 0;
+  }
   if (ctx.actor.type === "user") {
     const silenceUntil = extendBotSilence(c.bot_silenced_until, now);
     if (silenceUntil) conversationUpdate.bot_silenced_until = silenceUntil;

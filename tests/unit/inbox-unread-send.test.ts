@@ -28,6 +28,10 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: null }) }) } }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
+// Remetente que não é pessoa passa pela releitura do pré-go-live; aqui o canal está liberado.
+vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
+  decidirPreGoLiveDoCanalViaSupabase: async () => ({ ativo: false, permite: true, motivo: "fora_do_pre_go_live" }),
+}));
 
 function makeSupabase(conversation: Record<string, unknown>) {
   let conversationPatch: Record<string, unknown> | null = null;
@@ -146,5 +150,50 @@ describe("sendMessageHandler — unread zera ao responder", () => {
       id: expect.any(String),
       organization_id: expect.any(String),
     });
+  });
+});
+
+describe("sendMessageHandler — o contador é do titular (#176)", () => {
+  const OUTRO = "66666666-6666-4666-8666-666666666666";
+  const conversa = (titular: string | null) => ({
+    id: CONV,
+    organization_id: ORG,
+    contact_id: CONTACT,
+    channel_session_id: SESSION,
+    assigned_to_user_id: titular,
+    is_group: false,
+    group_chat_id: null,
+    contacts: { phone_number: "+5531999998888", wa_identity: null, is_blocked: false },
+    channel_sessions: { provider: "waha", waha_session_name: "default", status: "WORKING", archived_at: null },
+  });
+
+  async function patchDe(titular: string | null, actor: HandlerCtx["actor"]) {
+    vi.stubEnv("WAHA_API_BASE_URL", "http://localhost:3030");
+    vi.stubEnv("WAHA_API_KEY", "hash123");
+    const supabase = makeSupabase(conversa(titular));
+    await sendMessageHandler(supabase, { ...ctx, actor }, { conversation_id: CONV, type: "text", body: "oi" } as SendMessageInput);
+    return supabase.getConversationPatch();
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["outra pessoa", { type: "user", id: OUTRO }],
+    ["token de API", { type: "user", id: OUTRO, api_token_id: OUTRO }],
+    ["agente de IA", { type: "ai_agent", id: OUTRO, role: "agent" }],
+  ] as Array<[string, HandlerCtx["actor"]]>)("%s em conversa com titular mantém o contador", async (_nome, actor) => {
+    const patch = await patchDe(USER, actor);
+    expect(patch).toHaveProperty("last_outbound_at");
+    expect(patch).not.toHaveProperty("unread_count_for_assignee");
+  });
+
+  it("o próprio titular zera", async () => {
+    expect(await patchDe(USER, { type: "user", id: USER })).toMatchObject({ unread_count_for_assignee: 0 });
+  });
+
+  it("sem titular, qualquer resposta zera", async () => {
+    expect(await patchDe(null, { type: "ai_agent", id: OUTRO, role: "agent" })).toMatchObject({ unread_count_for_assignee: 0 });
   });
 });
