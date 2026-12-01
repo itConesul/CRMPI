@@ -1,7 +1,7 @@
 # PRD-04 · Modo espião: supervisão sem zerar o não lido do titular
 
 **Issue:** #70 — https://github.com/itConesul/CRMPI/issues/70
-**Estado:** `implementando`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `concluida`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** cMoreiraSul (com Claude)
 **Medido em:** `365a670` (develop, 2026-11-19)
 
@@ -50,7 +50,8 @@ Resultado, com a medição em [`02-design.md`](02-design.md) §1:
 - [ ] Living System Checklist respondido em `02-design.md`
 - [x] Perguntas Q1–Q7 decididas e registradas em `05-revisao.md`
 - [x] Revisor registrou a aprovação em `05-revisao.md` (Sciuba, 2026-11-23 16:01)
-- [ ] Sciuba reconferiu as linhas pós-aprovação (selo neutro, CA-9, Q5 na §1.4) — pendente
+- [x] Sciuba reconferiu as linhas pós-aprovação (selo neutro, CA-9, Q5 na §1.4): reaprovou em 2026-11-23 21:56 sobre `71dc785`
 
-> **Antes de implementar:** a spec precisa estar **mergeada na `develop`** (`04-tarefas.md`) e a T0
-> tem 5 medições abertas que não mudam a regra. Nenhuma tarefa começou.
+> **Situação:** implementada (#163; mapa no #167). A T5 fica parcial: as capturas do e2e não foram
+> preservadas (`04-tarefas.md`). A **Q5 continua aberta**, fora desta spec: quem responde zera o contador
+> do titular (`02-design.md` §1.4).

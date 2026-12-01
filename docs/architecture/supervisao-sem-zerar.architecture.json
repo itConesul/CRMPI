@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "Supervisão sem zerar o não lido", "subtitle": "O gestor acompanha a conversa de outro: o contador é do titular e a leitura fica registrada (#70)", "output": "supervisao-sem-zerar.html", "quality_profile": "standard" },
+  "lanes": [
+    { "id": "pessoas", "label": "Quem abre a conversa" },
+    { "id": "servidor", "label": "Servidor" },
+    { "id": "banco", "label": "Persistência" },
+    { "id": "operacao", "label": "Operação" }
+  ],
+  "mainPath": ["tela", "rotamensagens", "listar", "visita", "audit", "log", "painel"],
+  "nodes": [
+    { "id": "tela", "lane": "pessoas", "col": 1, "type": "frontend", "label": "Inbox: ConversationHeader mostra o selo 'Conversa de <titular>' para manager+; useMarkAsRead não dispara enquanto ele aparece" },
+    { "id": "mcp", "lane": "pessoas", "col": 1, "type": "tool", "label": "Tool MCP crm_get_conversation_history (só registra token com papel manager+ e sem actor:ai_agent; grava como token)" },
+    { "id": "condicao", "lane": "servidor", "col": 2, "type": "lib", "label": "gestorEmConversaDeOutro: manager+ e titular humano diferente de quem lê" },
+    { "id": "rotamensagens", "lane": "servidor", "col": 2, "type": "route", "label": "GET /api/v1/conversations/[id]/messages" },
+    { "id": "rotalida", "lane": "servidor", "col": 2, "type": "route", "label": "POST /api/v1/conversations/[id]/mark-read" },
+    { "id": "listar", "lane": "servidor", "col": 3, "type": "service", "label": "listMessagesHandler (chama a visita sem await)" },
+    { "id": "marcar", "lane": "servidor", "col": 3, "type": "service", "label": "markConversationReadHandler: só o titular escreve" },
+    { "id": "visita", "lane": "servidor", "col": 4, "type": "lib", "label": "registrarVisitaDoGestor: 1 linha por (organização, conversa, ator) a cada 30 min; nunca lança" },
+    { "id": "reserva", "lane": "banco", "col": 5, "type": "database", "label": "Dedupe: Redis; se falhar ou não estiver configurado, memória do processo" },
+    { "id": "conversa", "lane": "banco", "col": 5, "type": "table", "label": "conversations.assigned_to_user_id / unread_count_for_assignee" },
+    { "id": "audit", "lane": "servidor", "col": 5, "type": "lib", "label": "audit(): conversation.spy_viewed" },
+    { "id": "log", "lane": "banco", "col": 6, "type": "table", "label": "api_audit_log (append-only)" },
+    { "id": "painel", "lane": "operacao", "col": 7, "type": "frontend", "label": "/admin/audit (plataforma): filtro derivado de AUDIT_ACTIONS" },
+    { "id": "paineltenant", "lane": "operacao", "col": 7, "type": "frontend", "label": "/app/audit (organização): filtro de ação por texto; pela RLS só o admin vê as linhas, embora o manager abra a tela" }
+  ],
+  "edges": [
+    { "id": "e1", "from": "tela", "to": "rotamensagens", "label": "lê as mensagens" },
+    { "id": "e2", "from": "tela", "to": "rotalida", "label": "marca como lida (menos o gestor na conversa de outro)" },
+    { "id": "e3", "from": "rotamensagens", "to": "listar", "label": "passa o ator com o papel" },
+    { "id": "e4", "from": "mcp", "to": "listar", "label": "passa o ator do token" },
+    { "id": "e5", "from": "listar", "to": "visita", "label": "depois da leitura" },
+    { "id": "e6", "from": "condicao", "to": "tela", "label": "decide o selo e o disparo" },
+    { "id": "e7", "from": "condicao", "to": "visita", "label": "decide se registra" },
+    { "id": "e8", "from": "conversa", "to": "visita", "label": "quem é o titular" },
+    { "id": "e9", "from": "visita", "to": "reserva", "label": "reserva a janela" },
+    { "id": "e16", "from": "reserva", "to": "visita", "label": "diz se é a primeira" },
+    { "id": "e10", "from": "visita", "to": "audit", "label": "primeira leitura da janela" },
+    { "id": "e11", "from": "audit", "to": "log", "label": "grava" },
+    { "id": "e12", "from": "log", "to": "painel", "label": "consulta" },
+    { "id": "e17", "from": "log", "to": "paineltenant", "label": "GET /api/v1/audit sob audit_log_select" },
+    { "id": "e13", "from": "rotalida", "to": "marcar", "label": "ator do cookie" },
+    { "id": "e14", "from": "marcar", "to": "conversa", "label": "UPDATE com assigned_to_user_id = ator" },
+    { "id": "e15", "from": "conversa", "to": "tela", "label": "titular e contador" }
+  ],
+  "notLinked": [
+    { "from": "listar", "to": "Realtime e PostgREST direto", "why": "a leitura por esses caminhos não passa pelo handler e não é registrada (RNF-5 da spec)" },
+    { "from": "marcar", "to": "provedor de WhatsApp", "why": "marcar como lida não envia confirmação ao cliente (RF-4)" },
+    { "from": "conversa", "to": "RLS de UPDATE restrita ao titular", "why": "a regra vale na rota, não no dado: o endurecimento é a #99 (RNF-4)" },
+    { "from": "envio de resposta", "to": "contador só do titular", "why": "quem responde zera o contador, mesmo não sendo o titular (Q5, fora da #70)" }
+  ]
+}
