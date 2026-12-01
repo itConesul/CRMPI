@@ -17,7 +17,7 @@ import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
 import { HistoricoDaAgenda } from "@/components/agenda/HistoricoDaAgenda";
 import type { Agendamento, HorarioLivre, VisaoDaAgenda } from "@/components/agenda/tipos";
 import { EmptyAgenda } from "@/components/empty";
-import { janelaDaGrade } from "@/lib/agenda/janela-da-grade";
+import { ancoraEm, andarNaGrade, dataDaAncora, janelaDaGrade } from "@/lib/agenda/janela-da-grade";
 import { rotuloDoLocal } from "@/lib/agenda/locais";
 import { Button } from "@/components/ui/button";
 import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
@@ -136,7 +136,8 @@ export function AgendaClient({
   const tipo = tiposIniciais.find((t) => t.id === tipoId) ?? tiposIniciais[0] ?? null;
   const [visao, setVisao] = React.useState<VisaoDaAgenda>("semana");
   const [isolada, setIsolada] = React.useState<string | null>(null);
-  const [ancora, setAncora] = React.useState(() => new Date());
+  const [posicao, setPosicao] = React.useState(() => ancoraEm(new Date()));
+  const ancora = React.useMemo(() => dataDaAncora(posicao), [posicao]);
 
   // AS PESSOAS SÃO REAIS: vêm de `/api/v1/team`, com a trilha de cor derivada do
   // `user_id`. Até esta linha o filtro por pessoa era invisível na tela do
@@ -259,7 +260,6 @@ export function AgendaClient({
     [agendamentos],
   );
 
-  const passo = visao === "mes" ? 30 : visao === "semana" ? 7 : 1;
   // O PADRÃO de formato também muda de idioma, não só o locale: em português
   // "d 'de' MMMM" tem a preposição escrita à mão dentro do padrão, e em
   // espanhol ela também é "de" — mas quem garante isso é a chave no dicionário,
@@ -305,7 +305,7 @@ export function AgendaClient({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setAncora(new Date())}>
+          <Button variant="outline" size="sm" onClick={() => setPosicao(ancoraEm(new Date()))}>
             {t("Hoje")}
           </Button>
           {/*
@@ -360,7 +360,7 @@ export function AgendaClient({
               size="icon"
               aria-label={t("Período anterior")}
               data-testid="periodo-anterior"
-              onClick={() => setAncora((d) => addDays(d, -passo))}
+              onClick={() => setPosicao((p) => andarNaGrade(visao, p, -1))}
             >
               <CaretLeft size={16} weight="bold" aria-hidden />
             </Button>
@@ -369,7 +369,7 @@ export function AgendaClient({
               size="icon"
               aria-label={t("Próximo período")}
               data-testid="periodo-seguinte"
-              onClick={() => setAncora((d) => addDays(d, passo))}
+              onClick={() => setPosicao((p) => andarNaGrade(visao, p, 1))}
             >
               <CaretRight size={16} weight="bold" aria-hidden />
             </Button>
@@ -650,7 +650,7 @@ export function AgendaClient({
                 // acidente na visão de semana e escolheria a hora errada na de
                 // dia.
                 onVerNaAgenda={(instante) => {
-                  setAncora(startOfDay(new Date(instante)));
+                  setPosicao(ancoraEm(startOfDay(new Date(instante))));
                   setMarcando(false);
                   setRemarcandoId(null);
                 }}
