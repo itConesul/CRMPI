@@ -33,7 +33,7 @@ vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
   decidirPreGoLiveDoCanalViaSupabase: async () => ({ ativo: false, permite: true, motivo: "fora_do_pre_go_live" }),
 }));
 
-function makeSupabase(conversation: Record<string, unknown>) {
+function makeSupabase(conversation: Record<string, unknown>, aoInserirMensagem?: () => void) {
   let conversationPatch: Record<string, unknown> | null = null;
   let contactPatch: Record<string, unknown> | null = null;
   const contactFilters: Record<string, unknown> = {};
@@ -47,9 +47,33 @@ function makeSupabase(conversation: Record<string, unknown>) {
               maybeSingle: async () => ({ data: conversation, error: null }),
             }),
           }),
+          // A escrita só vale se os filtros casarem com a linha NO MOMENTO dela, como no banco.
           update: (patch: Record<string, unknown>) => {
-            conversationPatch = patch;
-            return { eq: async () => ({ error: null }) };
+            const filtros: Array<() => boolean> = [];
+            const cadeia = {
+              eq: (col: string, val: unknown) => {
+                filtros.push(() => conversation[col] === val);
+                return cadeia;
+              },
+              is: (col: string, val: unknown) => {
+                filtros.push(() => (conversation[col] ?? null) === val);
+                return cadeia;
+              },
+              or: (expr: string) => {
+                const partes = expr.split(",").map((p) => p.split("."));
+                filtros.push(() =>
+                  partes.some(([col, op, val]) =>
+                    op === "is" ? (conversation[col!] ?? null) === null : conversation[col!] === val,
+                  ),
+                );
+                return cadeia;
+              },
+              then: (resolve: (v: { error: null }) => unknown) => {
+                if (filtros.every((f) => f())) conversationPatch = { ...conversationPatch, ...patch };
+                return Promise.resolve({ error: null }).then(resolve);
+              },
+            };
+            return cadeia;
           },
         };
       }
@@ -76,7 +100,7 @@ function makeSupabase(conversation: Record<string, unknown>) {
       }
       if (table === "messages") {
         return {
-          insert: (row: Record<string, unknown>) => ({
+          insert: (row: Record<string, unknown>) => (aoInserirMensagem?.(), {
             select: () => ({
               single: async () => ({
                 data: { id: "msg-1", external_id: null, ack: null, error_code: null, error_message: null, ...row },
@@ -191,6 +215,18 @@ describe("sendMessageHandler — o contador é do titular (#176)", () => {
 
   it("o próprio titular zera", async () => {
     expect(await patchDe(USER, { type: "user", id: USER })).toMatchObject({ unread_count_for_assignee: 0 });
+  });
+
+  it("transferida durante o envio: o antigo titular não zera o contador do novo", async () => {
+    vi.stubEnv("WAHA_API_BASE_URL", "http://localhost:3030");
+    vi.stubEnv("WAHA_API_KEY", "hash123");
+    const linha = conversa(USER);
+    const supabase = makeSupabase(linha, () => {
+      linha.assigned_to_user_id = OUTRO;
+    });
+    await sendMessageHandler(supabase, ctx, { conversation_id: CONV, type: "text", body: "oi" } as SendMessageInput);
+    expect(supabase.getConversationPatch()).toHaveProperty("last_outbound_at");
+    expect(supabase.getConversationPatch()).not.toHaveProperty("unread_count_for_assignee");
   });
 
   it("sem titular, qualquer resposta zera", async () => {

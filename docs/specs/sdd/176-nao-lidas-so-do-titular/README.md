@@ -1,7 +1,7 @@
 # Resposta de quem não é titular mantém as não lidas
 
 **Issue:** #176 — https://github.com/itConesul/CRMPI/issues/176
-**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `implementando`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** Sciuba (com Claude)
 **Medido em:** `83b822acb` (develop, 2026-12-01)
 
@@ -9,8 +9,8 @@
 A #70 impediu que abrir uma conversa zerasse as não lidas de outro atendente; responder ainda zera (Q5).
 Em conversa com titular, só a resposta dele passa a zerar. Tem **migration** (`0246`).
 
-O dono do produto pediu a implementação junto com a spec. O PR de código fica em **rascunho** até esta
-spec ser aprovada.
+O dono do produto pediu a implementação junto com a spec. O PR de código (#178) ficou em rascunho até a
+aprovação (#177).
 
 ## Documentos
 | Arquivo | Conteúdo |
@@ -28,4 +28,4 @@ spec ser aprovada.
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] Revisor registrou a aprovação em `05-revisao.md`
+- [x] Revisor registrou a aprovação em `05-revisao.md`

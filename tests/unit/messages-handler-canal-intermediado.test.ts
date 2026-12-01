@@ -182,7 +182,16 @@ function makeSupabase(linhaCompleta: Row) {
               }),
             };
           },
-          update: () => ({ eq: async () => ({ error: null }) }),
+          // Encadeável sem limite: a conversa recebe duas escritas, e a do contador filtra pelo titular.
+          update: () => {
+            const escrita = {
+              eq: () => escrita,
+              is: () => escrita,
+              or: () => escrita,
+              then: (resolve: (v: { error: null }) => unknown) => Promise.resolve({ error: null }).then(resolve),
+            };
+            return escrita;
+          },
         };
       }
       if (tabela === "meta_templates") {

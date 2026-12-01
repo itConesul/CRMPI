@@ -47,7 +47,6 @@
   "notLinked": [
     { "from": "listar", "to": "Realtime e PostgREST direto", "why": "a leitura por esses caminhos não passa pelo handler e não é registrada (RNF-5 da spec)" },
     { "from": "marcar", "to": "provedor de WhatsApp", "why": "marcar como lida não envia confirmação ao cliente (RF-4)" },
-    { "from": "conversa", "to": "RLS de UPDATE restrita ao titular", "why": "a regra vale na rota, não no dado: o endurecimento é a #99 (RNF-4)" },
-    { "from": "envio de resposta", "to": "contador só do titular", "why": "quem responde zera o contador, mesmo não sendo o titular (Q5, fora da #70)" }
+    { "from": "conversa", "to": "RLS de UPDATE restrita ao titular", "why": "a regra vale na rota, não no dado: o endurecimento é a #99 (RNF-4)" }
   ]
 }

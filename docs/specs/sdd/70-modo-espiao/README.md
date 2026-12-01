@@ -53,5 +53,5 @@ Resultado, com a medição em [`02-design.md`](02-design.md) §1:
 - [x] Sciuba reconferiu as linhas pós-aprovação (selo neutro, CA-9, Q5 na §1.4): reaprovou em 2026-11-23 21:56 sobre `71dc785`
 
 > **Situação:** implementada (#163; mapa no #167). A T5 fica parcial: as capturas do e2e não foram
-> preservadas (`04-tarefas.md`). A **Q5 continua aberta**, fora desta spec: quem responde zera o contador
-> do titular (`02-design.md` §1.4).
+> preservadas (`04-tarefas.md`). A **Q5**, fora desta spec, foi resolvida pela #176 (PR #178): em
+> conversa com titular, pelo CRM só a resposta dele zera o contador.

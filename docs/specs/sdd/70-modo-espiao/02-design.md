@@ -32,6 +32,8 @@ Consequência: RF-4 já é verdade hoje; o trabalho é **travá-la com teste** p
 | `messages/_handler.ts:907` | resposta pelo CRM zera | sim; Q5 |
 | `POST conversations/[id]/transfer` | troca o dono e zera o contador **do novo dono** | sim; é o caminho em que o gestor vira titular (CA-9) |
 
+> **Atualização:** a limitação abaixo foi resolvida pela #176 (PR #178). O texto fica como registro.
+
 **Limitação conhecida (Q5, decidida fora desta spec — #70, 16:07):** `manager`/`admin` também
 **respondem** em conversa de outro titular (`POST messages` exige `agent`) e **transferem** conversa.
 Quando o gestor responde, o caminho de envio (`messages/_handler.ts:907` e a direção `outbound` de
