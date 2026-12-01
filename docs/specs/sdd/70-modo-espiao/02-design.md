@@ -194,6 +194,6 @@ expõe conteúdo nenhum.
 | Porta na navegação | Sem tela nova; nada a declarar em `lib/navigation/registry.ts` |
 | Anti-morte | O não lido do titular deixa de morrer por olhar alheio — é o objetivo da issue |
 | Laço de retorno (invariante 7) | Se o gestor espiar demais, o audit mostra quem viu o quê; se RF-1 errar para o titular, o badge nunca zera e aparece no e2e (CA-2) |
-| Mapa vivo | **[A decidir no review]** se a peça (auditoria de leitura em `listMessagesHandler`) merece nó em `docs/architecture/`; exige ≥2 arestas (rota de mensagens/MCP → handler → audit) |
+| Mapa vivo | **Decidido no review do PR #163: sim.** `docs/architecture/supervisao-sem-zerar.architecture.json` (rota de mensagens/MCP → handler → visita → audit) |
 | `.changes/` | 1 fragmento, `capacidade_nova` (o operador passa a ver o selo e o contador deixa de ser zerado por terceiros) |
 | Schema / RLS / API | Schema: nenhum. RLS: nenhuma. API: RF-1 muda comportamento do `mark-read`; `GET …/messages` passa a auditar; **nenhuma rota nova** |
