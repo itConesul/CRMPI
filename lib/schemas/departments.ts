@@ -27,3 +27,7 @@ export const departmentReassignSchema = z
     message: "Informe to_department_id ou sem_setor: true, e só um dos dois",
   });
 export type DepartmentReassign = z.output<typeof departmentReassignSchema>;
+
+/** `PATCH /settings/department-isolation` (T5d): `enabled` é booleano de verdade, nunca 'true' nem 1 (o servidor só liga com `true`). */
+export const departmentIsolationSchema = z.object({ enabled: z.boolean() });
+export type DepartmentIsolation = z.output<typeof departmentIsolationSchema>;

@@ -386,6 +386,8 @@ export const AUDIT_ACTIONS = [
   "department.deleted",
   // Reatribuição em massa das conversas de um setor (T5c-1): metadata com origem, destino e quantas conversas.
   "department.conversations_reassigned",
+  // O admin ligou ou desligou o isolamento por setor (`settings.department_isolation.enabled`, T5d): antes e depois no metadata.
+  "department_isolation.changed",
 
   // A poda do histórico (issue #261). UMA linha por rodada que de fato
   // apagou algo — rodada que não apagou nada não é mutação e não ocupa

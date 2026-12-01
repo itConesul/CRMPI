@@ -224,6 +224,14 @@
       "sublabel": "agent só transfere para membro do setor da conversa; manager e admin, para qualquer um; sem setor e interruptor desligado liberam; falha fechada; a trava no banco é da T4b"
     },
     {
+      "id": "rotainterruptor",
+      "lane": "servidor",
+      "col": 10,
+      "type": "service",
+      "label": "/settings/department-isolation (T5d)",
+      "sublabel": "GET e PATCH, só admin: o escritor do interruptor do isolamento por setor; merge não destrutivo no settings, client admin, e nada é gravado nem auditado se o valor já é o do banco"
+    },
+    {
       "id": "vinculos",
       "lane": "dados",
       "col": 9,
@@ -398,6 +406,9 @@
     { "id": "e64", "from": "regrab", "to": "convsetor", "label": "lê o setor da conversa que o agent quer transferir (client de sessão: a RLS vale)" },
     { "id": "e65", "from": "regrab", "to": "vinculos", "label": "lê os setores de quem vai receber a conversa; destino sem setor está fora do setor" },
     { "id": "e66", "from": "regrab", "to": "viscarregar", "label": "reusa carregarContexto (o interruptor de setor) e carregarAtores, em vez de ler os mesmos dados de novo" },
+    { "id": "e67", "from": "rotainterruptor", "to": "orgs", "label": "escreve settings.department_isolation.enabled, preservando as outras chaves do settings" },
+    { "id": "e68", "from": "rotainterruptor", "to": "viscarregar", "label": "é o escritor da chave que carregarContexto lê: sem ele o isolamento por setor nunca entra em vigor" },
+    { "id": "e69", "from": "rotainterruptor", "to": "audit", "label": "department_isolation.changed, com o valor antes e depois" },
     { "id": "e62", "from": "rotasdepto", "to": "audit", "label": "department.created, .updated, .deleted e .conversations_reassigned (com a contagem), com o id do setor" },
     { "id": "e50", "from": "admin", "to": "telaconfig", "label": "abre a seção e monta o horário na tela, sem tocar na API" },
     { "id": "e51", "from": "telaconfig", "to": "patch", "label": "salva: PATCH /settings/expediente, só admin; a tela recusa fuso inexistente e início = fim antes de enviar" },
