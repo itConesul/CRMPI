@@ -260,7 +260,7 @@ export async function resolveAlvoDoRetorno(
 interface AtividadeDoRetorno {
   orgId: string;
   alvo: AlvoDoRetorno;
-  tipo: ActivityType;
+  tipo: Extract<ActivityType, "followup_scheduled" | "followup_cancelled">;
   actor: Actor;
   reason: string;
   payload: Record<string, unknown>;

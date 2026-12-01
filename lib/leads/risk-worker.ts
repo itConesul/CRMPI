@@ -51,7 +51,7 @@ export interface ResultadoDaObservacao {
 function narra(
   de: RiskBucket | null,
   para: RiskBucket,
-): { tipo: ActivityType; reason: string } | null {
+): { tipo: Extract<ActivityType, "lead_cooled" | "lead_reactivated">; reason: string } | null {
   if (de === para) return null;
   if (para === "em_risco" && (de === "em_dia" || de === null)) {
     return { tipo: "lead_cooled", reason: "Sem resposta além do prazo deste estágio" };

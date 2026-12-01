@@ -400,3 +400,17 @@ describe("devolver o atendimento ao agente", () => {
     expect(naConversa?.valores.status).toBe("closed");
   });
 });
+
+describe("T3.3 da #67 · a linha `handoff_resolved` diz de qual conversa veio", () => {
+  it("grava `conversation_id`, além do `source_id` e do payload", async () => {
+    const cap = novaCaptura();
+    await retomar(cenarioComAtendimentoHumano(), cap);
+    const linha = cap.inserts.find((i) => i.tabela === "crm_lead_activities")?.valores;
+    expect(linha).toMatchObject({
+      type: "handoff_resolved",
+      conversation_id: CONV,
+      source_id: CONV,
+      payload: expect.objectContaining({ conversation_id: CONV }),
+    });
+  });
+});

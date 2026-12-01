@@ -270,6 +270,30 @@
       "type": "service",
       "label": "varredura de AST (visibilidade-varredura)",
       "sublabel": "reprova arquivo que lê tabela protegida com client admin ou pg sem passar pela função; lista de exceções por categoria com teto que só desce"
+    },
+    {
+      "id": "emissoresconversa",
+      "lane": "servidor",
+      "col": 11,
+      "type": "service",
+      "label": "Os seis emissores conversacionais",
+      "sublabel": "T3.3: passagem (motor e CRM), volta ao automático, troca de comando, turno da IA e retorno agendado pela IA; o tipo não compila sem a conversa (menos followup_scheduled)"
+    },
+    {
+      "id": "atividades",
+      "lane": "dados",
+      "col": 13,
+      "type": "database",
+      "label": "crm_lead_activities.conversation_id",
+      "sublabel": "T3.3: de qual conversa a linha veio; nulo = sem origem. Retorno do CRM não tem conversa e leva source_id = id do lead"
+    },
+    {
+      "id": "falhaatividade",
+      "lane": "dados",
+      "col": 14,
+      "type": "database",
+      "label": "event_log · crm.activity_write_failed",
+      "sublabel": "a linha da timeline que não foi gravada: tipo e origem, sem o texto"
     }
   ],
   "edges": [
@@ -280,6 +304,9 @@
     { "id": "v5", "from": "fnsql", "to": "visregra", "label": "paridade: o invariante roda a mesma matriz nos dois lados e fica vermelho se divergirem" },
     { "id": "v6", "from": "visregra", "to": "convsetor", "label": "lê departamento da conversa para decidir; com o interruptor desligado o setor é ignorado" },
     { "id": "v7", "from": "visvarredura", "to": "visregra", "label": "acusa leitura de tabela protegida que não passa pelos renderizadores" },
+    { "id": "t1", "from": "emissoresconversa", "to": "atividades", "label": "toda linha nova dos oito tipos grava a conversa (o caminho do CRM não tem uma)" },
+    { "id": "t2", "from": "atividades", "to": "convsetor", "label": "FK composta com organization_id, on delete set null: é por aqui que a T4b chega ao setor (hoje nada lê)" },
+    { "id": "t3", "from": "emissoresconversa", "to": "falhaatividade", "label": "insert recusado: a operação segue e a perda é contada" },
     { "id": "e24", "from": "proxy", "to": "marca", "label": "o método carimbado, lido na PRIMEIRA instrução do audit() (também nas 125 chamadas void audit)" },
     { "id": "e25", "from": "marca", "to": "cacheaudit", "label": "o expediente por organização, TTL de 30 s" },
     { "id": "e26", "from": "cacheaudit", "to": "carregar", "label": "no miss, a mesma função de leitura do gate; o carregador não ganha cache" },
@@ -322,6 +349,7 @@
       "title": "O que NÃO está ligado, e é decisão ou entrega futura, não esquecimento",
       "items": [
         "lib/visibilidade/ não tem chamador de produção ainda, de propósito: a T3.4 entrega a função e a varredura, e nenhuma rota é migrada aqui. O consumidor hoje é o invariante de paridade com o banco e a varredura de AST; o primeiro chamador de produção é o push (#120) e depois a T3.5, que muda o que um agent em visibility_mode own vê nas rotas admin. As rotas que ainda leem sem a função estão na lista de exceções da varredura (pessoa, mcp, indeterminado), com um teto que só desce",
+        "crm_lead_activities.conversation_id é gravada e ninguém a lê em produção, de propósito: o consumidor declarado é a policy da T4b (atividade de conversa exige a visibilidade do lead E da conversa; sem origem, só manager ou acima). followup_scheduled tem duas populações, separadas por source_id, e a regra não pode decidir só pelo tipo",
         "departments e department_members não têm consumidor ainda, de propósito: a T4a entrega só a estrutura. As rotas /departments* e a tela vêm na T5 e na T6; quem lê conversations.department_id para decidir visibilidade é a T4b, só depois da T3. Até lá a coluna é nula em toda conversa e nenhuma policy a lê",
         "não existe aresta gate → audit(), de propósito: a marca do RF-10 (admin e manager fora do expediente) é decidida DENTRO do audit() (T2c), na linha da mutação, e não por quem barra; a tentativa barrada não grava linha",
         "não existe aresta do gate para cron/* nem webhooks/*: a mensagem do cliente recebida fora do horário entra na fila normalmente (RF-11) e o cron autentica por segredo (RNF-1); uma varredura de AST vigia isso",

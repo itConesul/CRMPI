@@ -107,6 +107,30 @@ https://github.com/itConesul/CRMPI/pull/158#issuecomment-7282705379 (2026-11-30,
 - **A proporção real de atividades conversacionais sem origem** (T3.2 (iv)): exige instalação real.
 - **Que os seis emissores gravem a conversa**: é o PR do código (T4 a T6).
 
+## O que o PR do código mediu e provou (T4 a T8; aguardando review)
+- **Vermelho antes do código:** 20 casos, todos pela coluna ou pela constante ausentes.
+- **O compilador apontou os emissores** assim que a união entrou, mais três chamadores genéricos que passavam `ActivityType`
+  solto (`intervencao`, `retorno-crm`, `risk-worker`), estreitados sem mudar comportamento. Os commits entre a T4 e o último
+  emissor **não passam no typecheck sozinhos**; o conjunto passa.
+- **Banco real** (`tests/invariants/emissores-gravam-a-conversa.test.ts`, 3 casos): o insert do motor grava a conversa; o retorno
+  da IA sai com `source_id` nulo; a linha recusada pela FK vira `crm.activity_write_failed` pelo `emit_event` de verdade.
+- **Sabotagens, todas pegas:** CRM sem `source_id`; IA com `source_id`; turno, chamador e emissor do retorno sem a conversa; tipo
+  a mais no SQL do backfill; aviso desligado; união afrouxada (o `tsc` acusa o `@ts-expect-error`); motor sem o aviso de falha;
+  insert sem a conversa.
+
+### Desvios no PR do código
+1. **`ids.conversationId` é opcional em `applyScheduleFollowup`.** O invariante congelado `retorno-anti-morte` a chama sem
+   conversa. Quem cobra o motor é `tests/unit/atividades-de-conversa.test.ts` (AST).
+2. **O `ai_turn` não tem teste de unidade que o execute** (está no meio de `executarTurnoDoAgente`): o compilador exige o campo
+   e a AST confere que o valor é `input.conversationId`.
+3. **A T6 no motor não chama `registraFalhaDeAtividade`**, que exige o client do Supabase: `agent-activity.ts` emite o mesmo
+   evento por `pg.Pool`. Fica no funil, então vale também para os tipos não conversacionais que passam por ele.
+4. **O CA-7 mora em `tests/unit/`** (lê o `baseline.sql`, não precisa de banco, e o invariante existente é congelado).
+
+### Pendência trazida do review do PR do banco (#170), para antes da T4b
+A união do nono dígito (bloco da 0198) não reaponta `crm_lead_activities.conversation_id`: apagar a conversa perdedora anula a
+coluna. **Não está neste PR.**
+
 ## Aprovação
 - [ ] **Spec aprovada por:** (revisor), em (data) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
 - [x] **Q-1 a Q-7** respondidas e registradas acima (2026-11-30, pelo comentário do Sciuba)

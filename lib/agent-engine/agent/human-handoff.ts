@@ -205,6 +205,7 @@ export async function performHumanHandoff(
       type: 'handoff_triggered',
       sourceModule: 'human-handoff',
       sourceId: ids.conversationId,
+      conversationId: ids.conversationId,
       reason: 'Atendimento passado para uma pessoa',
       payload: { conversation_id: ids.conversationId },
     });
