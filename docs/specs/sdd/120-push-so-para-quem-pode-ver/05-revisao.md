@@ -44,8 +44,33 @@ justificativa nova.
 | 2026-12-01 | Sciuba (releitura de `79099c9` contra `b96b91d`) | RF-7 e R-6 atendidos. Faltava: (1) preservar a conferência de destino do #165, que mora em `enviarPushDaOrg`; (2) o receiver do CA-6 em `PUSH_ENDPOINT_HOSTS_EXTRA`; (3) a T3.4 já está na `develop`; (4) platform admin no R-6; (5) arquivos e linhas | (1) RF-8, CA-9 e sabotagem novos; §2 e §3 (a função recebe `organizationId` junto da lista, para o log). (2) CA-6, T0 e T5. (3) §1, §2.1, R-1 e `04-tarefas`. (4) R-6 reescrito. (5) linhas conferidas em `83b822a`; `web_push.test.ts` marcado como existente, e a migração dele e do mock de `push.handler.test.ts` declarada. Nota factual sobre o #165 em §1, **sem** alterar a decisão da Q-6 |
 
 ## Medições de pré-implementação
-- **T0 (sonda do receiver HTTPS):** a preencher. Se falhar, registrar aqui o **NÃO PROVADO** de CA-6.
+- **T0 (sonda do receiver HTTPS), 2026-12-02: PASSOU.** Sonda descartável, fora do repositório, não commitada: um servidor `https` em
+  `127.0.0.1:8443` com certificado autoassinado e o `webpush.sendNotification` da `web-push` instalada, com chaves VAPID geradas na hora e uma
+  inscrição de mentira (`p256dh` e `auth` reais). **Sem** `NODE_EXTRA_CA_CERTS`: falha com `DEPTH_ZERO_SELF_SIGNED_CERT`, e o receiver não
+  recebe nada (o controle). **Com** `NODE_EXTRA_CA_CERTS=<o certificado>`: `201`, e o receiver registra um `POST /push/abc` com 116 bytes e o cabeçalho
+  `Authorization: vapid`. Então o e2e da Fase B (CA-6) é viável, desde que o processo do app suba com `NODE_EXTRA_CA_CERTS` e o `host:porta` do receiver
+  esteja em `PUSH_ENDPOINT_HOSTS_EXTRA` (o destino que o #165 aceita). **Não medido:** que `endpointPermitido` aceite `127.0.0.1:8443` nesse arranjo (o
+  teste unitário de `web_push.test.ts` o cobre); a sonda não passou pela rota de inscrição.
+
+## O que o PR da Fase A mediu e provou (aguardando review)
+- **Vermelho antes do código:** 25 casos reprovavam, pelos motivos certos (módulo ausente; `sendNotification` chamado para revogado; `delete` que não
+  acontecia). O banco de mentira dos testes **filtra** de verdade (`tests/helpers/banco-em-memoria.ts`).
+- **Sabotagens, todas pegas (10):** sem `revoked_at is null` no destinatário (4 casos) e no envio a um usuário (4); sem checar o papel na menção, no destinatário (1)
+  e no consumidor (1); emissor sem papel (2); `delete` sem a organização (2) e com o client de sessão (3); "na dúvida envia" (1); sem `endpointPermitido` (1); envio
+  que aceita só a organização de volta (1).
+- **Banco:** `tests/invariants/push-revogacao-apaga-inscricao.test.ts` (3/3) mede a premissa do client admin: como `authenticated` (JWT do admin) o `delete`
+  apaga **0** linhas sem erro; como `service_role`, **1**.
+
+### Desvios da spec (Fase A)
+1. **`destinatariosDeMensagem` e `podeReceberMencao` não lançam:** devolvem lista vazia ou `false` e registram `push_destinatarios_indisponiveis` com o motivo
+   (falha fechada, RF-5). `assinantesAtivos` lança.
+2. **A menção sem `conversation_id` já falha fechada na Fase A** (Q-4, e a T1 pedia o ajuste de `push.handler.test.ts:98`), antes de a Fase B existir.
+3. **O CA-8 mora em `push.handler.membro-ativo.test.ts`**, arquivo novo: o `push.handler.test.ts` substitui `web_push` por mock, e o CA-8 exige o
+   `enviarPushAoUsuario` real.
+4. **A limpeza de endpoint morto filtra também a organização** (`delete().eq("id").eq("organization_id")`): a spec não pedia, e é a doutrina do client admin.
+5. **A revogação não falha se a limpeza falhar:** só registra `revogacao_nao_apagou_inscricoes_de_push`. O filtro de membro ativo é a fonte da verdade (§2.5).
+6. **Não provado nesta fase:** CA-6 (e2e com receiver HTTPS) e a visibilidade da conversa (CA-1 da Fase B, CA-2 do `agent` que não vê) são da Fase B.
 
 ## Aprovação
-- [ ] **Spec aprovada por:** (revisor), em (data) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
+- [x] **Spec aprovada por:** Sciuba, em 2026-12-01 ([review `APPROVED` do PR #159](https://github.com/itConesul/CRMPI/pull/159#pullrequestreview-6138496705), sobre `e294281`; mergeada pelo dono) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`
 - [x] **Q-1 a Q-7** respondidas e registradas acima (2026-11-30, pelo comentário do Sciuba). **A Q-6 pede uma conversa antes do merge**
