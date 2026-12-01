@@ -67,7 +67,7 @@ create index if not exists idx_contacts_company
   on public.contacts (organization_id, company_id) where company_id is not null;
 ```
 
-O `add constraint` entra com a guarda de idempotência usual do apêndice. `on delete set null (coluna)`
+O `add constraint` entra com a guarda de idempotência usual do apêndice, **`NOT VALID`** e validado à parte (como a 0245), para o `update.sh` de uma base grande não segurar lock em `contacts`. `on delete set null (coluna)`
 exige Postgres 15, que é o piso. A FK é composta porque a checagem de FK **não passa pela RLS**.
 
 **RLS** em `crm_companies`: `select` para membro da organização; `insert` e `update` para `agent`+;
@@ -120,7 +120,7 @@ o que fazer com resto 0 ou 1; vale a regra numérica (dígito 0), pois os dígit
 |---|---|---|
 | `GET /api/v1/companies?search=&cursor=&limit=` | `viewer`+ | Cursor opaco; traz a contagem de contatos |
 | `POST /api/v1/companies` | `agent`+ | `Idempotency-Key`; CNPJ repetido → 409 `company_cnpj_taken`, dizendo qual empresa o usa |
-| `GET /api/v1/companies/[id]` | `viewer`+ | Empresa, contatos e negócios dos contatos |
+| `GET /api/v1/companies/[id]` | `viewer`+ | Empresa, contatos e negócios dos contatos (até 200 de cada; `has_more_contacts` e `has_more_leads` avisam quando há mais) |
 | `PATCH /api/v1/companies/[id]` | `agent`+ | |
 | `DELETE /api/v1/companies/[id]` | `manager`+ | Contatos ficam, sem empresa |
 | `POST` e `PATCH` de contatos | como hoje | Aceitam `company_id` (nulo desvincula); de outra organização → 422 |

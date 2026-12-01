@@ -114,6 +114,12 @@ describe("isolamento entre organizações", () => {
     expect(writeCountAs(ADMIN_B, `update public.crm_companies set name = 'x' where id = '${COMPANY_A}'`)).toBe(0);
   });
 
+  it("a FK composta está validada (entrou NOT VALID e foi validada à parte)", () => {
+    expect(
+      valor(`select convalidated from pg_constraint where conname = 'contacts_company_fk' and conrelid = 'public.contacts'::regclass;`),
+    ).toBe("t");
+  });
+
   it("a FK composta recusa contato de B apontando para empresa de A", () => {
     expect(
       falhaCom(`update public.contacts set company_id = '${COMPANY_A}' where id = '${CONTACT_B}';`),
