@@ -143,6 +143,36 @@ export async function diasDesenhados(page: Page): Promise<string[]> {
 }
 
 /**
+ * Deixa o painel num mês que TENHA dia clicável, avançando uma vez se preciso.
+ *
+ * Esperar direto por um dia clicável era o defeito (#173, item 4): no fim do mês
+ * o mês em tela não tem nenhum, o `expect` estourava e o clique em "próximo
+ * mês", escrito logo abaixo, nunca rodava. Como o `e2e` é obrigatório, isso
+ * bloqueava o merge de qualquer PR em 30/11 e passava sozinho no dia 01.
+ *
+ * O sinal de que a consulta RESPONDEU é um dos dois: há dia clicável, ou
+ * "próximo mês" habilitou (o painel só o habilita quando há horário adiante).
+ * Antes da resposta os dois são falsos.
+ */
+async function irParaUmMesComDia(page: Page): Promise<void> {
+  const livre = page.locator('[data-testid^="dia-"][data-disponivel="true"]').first();
+  const seguinte = page.getByTestId("mes-seguinte");
+
+  await expect
+    .poll(async () => (await livre.count()) > 0 || (await seguinte.isEnabled()), {
+      timeout: 20_000,
+      message:
+        "o painel não ofereceu dia neste mês nem adiante — o seed da agenda não deixou " +
+        "jornada publicada, ou a consulta de horários não respondeu",
+    })
+    .toBe(true);
+
+  if ((await livre.count()) > 0) return;
+  await seguinte.click();
+  await expect(livre, "o mês seguinte devia ter dia clicável").toBeVisible({ timeout: 20_000 });
+}
+
+/**
  * Escolhe, no painel de marcação já aberto, um dia que a grade esteja
  * desenhando — e devolve a chave escolhida.
  *
@@ -164,17 +194,14 @@ export async function escolherDiaDesenhado(page: Page, dias: readonly string[]):
 
   // Até a consulta de horários responder, TODO dia nasce indisponível — uma
   // varredura feita antes disso leria "nenhum dia da semana desenhada" onde há.
-  await expect(
-    page.locator('[data-testid^="dia-"][data-disponivel="true"]').first(),
-    "nenhum dia disponível no painel — o seed da agenda não deixou jornada publicada",
-  ).toBeVisible({ timeout: 20_000 });
+  await irParaUmMesComDia(page);
 
   let candidatos = await disponiveis();
   if (candidatos.length === 0) {
     await page.getByTestId("mes-seguinte").click();
     await expect(
       page.locator('[data-testid^="dia-"][data-disponivel="true"]').first(),
-      "nem o mês seguinte oferece dia — a janela de busca do painel é de 30 dias",
+      "nem o mês seguinte oferece dia dentro da janela que o painel consulta",
     ).toBeVisible({ timeout: 20_000 });
     candidatos = await disponiveis();
   }
@@ -238,11 +265,7 @@ async function diasCheios(page: Page): Promise<string[]> {
     return chaves.filter((k) => k > hoje).sort();
   };
 
-  await expect(
-    page.locator('[data-testid^="dia-"][data-disponivel="true"]').first(),
-    "nenhum dia disponível — o seed da agenda não deixou jornada publicada, e sem " +
-      "dia clicável a coluna de horários nunca abre (o defeito ficaria invisível)",
-  ).toBeVisible({ timeout: 20_000 });
+  await irParaUmMesComDia(page);
 
   const cheios = await varrer();
   if (cheios.length > 0) return cheios;
@@ -254,7 +277,7 @@ async function diasCheios(page: Page): Promise<string[]> {
   await page.getByTestId("mes-seguinte").click();
   await expect(
     page.locator('[data-testid^="dia-"][data-disponivel="true"]').first(),
-    "nem o mês seguinte oferece dia — a janela de busca da tela é de 30 dias",
+    "nem o mês seguinte oferece dia dentro da janela que o painel consulta",
   ).toBeVisible({ timeout: 20_000 });
   return varrer();
 }
