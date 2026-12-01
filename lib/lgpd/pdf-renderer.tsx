@@ -222,6 +222,25 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           </View>
         ) : null}
 
+        {/* Empresa vinculada ao titular (#171) */}
+        {data.company ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Empresa vinculada</Text>
+            <View style={styles.row}>
+              <Text style={styles.label}>Nome:</Text>
+              <Text style={styles.value}>{data.company.name}</Text>
+            </View>
+            <View style={styles.row}>
+              <Text style={styles.label}>Razão social:</Text>
+              <Text style={styles.value}>{data.company.legal_name ?? "—"}</Text>
+            </View>
+            <View style={styles.row}>
+              <Text style={styles.label}>CNPJ:</Text>
+              <Text style={styles.value}>{data.company.cnpj ?? "—"}</Text>
+            </View>
+          </View>
+        ) : null}
+
         {/* Consents */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Consentimentos</Text>

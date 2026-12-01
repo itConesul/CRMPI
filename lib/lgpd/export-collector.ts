@@ -32,6 +32,13 @@ export interface ContactSnapshot {
   last_activity_at: string | null;
 }
 
+/** Empresa vinculada ao titular (#171). */
+export interface CompanyRow {
+  name: string;
+  legal_name: string | null;
+  cnpj: string | null;
+}
+
 export interface ConsentRow {
   scope: string;
   granted: boolean;
@@ -213,6 +220,7 @@ export interface ExportPayload {
   generated_at: string;
   no_local_footprint: boolean;
   contact: ContactSnapshot | null;
+  company?: CompanyRow | null;
   consents: ConsentRow[];
   conversations: ConversationRow[];
   messages_count_total: number;
@@ -324,11 +332,12 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   // Contact snapshot (PII intentionally retained — this report is the data
   // owner's right of access; only logs/metadata stay sanitized).
   let contact: ContactSnapshot | null = null;
+  let company: CompanyRow | null = null;
   if (contactId) {
     const { data, error } = await admin
       .from("contacts")
       .select(
-        "id, name, display_name, email, phone_number, cpf_encrypted, birthdate, is_blocked, is_anonymized, consent, tags, source, source_metadata, custom_fields, created_at, last_activity_at",
+        "id, name, display_name, email, phone_number, cpf_encrypted, birthdate, is_blocked, is_anonymized, consent, tags, source, source_metadata, custom_fields, company_id, created_at, last_activity_at",
       )
       .eq("organization_id", organizationId)
       .eq("id", contactId)
@@ -357,6 +366,21 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
         created_at: data.created_at,
         last_activity_at: data.last_activity_at ?? null,
       };
+    }
+    if (data?.company_id) {
+      const { data: empresa, error: erroEmpresa } = await admin
+        .from("crm_companies")
+        .select("name, legal_name, cnpj")
+        .eq("organization_id", organizationId)
+        .eq("id", data.company_id)
+        .maybeSingle();
+      if (erroEmpresa) {
+        logger.warn("[lgpd-export-worker] company load failed", {
+          request_id: requestId,
+          error: erroEmpresa.message,
+        });
+      }
+      company = empresa ?? null;
     }
   }
 
@@ -743,6 +767,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     generated_at: new Date().toISOString(),
     no_local_footprint: !contact && conversations.length === 0 && orders.length === 0,
     contact,
+    company,
     consents,
     conversations,
     messages_count_total,
@@ -774,6 +799,7 @@ function emptyPayload(
     generated_at: new Date().toISOString(),
     no_local_footprint: true,
     contact: null,
+    company: null,
     consents: [],
     conversations: [],
     messages_count_total: 0,

@@ -29,4 +29,4 @@
 | 2026-12-01 | cMoreiraSul | A `0246` é do #178 | A migration desta spec passa para a `0247` |
 
 ## Aprovação
-- [ ] **Aprovada por:** (nome e data) — implementação liberada
+- [x] **Aprovada por:** cMoreiraSul, 2026-12-01, em `596e4c9` (#172) — implementação liberada

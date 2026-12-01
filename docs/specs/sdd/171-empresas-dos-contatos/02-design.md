@@ -21,7 +21,10 @@
 | CNPJ da organização | `lib/schemas/settings.ts` | Texto livre; não encontrei validador de CNPJ no repo |
 | Navegação | `lib/navigation/catalogo.ts` | "Contatos" no grupo `crm` |
 
-**NÃO VERIFICADO (T0):** que invariantes de varredura reprovam tabela nova.
+**Medido na T0 (primeiro PR):** a varredura `tests/invariants/rls-completude-varredura.test.ts` reprova tabela
+tenant-aware sem prova de isolamento (reprovou `crm_companies` até a tabela entrar em `PROVA_PROPRIA`). O laço de
+policies de suporte do baseline roda antes de qualquer tabela nova, então as três policies `support_write_*` vão
+escritas à mão no apêndice. A `zona-de-perigo-apaga-so-a-propria-org` fixa a lista de raízes e foi atualizada.
 
 ## 2. Decisão de design
 
@@ -108,8 +111,9 @@ individual há uma pessoa por trás do CNPJ: por isso a Q1.
 `lib/schemas/cnpj.ts`, função pura: normaliza (tira pontuação, maiúsculas), exige 12 caracteres
 alfanuméricos + 2 dígitos, recusa sequência de um só caractere repetido e confere os dois dígitos pelo
 módulo 11, em que cada caractere vale `código ASCII − 48`. É a regra do CNPJ alfanumérico, que preserva
-o resultado dos numéricos. **A T1 confere a regra na publicação oficial da Receita Federal** antes de
-fixar os casos de teste. Grava normalizado; a tela formata.
+o resultado dos numéricos. **Conferida na T1** na publicação "CNPJ alfanumérico — Perguntas e respostas" da Receita Federal
+(pergunta 14): 12 posições com 0-9 e A-Z, valor `ASCII − 48`, módulo 11, exemplo `12.ABC.345/01DE-35`. A publicação não diz
+o que fazer com resto 0 ou 1; vale a regra numérica (dígito 0), pois os dígitos dos CNPJs existentes continuam válidos. Grava normalizado; a tela formata.
 
 ### 2.4 API
 | Rota | Papel | Notas |
