@@ -1,6 +1,6 @@
 # 02 — Design
 
-**Verificado em:** `cda7136` (2026-11-27); remetentes, produtor e consumidor reconferidos em `a28f695` (2026-11-30) · **Comando:** `git rev-parse --short HEAD`
+**Verificado em:** `cda7136` (2026-11-27); remetentes, produtor e consumidor reconferidos em `a28f695` (2026-11-30); remetentes, rota de inscrição e T3.4 reconferidos em `83b822a` (2026-12-01) · **Comando:** `git rev-parse --short HEAD`
 
 ## 1. O que existe hoje (verificado)
 
@@ -8,8 +8,8 @@
 |---|---|---|
 | Handler do push | `lib/notifications/push.handler.ts:110-166` (`webPushInboundHandler`) | Consome `message.received`, `lead.assigned`, `lead.won`, `lead.lost` e `user.mentioned`. Sem `vapidPronto()` devolve `skipped` |
 | Push de mensagem | `lib/notifications/push.handler.ts:12-68` (`handleInbound`) | Monta título = rótulo do contato, corpo = `body_preview` (mídia vira "Mídia"), ícone = avatar com URL assinada de 300 s. Envia com **`enviarPushDaOrg(row.organization_id, payload)`** |
-| Envio à organização | `lib/notifications/web_push.ts:31-73` (`enviarPushDaOrg`) | `select id, endpoint, p256dh, auth from push_subscriptions where organization_id = $1`. **Não seleciona `user_id`**, não olha papel, visibilidade nem `revoked_at` |
-| Envio a um usuário | `lib/notifications/web_push.ts:75-104` (`enviarPushAoUsuario`) | Filtra por `user_id` e **reusa** `enviarPushDaOrg`. Também não olha `revoked_at` nem papel |
+| Envio à organização | `lib/notifications/web_push.ts:32-84` (`enviarPushDaOrg`) | `select id, endpoint, p256dh, auth from push_subscriptions where organization_id = $1`. **Não seleciona `user_id`**, não olha papel, visibilidade nem `revoked_at`. Desde o #165, **confere o destino de cada linha** (`endpointPermitido`, `:56`) antes de requisitar |
+| Envio a um usuário | `lib/notifications/web_push.ts:86-115` (`enviarPushAoUsuario`) | Filtra por `user_id` e **reusa** `enviarPushDaOrg`. Também não olha `revoked_at` nem papel |
 | Corte do texto | `lib/notifications/push_payload.ts:3,31-35` (`PUSH_PAYLOAD_MAX = 140`, `truncar`) | Vale para mensagem e menção |
 | Menção: emissor | `app/api/v1/conversations/[id]/notes/route.ts:115-153` (`emitirMencoesDaNota`) | Lê `user_organizations` com `revoked_at is null` e **só `user_id`** (sem `role`); testa cada um com `mencaoAtingeUsuario`; emite `user.mentioned` com `to_user_id` e `body_preview` (140). **Único produtor** do evento |
 | Menção: consumidor | `lib/notifications/push.handler.ts:119-131` | Envia a `to_user_id`, sem checar papel nem conversa. Se não há `conversation_id`, o `href` cai na caixa de entrada (há teste: `push.handler.test.ts:98`) |
@@ -17,12 +17,14 @@
 | Evento de mensagem | `supabase/baseline.sql:23348-23380` (`fn_emit_message_event`) | Emitido no `INSERT` de `messages` **inbound e não histórico**. Sempre carrega `conversation_id` (coluna `NOT NULL`), `contact_id` e `body_preview` (280). A conversa **não** vai no payload com dono nem setor: lê-se na hora do envio |
 | Inscrição | `supabase/baseline.sql:14861-14870` (`push_subscriptions`) | `(organization_id, user_id, endpoint unique, p256dh, auth)`. `user_id` referencia `auth.users` com **`on delete cascade`**, ou seja, só some quando o **usuário** é apagado |
 | RLS da inscrição | `supabase/baseline.sql:14877-14892` | Cada pessoa só enxerga e escreve a **própria** linha, e só com papel `viewer`+ **na hora de escrever**. O envio é por `service_role` e ignora isso |
-| Rota de inscrição | `app/api/v1/notifications/push/route.ts:38-100` (`PUT`) | `requireRole("viewer")`: **qualquer membro**, inclusive `viewer`, se inscreve. `endpoint: z.string().url()` |
+| Rota de inscrição | `app/api/v1/notifications/push/route.ts:41-112` (`PUT`) | `requireRole("viewer")`: **qualquer membro**, inclusive `viewer`, se inscreve. `endpoint: z.string().url()` (`:24`) e, desde o #165, `endpointPermitido` (`:73`) |
 | Revogação de membro | `app/api/v1/team/[user_id]/revoke/route.ts:73-76` | `update user_organizations set revoked_at = …` e `audit`. **Não toca** `push_subscriptions`. E usa o client de **sessão** (`createClient`, `:39`) |
 | Quem mais toca a inscrição | `git grep push_subscriptions` | Só a rota de inscrição, `web_push.ts` e os tipos gerados. Nenhum gatilho no baseline fora da definição da tabela |
 | VAPID | `lib/env.ts:341-342`, `lib/notifications/vapid.ts:3-5`, `setup-kit/install.sh:1684-1685` | Opcional, padrão **vazio**. Sem as chaves o push **não sai** e a rota de inscrição responde 503 |
 | Visibilidade de conversa | `supabase/baseline.sql:5522` (`fn_can_view_conversation`) | Só em SQL e **usa `auth.uid()`**: como `service_role` devolve `false` para tudo (medido na spec da T3.4). Não serve a este envio |
-| Decisão de visibilidade compartilhada | **especificada e aprovada** (`docs/specs/sdd/67-t3-4-filtro-de-setor-no-servidor/`, #153 mergeado em 2026-11-27); **o código ainda não existe**: `podeVerConversa`, `carregarContexto` e `carregarAtores` são contrato, não função | É a dependência da **Fase B** (§2.1) |
+| Decisão de visibilidade compartilhada | **na `develop`** desde o #160: `lib/visibilidade/regra.ts` (`podeVerConversa`) e `lib/visibilidade/carregar.ts` (`carregarContexto`, `carregarAtores`). Spec em `docs/specs/sdd/67-t3-4-filtro-de-setor-no-servidor/` | É o que a **Fase B** usa (§2.1) |
+| Conferência de destino | `lib/notifications/endpoint-permitido.ts` (`endpointPermitido`, #165); usada na rota de inscrição e no envio. Lista fixa de serviços, mais `PUSH_ENDPOINT_HOSTS_EXTRA` (`lib/env.ts`) | Tem de **sobreviver** à troca do envio (RF-8) |
+| Testes que citam o envio atual | `lib/notifications/web_push.test.ts:3,41` importa e chama `enviarPushDaOrg`; `lib/notifications/push.handler.test.ts:16` o substitui por mock | Migram junto com a remoção da função |
 
 Para reproduzir (rode, não confie neste texto):
 ```bash
@@ -34,11 +36,15 @@ grep -nE "VAPID" lib/env.ts setup-kit/install.sh                                
 ```
 
 **Achado fora de escopo, registrado aqui para não se perder (Q-6).** A rota de inscrição valida o `endpoint` só como URL
-(`route.ts:21`). A biblioteca `web-push` 3.6.7 faz **`https.request`** com o `hostname`, a `port` e o `path` do `endpoint`
+(`route.ts:21` em `cda7136`). A biblioteca `web-push` 3.6.7 faz **`https.request`** com o `hostname`, a `port` e o `path` do `endpoint`
 (`node_modules/web-push/src/web-push-lib.js:347-369`), e o código apaga a linha se a resposta for 404 ou 410
-(`web_push.ts:62-65`). Então **qualquer membro, `viewer` inclusive, faz o servidor enviar um POST HTTPS a qualquer host e
+(`web_push.ts:62-65` em `cda7136`). Então **qualquer membro, `viewer` inclusive, faz o servidor enviar um POST HTTPS a qualquer host e
 porta**, com o corpo cifrado e os cabeçalhos VAPID. É SSRF cego e limitado a HTTPS e a instalações com push ligado. **Não é
 corrigido aqui**; a correção (aceitar só os serviços de push conhecidos) fica fora desta spec; como registrá-la é a conversa da Q-6 (o dono a trata em particular, antes do merge).
+
+**Atualização (`83b822a`, 2026-12-01).** O parágrafo acima descreve o código de `cda7136`. Depois disso o #165 entrou na
+`develop`: a rota de inscrição e o envio passaram a conferir o destino (`endpointPermitido`). Se isso encerra a Q-6 é decisão
+do dono; esta edição não a dá por encerrada.
 
 **NÃO VERIFICADO:**
 - **Nenhum push foi disparado.** Tudo acima é leitura de código e de baseline; não há VAPID neste ambiente.
@@ -56,11 +62,19 @@ corrigido aqui**; a correção (aceitar só os serviços de push conhecidos) fic
 que tornou o defeito fácil de cometer. O envio passa a receber **a lista de assinantes já decidida** (`enviarPushAosAssinantes`),
 e quem decide a lista é um módulo próprio de destinatários.
 
+**A conferência de destino do #165 vai junto (RF-8).** Hoje ela mora dentro de `enviarPushDaOrg`, a função que sai.
+`enviarPushAosAssinantes` a mantém, por linha, **no envio** (há linhas gravadas antes da regra):
+`endpointPermitido(a.endpoint, env.PUSH_ENDPOINT_HOSTS_EXTRA)`; recusada, não requisita, não apaga e registra
+`web_push_endpoint_recusado` com hostname, `organizationId` e `subscriptionId`. É por causa desse log que a função recebe o
+`organizationId` **junto da lista**. `enviarPushAoUsuario` passa a chamá-la direto, sem o client montado à mão de hoje.
+
 ### 2.1 Duas fases, dois PRs (Q-2)
-- **Fase A, sem dependência da T3.4:** **membro ativo**. Fecha o D3 (revogado) e dá o papel a quem precisa (a menção exige
-  `agent`+). Pode ser mergeada **antes** de a T3.4 existir.
-- **Fase B, depois do código da T3.4:** **visibilidade da conversa**. Fecha o D1 e a parte conversa do D2. Usa
-  `carregarContexto`, `carregarAtores` e `podeVerConversa`. Se o contrato da T3.4 mudar ao ser implementado, só a Fase B muda.
+- **Fase A, sem usar a visibilidade:** **membro ativo**. Fecha o D3 (revogado) e dá o papel a quem precisa (a menção exige
+  `agent`+). Fecha o defeito sem depender de mais nada.
+- **Fase B, sobre o código da T3.4 (já na `develop`, #160):** **visibilidade da conversa**. Fecha o D1 e a parte conversa do D2. Usa
+  `carregarContexto(db, organizationId)`, `carregarAtores(db, organizationId, userIds)` e
+  `podeVerConversa(ator, contexto, { assignedToUserId, departmentId })`. `carregarContexto` **lança** em erro ou linha ausente:
+  o chamador captura e não envia (RF-5).
 
 A divisão importa porque o D3 é um defeito real **hoje**, que não precisa esperar a decisão de visibilidade.
 
@@ -127,8 +141,8 @@ Os **nomes são proposta**; os arquivos são **a criar** ou **a alterar** (marca
 // lib/notifications/web_push.ts (a alterar): some o envio "à organização"
 export type Assinante = { id: string; userId: string; endpoint: string; p256dh: string; auth: string };
 export async function enviarPushAosAssinantes(
-  assinantes: readonly Assinante[], payload: PushPayload, admin?: AdminLike,
-): Promise<{ sent: number; gone: number }>;      // nenhuma função aceita só o organizationId
+  organizationId: string, assinantes: readonly Assinante[], payload: PushPayload, admin?: AdminLike,
+): Promise<{ sent: number; gone: number }>;      // nenhuma função aceita SÓ o organizationId; confere o destino (RF-8)
 
 // lib/notifications/destinatarios.ts (a criar) — recebe o client por parâmetro
 export async function assinantesAtivos(
@@ -163,6 +177,7 @@ export async function podeReceberMencao(
 | RF-5 | §2.3 (últimas linhas); §2.6 |
 | RF-6 | §2.2 passo 3 (a decisão é a compartilhada, sem regra nova) |
 | RF-7 | §2.5 |
+| RF-8 | §2 (conferência de destino); §3 |
 | RNF-1 | §2.2 (leituras em lote, uma vez por evento) |
 | RNF-2 | §3 (`PushPayload` não muda) |
 
@@ -184,9 +199,9 @@ export async function podeReceberMencao(
 ## 7. Riscos
 | # | Risco | Mitigação |
 |---|---|---|
-| R-1 | A Fase B depende do contrato da T3.4: a spec foi **aprovada e mergeada em 2026-11-27** (#153), mas o **código da T3.4 ainda não existe** (`podeVerConversa` etc. só estão especificados) | A Fase A não depende; se o contrato mudar ao ser implementado, só a Fase B muda |
+| R-1 | A Fase B depende de `lib/visibilidade/` (T3.4, na `develop` desde o #160): mudança de assinatura ou de regra ali muda quem recebe | A decisão é a compartilhada (RF-6); o CA-1 fixa o conjunto esperado e reprova se ele mudar |
 | R-2 | Quem hoje recebe push de conversa que **não vê** deixa de receber (inclusive um `agent` em modo `own` com a configuração de hoje, sem o isolamento por setor ligado) | É a correção pretendida e **muda o que o operador percebe**: vai em fragmento de `.changes/` (Q-5) |
 | R-3 | Latência do handler por evento (três leituras mais as inscrições) | RNF-1: leituras em lote, uma vez por evento. **Não medido em volume** |
 | R-4 | Quem for reativado perde as inscrições e não percebe | Texto do fragmento e da tela de reativação; reassinar é uma ação do navegador (Q-3) |
 | R-5 | O emissor da menção deixa de avisar um `agent` que, por engano, perdeu papel | Fail-closed é a intenção; o log do consumidor mostra o motivo |
-| R-6 | Ninguém ser avisado de mensagem **sem dono** em modo `own` | É o comportamento da regra (RF-6): `fn_can_view_conversation` devolve `true` a `viewer`, `manager` e `admin` em **qualquer** `visibility_mode`; num `agent` que não é dono, `own` nega e `own_and_unassigned` só libera conversa sem dono. Então conversa **sem dono** em `own` é visível a `viewer`, `manager` e `admin` (e a quem for platform admin), **não** só a `manager`+, e o `viewer` **recebe** o push dela, com texto e nome do contato (com o interruptor de setor ligado, só se a conversa não tem setor ou é de um setor dele). Se o dono do produto quiser outra regra, é decisão de produto, fora desta spec |
+| R-6 | Ninguém ser avisado de mensagem **sem dono** em modo `own` | É o comportamento da regra (RF-6): `fn_can_view_conversation` devolve `true` a `viewer`, `manager` e `admin` em **qualquer** `visibility_mode`; num `agent` que não é dono, `own` nega e `own_and_unassigned` só libera conversa sem dono. Então conversa **sem dono** em `own` é visível a `viewer`, `manager` e `admin`, **não** só a `manager`+, e o `viewer` **recebe** o push dela, com texto e nome do contato (com o interruptor de setor ligado, só se a conversa não tem setor ou é de um setor dele). **Platform admin:** o SQL o libera, e `lib/visibilidade/regra.ts` **não tem esse ator**, por limite declarado no próprio arquivo. O push decide pelo papel do vínculo ativo na organização; a diferença é para o lado restritivo (pode deixar de avisar quem o banco deixaria ver). Se o dono do produto quiser outra regra, é decisão de produto, fora desta spec |

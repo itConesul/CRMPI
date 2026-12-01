@@ -3,7 +3,7 @@
 **Issue:** #120 — https://github.com/itConesul/CRMPI/issues/120 (menção em nota interna), **e** a pergunta P-A da T3.2 da #67 — https://github.com/itConesul/CRMPI/issues/67 (push de `message.received`), decidida como **tarefa própria e com prioridade, antes da T3.5** (Q-5 do [review do PR #153](https://github.com/itConesul/CRMPI/pull/153#pullrequestreview-6092298009), registrada em `docs/specs/sdd/67-t3-4-filtro-de-setor-no-servidor/05-revisao.md`)
 **Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** cMoreiraSul (com Claude)
-**Medido em:** `cda7136` (2026-11-27); referências conferidas de novo em `a28f695` (develop, 2026-11-30)
+**Medido em:** `cda7136` (2026-11-27); referências conferidas de novo em `a28f695` (develop, 2026-11-30) e, nos remetentes, na rota de inscrição e na T3.4, em `83b822a` (develop, 2026-12-01)
 
 ## Resumo
 O push de **mensagem recebida** vai a **todo assinante da organização**, de qualquer papel e departamento, com o texto da
