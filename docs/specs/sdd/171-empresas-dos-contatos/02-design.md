@@ -22,7 +22,13 @@
 | CNPJ da organização | `lib/schemas/settings.ts` | Texto livre; não encontrei validador de CNPJ no repo |
 | Navegação | `lib/navigation/catalogo.ts` | "Contatos" no grupo `crm` |
 
-**NÃO VERIFICADO (T0):** que invariantes de varredura reprovam tabela nova; como o gatilho de anonimização e `redact-cascade` zeram colunas do contato (para incluir as de endereço); quem mais lê `contacts` por lista fixa de colunas.
+**Medido na T0 (primeiro PR):** a varredura `tests/invariants/rls-completude-varredura.test.ts` reprova tabela
+tenant-aware sem prova de isolamento (reprovou `crm_companies` até a tabela entrar em `PROVA_PROPRIA`). O laço de
+policies de suporte do baseline roda antes de qualquer tabela nova, então as três policies `support_write_*` vão
+escritas à mão no apêndice. A `zona-de-perigo-apaga-so-a-propria-org` fixa a lista de raízes e foi atualizada.
+
+**NÃO VERIFICADO (T9, endereço e inscrições):** como o gatilho de anonimização e `redact-cascade` zeram colunas do
+contato (para incluir as de endereço); quem mais lê `contacts` por lista fixa de colunas.
 
 ## 2. Decisão de design
 
@@ -32,9 +38,16 @@
 pessoa troca de empresa, os negócios antigos passam a aparecer na empresa nova.
 
 ### 2.2 Banco
-Duas migrations, cada uma com apêndice no `baseline.sql` e linha no `MANIFEST.md`:
-`<ts>_0247_empresas_dos_contatos.sql` no primeiro PR (a `0246` é do #178; confirmar na hora) e a do aviso
-da Q7 no segundo PR, com o número do momento.
+Três migrations, cada uma com apêndice no `baseline.sql` e linha no `MANIFEST.md`:
+
+1. `<ts>_0247_empresas_dos_contatos.sql`: a tabela, `contacts.company_id`, as policies e a anonimização e a mescla da
+   empresa. **Já está na `develop` (#182).**
+2. **`0248`, a do endereço e das inscrições (RF-7, RF-8), no PR seguinte.** É uma migration **nova**: a `0247` já foi
+   aplicada e **não se edita**; o que ela não tem se corrige para a frente, com a `0248` e o apêndice idempotente no
+   baseline (`add column if not exists`). O número é o próximo livre na hora (hoje, `0248`; `ls supabase/migrations`).
+3. A do aviso da Q7, depois, com o número do momento.
+
+O que o resto desta seção diz das colunas de endereço e das inscrições é o conteúdo da `0248`, e não da `0247`.
 
 ```sql
 create table if not exists public.crm_companies (
@@ -144,8 +157,9 @@ individual há uma pessoa por trás do CNPJ: por isso a Q1.
 `lib/schemas/cnpj.ts`, função pura: normaliza (tira pontuação, maiúsculas), exige 12 caracteres
 alfanuméricos + 2 dígitos, recusa sequência de um só caractere repetido e confere os dois dígitos pelo
 módulo 11, em que cada caractere vale `código ASCII − 48`. É a regra do CNPJ alfanumérico, que preserva
-o resultado dos numéricos. **A T1 confere a regra na publicação oficial da Receita Federal** antes de
-fixar os casos de teste. Grava normalizado; a tela formata.
+o resultado dos numéricos. **Conferida na T1** na publicação "CNPJ alfanumérico — Perguntas e respostas" da Receita Federal
+(pergunta 14): 12 posições com 0-9 e A-Z, valor `ASCII − 48`, módulo 11, exemplo `12.ABC.345/01DE-35`. A publicação não diz
+o que fazer com resto 0 ou 1; vale a regra numérica (dígito 0), pois os dígitos dos CNPJs existentes continuam válidos. Grava normalizado; a tela formata.
 
 ### 2.4 API
 | Rota | Papel | Notas |

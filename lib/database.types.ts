@@ -3172,6 +3172,7 @@ export type Database = {
           birthdate: string | null
           blocked_at: string | null
           blocked_reason: string | null
+          company_id: string | null
           consent: Json
           cpf_encrypted: string | null
           custom_fields: Json
@@ -3209,6 +3210,7 @@ export type Database = {
           birthdate?: string | null
           blocked_at?: string | null
           blocked_reason?: string | null
+          company_id?: string | null
           consent?: Json
           cpf_encrypted?: string | null
           custom_fields?: Json
@@ -3246,6 +3248,7 @@ export type Database = {
           birthdate?: string | null
           blocked_at?: string | null
           blocked_reason?: string | null
+          company_id?: string | null
           consent?: Json
           cpf_encrypted?: string | null
           custom_fields?: Json
@@ -3275,6 +3278,13 @@ export type Database = {
           wa_lid?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "contacts_company_fk"
+            columns: ["organization_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "crm_companies"
+            referencedColumns: ["organization_id", "id"]
+          },
           {
             foreignKeyName: "contacts_is_merged_into_fkey"
             columns: ["is_merged_into"]
@@ -3554,6 +3564,59 @@ export type Database = {
           },
           {
             foreignKeyName: "conversations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_companies: {
+        Row: {
+          cnpj: string | null
+          created_at: string
+          created_by_user_id: string | null
+          email: string | null
+          id: string
+          legal_name: string | null
+          name: string
+          notes: string | null
+          organization_id: string
+          phone: string | null
+          updated_at: string
+          website: string | null
+        }
+        Insert: {
+          cnpj?: string | null
+          created_at?: string
+          created_by_user_id?: string | null
+          email?: string | null
+          id?: string
+          legal_name?: string | null
+          name: string
+          notes?: string | null
+          organization_id: string
+          phone?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          cnpj?: string | null
+          created_at?: string
+          created_by_user_id?: string | null
+          email?: string | null
+          id?: string
+          legal_name?: string | null
+          name?: string
+          notes?: string | null
+          organization_id?: string
+          phone?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_companies_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"

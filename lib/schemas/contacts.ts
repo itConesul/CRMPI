@@ -63,6 +63,8 @@ export const contactCreateSchema = z.object({
   source_metadata: z.record(z.string(), z.unknown()).optional(),
   consent: z.record(z.string(), z.unknown()).optional(),
   custom_fields: customFieldsSchema.optional(),
+  /** Empresa do contato (#171). `null` desvincula; a FK recusa empresa de outra organização. */
+  company_id: z.string().uuid().nullable().optional(),
 });
 export type ContactCreate = z.infer<typeof contactCreateSchema>;
 

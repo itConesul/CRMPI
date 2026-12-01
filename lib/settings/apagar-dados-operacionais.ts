@@ -53,7 +53,8 @@ export type TabelaOperacional =
   | "calendar_appointments"
   | "orders"
   | "crm_leads"
-  | "contacts";
+  | "contacts"
+  | "crm_companies";
 
 /**
  * A ordem é a do apagamento e é significativa: quem tem FK RESTRICT para
@@ -66,7 +67,8 @@ export const RAIZES_DO_APAGAMENTO: readonly Raiz[] = [
   { tabela: "calendar_appointments", porque: "FK RESTRICT para contacts" },
   { tabela: "orders", porque: "FK SET NULL para contacts; ninguém a referencia" },
   { tabela: "crm_leads", porque: "FK SET NULL para contacts" },
-  { tabela: "contacts", porque: "a raiz do grafo — sempre por último" },
+  { tabela: "contacts", porque: "a raiz do grafo de atendimento" },
+  { tabela: "crm_companies", porque: "depois dos contatos que apontam para ela; sozinha, só desfaria o vínculo (#171)" },
 ] as const;
 
 export type ContagensApagadas = Record<TabelaOperacional, number>;
@@ -89,6 +91,7 @@ function contagensZeradas(): ContagensApagadas {
     orders: 0,
     crm_leads: 0,
     contacts: 0,
+    crm_companies: 0,
   };
 }
 

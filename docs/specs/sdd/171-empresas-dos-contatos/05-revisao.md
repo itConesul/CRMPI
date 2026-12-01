@@ -29,6 +29,7 @@
 | 2026-12-01 | cMoreiraSul | O aviso da Q7 não tem destino no catálogo de `lib/ai/inbox-destino.ts` | Exigido em §2.2, com prova (T8) |
 | 2026-12-01 | cMoreiraSul | O aviso chegaria antes da tela | A Q7 passou para o segundo PR |
 | 2026-12-01 | cMoreiraSul | A `0246` é do #178 | A migration desta spec passa para a `0247` |
+| 2026-12-01 | Sciuba | O #188 entrou em conflito com o #182: a `0247` (empresas) já está na `develop` e não se edita | O endereço e as inscrições (Q8) passam a uma migration nova, a `0248` (T9 a T12); T0 a T3 e T6 ficam `[x]` pelo que o #182 entregou |
 
 ## Aprovação
-- [ ] **Aprovada por:** (nome e data) — implementação liberada
+- [x] **Aprovada por:** cMoreiraSul, 2026-12-01, em `596e4c9` (#172) — implementação liberada

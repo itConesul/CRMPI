@@ -31,7 +31,7 @@ import { contactListQuerySchema } from "@/lib/schemas";
 type SB = SupabaseClient;
 
 const SELECT_COLS =
-  "id, organization_id, name, display_name, email, email_normalized, phone_number, cpf_hash, birthdate, is_blocked, blocked_reason, is_anonymized, anonymized_at, is_merged_into, merged_at, consent, tags, source, source_metadata, custom_fields, created_at, updated_at, last_activity_at";
+  "id, organization_id, name, display_name, email, email_normalized, phone_number, cpf_hash, birthdate, is_blocked, blocked_reason, is_anonymized, anonymized_at, is_merged_into, merged_at, consent, tags, source, source_metadata, custom_fields, company_id, created_at, updated_at, last_activity_at";
 
 interface CursorPayload {
   sort: string | null;
@@ -361,6 +361,22 @@ export async function getContactHandler(
 // create
 // ---------------------------------------------------------------------------
 
+/**
+ * A FK composta `contacts_company_fk` recusa empresa que não existe NESTA organização. Quem decide é o
+ * banco (a checagem de FK não passa pela RLS); aqui só se traduz para 422.
+ */
+function throwSeEmpresaInexistente(err: { code?: string; message: string }, ctx: HandlerCtx): void {
+  if (err.code === "23503" && err.message.includes("contacts_company_fk")) {
+    throw new ApiError(
+      422,
+      "validation_failed",
+      undefined,
+      ctx.requestId,
+      traduzir("Empresa não encontrada.", ctx.idioma ?? "pt-BR"),
+    );
+  }
+}
+
 export interface CreateContactResult {
   contact: Contact;
   action: "created";
@@ -385,6 +401,8 @@ export async function createContactHandler(
     source_metadata: input.source_metadata ?? {},
     custom_fields: input.custom_fields ?? {},
     consent: input.consent ?? {},
+    // Só entra quando informado: um envio sem empresa não depende da coluna.
+    ...(input.company_id ? { company_id: input.company_id } : {}),
   };
 
   if (input.cpf) {
@@ -400,6 +418,7 @@ export async function createContactHandler(
     .single();
 
   if (insErr) {
+    throwSeEmpresaInexistente(insErr, ctx);
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, insErr.message);
   }
 
@@ -466,7 +485,7 @@ export async function patchContactHandler(
     // patch dele passou a ser MERGE (ver abaixo), e merge precisa do estado
     // anterior.
     .select(
-      "id, organization_id, is_anonymized, tags, email, phone_number, name, display_name, consent, custom_fields",
+      "id, organization_id, is_anonymized, tags, email, phone_number, name, display_name, consent, custom_fields, company_id",
     )
     .eq("organization_id", ctx.organization_id)
     .eq("id", contactId)
@@ -509,6 +528,7 @@ export async function patchContactHandler(
     patch.phone_number = input.phone_number ? canonicalPhoneBR(input.phone_number) : input.phone_number;
   }
   if (input.birthdate !== undefined) patch.birthdate = input.birthdate;
+  if (input.company_id !== undefined) patch.company_id = input.company_id;
   if (input.tags !== undefined) patch.tags = input.tags;
   if (input.source !== undefined) patch.source = input.source;
   if (input.source_metadata !== undefined) patch.source_metadata = input.source_metadata;
@@ -564,6 +584,7 @@ export async function patchContactHandler(
     .maybeSingle();
 
   if (updErr) {
+    throwSeEmpresaInexistente(updErr, ctx);
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, updErr.message);
   }
   if (!updated) {
@@ -595,7 +616,7 @@ export async function patchContactHandler(
    */
   const antes = existing as Record<string, unknown>;
   const sensiveis: Record<string, unknown> = {};
-  for (const campo of ["email", "phone_number", "name", "display_name"]) {
+  for (const campo of ["email", "phone_number", "name", "display_name", "company_id"]) {
     if (patch[campo] !== undefined && patch[campo] !== antes[campo]) {
       sensiveis[`old_${campo}`] = antes[campo] ?? null;
       sensiveis[`new_${campo}`] = patch[campo] ?? null;
