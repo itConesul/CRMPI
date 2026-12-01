@@ -46,8 +46,66 @@ https://github.com/itConesul/CRMPI/pull/158#issuecomment-7282705379 (2026-11-30,
   `authenticated` que não vê a conversa; conversa de outra organização é recusada; apagar a conversa deixa a atividade com
   `conversation_id` nulo e a organização intacta. **Não mediu**: o tempo do índice em volume e o modo update. Por leitura, ele
   classificou `followup_scheduled`, `send_vetoed`, `promise_unowned`, `next_action_*` e `note`; **os demais tipos ninguém olhou**.
-- **T0:** a preencher (payload dos tipos que ninguém leu; o chamador de `schedule-followup`; quem escreve `followup_cancelled`;
-  contagem por situação de origem no banco de desenvolvimento; emissores que não chamam `registraFalhaDeAtividade`). **Ambiente de desenvolvimento, nunca proporção de produção.**
+- **T0, feita no PR do banco (medida em `23bcbb8`, 2026-11-30; leitura de código e consultas só de leitura).**
+  - **Tipos que ninguém leu, o que gravam** (emissores de produção): `lead_cooled`/`lead_reactivated` (`risk-worker.ts`),
+    `reactivation_accepted`/`_dismissed` (`leads/[id]/reactivation/route.ts`), `reactivation_expired` (`reactivation.ts`) e
+    `followup_paused`/`_resumed`/`_snoozed`/`_step_skipped` (`followup/intervencao.ts`) gravam **rótulo fixo e ids**
+    (`enrollment_id`, `proposta_id`, datas). `consent_declined` (`webhooks/in`) grava a resposta do **formulário** (`raw_answer`) e
+    `lead_disqualified`/`lead_needs_review` o **motivo da triagem inicial**: dado de formulário, **não conversa de WhatsApp**.
+    `agent_move_corrected` grava rótulo fixo e etapas. **Nenhum carrega texto de conversa. A lista dos oito não cresce.**
+  - **Achado, para o dono decidir (não entra sozinho):** `lead_created` (`lib/leads/nascimento-do-lead.ts:242`) grava
+    `source_id = conversationId`, `source_module = "canal.ingest"` e `payload.conversation_id`, com `reason` fixo
+    ("primeira mensagem recebida no WhatsApp"). Ele **aponta uma conversa, sem texto dela**. A Q-3 fixou os oito tipos; ele fica
+    **fora**, e entrar seria um nono tipo (e o backfill dele, pela origem 1, já funcionaria).
+  - **`followup_cancelled` (pendência conhecida): agora se sabe quem escreve.** Dois escritores, ambos por `cancelaRetornoNoCrm`:
+    a rota `ai/followups/promises/[id]/cancel` (uma **pessoa**) e a ferramenta MCP de retenção (`lib/mcp/tools/retencao.ts:271`,
+    o **modelo**). O `reason` é o texto livre do `motivo`. Segue **fora** dos oito e como pendência.
+  - **NÃO LIDOS:** `stage_changed`, `appointment_*`, `demand_closed`, e o `payload` de `lead_edited`. Não são conversacionais pelo
+    emissor (CRM e agenda), mas esta T0 **não** leu o que cada um grava.
+  - **Chamador de `schedule-followup`:** `inbound-turn.ts:3029`, dentro de `executarTurnoDoAgente` (começa em `:1506`), onde
+    `input.conversationId` **está no escopo**, o mesmo do `ai_turn`. O sexto emissor consegue gravar a conversa (PR do código).
+  - **`registraFalhaDeAtividade`: nenhum dos emissores o chama** (0 ocorrências nos 8 arquivos: os 6 emissores, `activity-emitter.ts`
+    e `agent-activity.ts`). O R-2 se confirma, e a T6 (PR do código) liga o helper onde faltar.
+  - **Contagem por situação de origem, dos oito tipos** (consulta da T3.2 (iv) com `followup_scheduled` acrescentado;
+    `begin read only` + `rollback`; **ambiente de desenvolvimento, nunca proporção de produção**): no banco de dev, 12 atividades
+    no total, **6 conversacionais, todas com origem** (`conversation_claimed` 2, `handoff_resolved` 2, `handoff_triggered` 1) e
+    `followup_scheduled` 1 sem origem (com `source_id`, ou seja, do caminho do CRM). **Zero `ai_turn`**, então as situações do
+    `ai_turn` do CA-1 são sintéticas. No `deskcomm-fresh`: 1 atividade, `handoff_triggered` com origem.
+
+## O que este PR do banco mediu e provou (T1 a T3)
+- **Vermelho antes do código:** o invariante `atividade-diz-a-conversa` foi commitado **antes** da migration e reprovou 28 de 29 casos,
+  todos pelo único motivo esperado (o apêndice da 0245 não existia); a semente passou, então os cenários são válidos.
+- **Verde com o baseline em install e update**, ambos com `ON_ERROR_STOP=1`: 29 testes.
+- **8 sabotagens, todas pegas** (cada uma aplicada só ao apêndice do `baseline.sql`): (1) sem o `case when <regex>` antes do cast, 27 reprovam;
+  (2) sem a conferência de organização no 1º `UPDATE`, 27 reprovam (a FK recusa e o backfill inteiro cai); (3) o 3º `UPDATE` vira
+  "a conversa mais recente da organização", reprovam exatamente os 2 casos do `ai_turn`; (4) sem `where conversation_id is null`,
+  reprova a linha já preenchida; (5) FK **simples** no lugar da composta, reprovam os 3 casos de organização; (6) o **gatilho** do
+  `#158` no lugar da FK, reprovam os 2 casos de regressão da transferência (é o defeito que o revisor mediu, e o teste reprova por ele);
+  (7) `set null` sem a lista de colunas e (8) `cascade`, reprovam o do `delete from conversations`. **A primeira rodada das
+  sabotagens 7 e 8 passou por defeito do meu script** (trocou a ocorrência num comentário, não no SQL); foi corrigida e refeita.
+- **Tipos:** `lib/database.types.ts` ganha 10 linhas (3 colunas e a relação composta). A saída do CLI fixado (2.122.0, contra um `pg15`
+  com o baseline) foi usada como **referência**, mas regenerar o arquivo inteiro gera **17.850 linhas de diferença** só de formatação e
+  ordem (o arquivo do repo não segue a saída desse CLI), então só os trechos da tabela foram transplantados, no estilo do arquivo.
+
+## Desvios da spec (cada um escolhido, nenhum silencioso)
+1. **A FK entra `NOT VALID` e é validada em seguida, em comandos separados** (o padrão da T4a), e não num bloco único. A spec previa um
+   bloco `do` só; o `add constraint` comum varre a tabela segurando um lock que bloqueia escrita em `conversations`, que tem escrita a
+   cada mensagem. A coluna nasce toda nula, então não há dado a reprovar. O ganho vale quando cada comando é uma transação própria
+   (`psql -f`, o caso do `install.sh`/`update.sh`); num runner que envolva tudo em uma transação, não é "sem bloqueio" (**não medido**).
+2. **O apêndice está no fim do `baseline.sql`, depois do bloco da varredura de `anon`**, como as migrations 0241 a 0244, e não acima dela
+   (`02-design.md` §2.6 dizia acima). A varredura só importa para **função** criada depois dela, e a 0245 não cria nenhuma; o teste
+   `varredura-anon-e-o-ultimo-bloco` segue verde.
+3. **O CA-7 (lista do SQL igual a `ATIVIDADES_DE_CONVERSA`)** não está neste PR: a constante nasce na T4, no PR do código. O backfill já usa
+   os oito tipos no SQL.
+4. **O CA-8 aparece como teste**, além da revisão do diff: o invariante afirma que o bloco não contém função, gatilho, policy, grant,
+   `security definer` nem `CHECK`.
+
+## O que NÃO está provado
+- **O custo, em volume, do índice único novo em `conversations`**, do índice parcial e do backfill. Nada foi medido além de um banco
+  de dev com 12 atividades; o **modo update com a tabela grande** também não.
+- **O comportamento do lock** do `NOT VALID` + `VALIDATE` numa instalação com tráfego.
+- **A proporção real de atividades conversacionais sem origem** (T3.2 (iv)): exige instalação real.
+- **Que os seis emissores gravem a conversa**: é o PR do código (T4 a T6).
 
 ## Aprovação
 - [ ] **Spec aprovada por:** (revisor), em (data) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`

@@ -3566,6 +3566,7 @@ export type Database = {
           actor_agent_id: string | null
           actor_kind: string | null
           contact_id: string | null
+          conversation_id: string | null
           created_at: string
           evidence: Json | null
           id: string
@@ -3584,6 +3585,7 @@ export type Database = {
           actor_agent_id?: string | null
           actor_kind?: string | null
           contact_id?: string | null
+          conversation_id?: string | null
           created_at?: string
           evidence?: Json | null
           id?: string
@@ -3602,6 +3604,7 @@ export type Database = {
           actor_agent_id?: string | null
           actor_kind?: string | null
           contact_id?: string | null
+          conversation_id?: string | null
           created_at?: string
           evidence?: Json | null
           id?: string
@@ -3630,6 +3633,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "contacts"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_lead_activities_conversation_fkey"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
           },
           {
             foreignKeyName: "crm_lead_activities_lead_id_fkey"
