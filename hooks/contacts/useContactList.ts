@@ -1,5 +1,5 @@
 "use client";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { ContactOrderBy } from "@/lib/schemas/contacts";
@@ -22,6 +22,10 @@ export interface ContactListFilters {
 export function useContactList(filters: ContactListFilters) {
   return useInfiniteQuery({
     queryKey: ["contacts", filters],
+    // A lista anterior fica na tela enquanto a nova busca carrega. Sem isto, trocar o termo (ou a ordem, o filtro)
+    // mudava a chave, `isLoading` voltava a ser verdadeiro e a tela trocava a tabela pelo Skeleton: o diálogo de
+    // exclusão, que mora dentro da tabela, desmontava junto e sumia sozinho (#142).
+    placeholderData: keepPreviousData,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const qs = new URLSearchParams();
