@@ -607,6 +607,7 @@ jobs:
         nota-mencao.spec.ts
         contato-excluir-so-manager.spec.ts
         modo-espiao.spec.ts
+        push-so-para-quem-pode-ver.spec.ts
 
       FORA_DO_CI: >-
         vps-fresh-onboarding.spec.ts
