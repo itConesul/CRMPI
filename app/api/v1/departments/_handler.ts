@@ -13,7 +13,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { DepartmentCreate, DepartmentPatch } from "@/lib/schemas/departments";
+import type { DepartmentCreate, DepartmentPatch, DepartmentReassign } from "@/lib/schemas/departments";
 
 export interface DepartmentCtx {
   organizationId: string;
@@ -150,6 +150,65 @@ async function contarVinculosDoSetor(supabase: SupabaseClient, ctx: DepartmentCt
     .eq("department_id", id);
   if (error) throw interno(ctx, error.message);
   return count ?? 0;
+}
+
+/**
+ * Move TODAS as conversas do setor para outro setor da mesma organização, ou para "sem setor". É o ato explícito que
+ * N1 e RF-13 exigem antes de apagar um setor com conversas: nada aqui acontece em silêncio.
+ * Um `update` só, com a contagem pedida ao banco (`count: "exact"`), e o audit só depois de o banco confirmar.
+ * `conversations` é lida e escrita com o client de sessão criado neste arquivo (ver `contarConversasDoSetor`).
+ */
+export async function reassignDepartmentHandler(
+  supabase: SupabaseClient,
+  ctx: DepartmentCtx,
+  id: string,
+  input: DepartmentReassign,
+): Promise<{ moved: number; to_department_id: string | null }> {
+  const { data: origem, error: erroOrigem } = await supabase
+    .from("departments")
+    .select("id")
+    .eq("organization_id", ctx.organizationId)
+    .eq("id", id)
+    .maybeSingle();
+  if (erroOrigem) throw interno(ctx, erroOrigem.message);
+  if (!origem) throw naoEncontrado(ctx);
+
+  const destino = input.to_department_id ?? null;
+  if (destino !== null) {
+    if (destino === id) {
+      throw new ApiError(422, "validation_failed", undefined, ctx.requestId, msg(ctx, "O setor de destino é o próprio setor."));
+    }
+    const { data: existe, error: erroDestino } = await supabase
+      .from("departments")
+      .select("id")
+      .eq("organization_id", ctx.organizationId)
+      .eq("id", destino)
+      .maybeSingle();
+    if (erroDestino) throw interno(ctx, erroDestino.message);
+    if (!existe) {
+      throw new ApiError(422, "validation_failed", undefined, ctx.requestId, msg(ctx, "Setor de destino não encontrado."));
+    }
+  }
+
+  const conversas = await createClient();
+  const { count, error } = await conversas
+    .from("conversations")
+    .update({ department_id: destino }, { count: "exact" })
+    .eq("organization_id", ctx.organizationId)
+    .eq("department_id", id);
+  if (error) throw interno(ctx, error.message);
+  const movidas = count ?? 0;
+
+  await audit({
+    action: "department.conversations_reassigned",
+    actorUserId: ctx.userId,
+    organizationId: ctx.organizationId,
+    resourceType: "department",
+    resourceId: id,
+    requestId: ctx.requestId,
+    metadata: { from_department_id: id, to_department_id: destino, conversations: movidas },
+  });
+  return { moved: movidas, to_department_id: destino };
 }
 
 /**
