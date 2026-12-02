@@ -30,6 +30,8 @@
 | RF-6 | Sessão de suporte somente leitura é recusada nas rotas de escrita (`requireSupportWrite`) | unit | `app/api/v1/companies/route.test.ts` | — |
 
 ## Prova pela tela
+**Executada no PR 3 (T7):** `tests/e2e/empresas.spec.ts` (J25 em `docs/testing/user-journey-map.md`) cobre o cadastro, o CNPJ repetido e inválido, a página com endereço e inscrições, o campo Empresa com cadastro na hora, os dois contatos e os dois negócios (CA-1), a anonimização com o aviso na Central e o papel (agent não exclui). Ela roda no CI (parte 3); o resultado entra em J25 só depois de um CI verde.
+
 Ambiente fresco estilo VPS (`docs/testing/user-journey-map.md`), envs opcionais ausentes: cadastrar
 empresa sem CNPJ e com endereço e inscrições, vincular dois contatos (um deles cadastrando a empresa pelo próprio diálogo), abrir a
 página da empresa, tentar CNPJ repetido, e anonimizar um contato vinculado e chegar à empresa pelo aviso
