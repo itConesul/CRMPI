@@ -7624,6 +7624,7 @@ export const DICIONARIO: Traducoes = {
   "Este CNPJ já é usado pela empresa": { es: "Este CNPJ ya lo usa la empresa" },
   "Este CNPJ já está cadastrado.": { es: "Este CNPJ ya está registrado." },
   "Setor não encontrado.": { es: "Sector no encontrado." },
+  "Esta Idempotency-Key já foi usada com outro corpo.": { es: "Esta Idempotency-Key ya se usó con otro cuerpo." },
   "Já existe um setor com este nome.": { es: "Ya existe un sector con este nombre." },
   "O setor tem conversas. Reatribua as conversas antes de apagá-lo.": { es: "El sector tiene conversaciones. Reasigna las conversaciones antes de eliminarlo." },
   "Dê um nome ao material (2 a 120 caracteres).": { es: "Ponle un nombre al material (2 a 120 caracteres)." },
