@@ -221,7 +221,7 @@
       "col": 9,
       "type": "service",
       "label": "Regra B no transfer (T5c-2)",
-      "sublabel": "agent só transfere para membro do setor da conversa; manager e admin, para qualquer um; sem setor e interruptor desligado liberam; falha fechada; a trava no banco é da T4b"
+      "sublabel": "agent só transfere para membro do setor da conversa ou para manager/admin; manager e admin transferem para qualquer um; sem setor e interruptor desligado liberam; falha fechada; a trava no banco é da T4b"
     },
     {
       "id": "vinculos",

@@ -12,7 +12,12 @@ import { decidirTransferenciaEntreSetores as decidir } from "./transferencia-ent
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
 const B = "bbbbbbbb-0000-4000-8000-000000000002";
 
-const base = { setorLigado: true, setorDaConversa: A as string | null, setoresDoDestino: [A] as readonly string[] };
+const base = {
+  setorLigado: true,
+  setorDaConversa: A as string | null,
+  setoresDoDestino: [A] as readonly string[],
+  papelDoDestino: "agent" as Role,
+};
 
 describe("agent, interruptor ligado, conversa COM setor", () => {
   it("destino do MESMO setor: pode", () => {
@@ -45,6 +50,21 @@ describe("manager e admin transferem para qualquer um", () => {
   it.each(["manager", "admin"] as const)("%s: pode, para outro setor e para quem não tem setor", (papel) => {
     expect(decidir({ ...base, papel, setoresDoDestino: [B] })).toEqual({ permitida: true });
     expect(decidir({ ...base, papel, setoresDoDestino: [] })).toEqual({ permitida: true });
+  });
+});
+
+describe("destino gerente ou administrador recebe de qualquer setor (dono, 2026-12-02)", () => {
+  it.each(["manager", "admin"] as const)("agent transfere para um %s que não é do setor", (papelDoDestino) => {
+    expect(decidir({ ...base, papel: "agent", papelDoDestino, setoresDoDestino: [B] })).toEqual({ permitida: true });
+    expect(decidir({ ...base, papel: "agent", papelDoDestino, setoresDoDestino: [] })).toEqual({ permitida: true });
+  });
+  it("papel desconhecido no DESTINO não ganha o passe", () => {
+    for (const papelDoDestino of ["viewer", "ai_operator", "", undefined] as unknown as Role[]) {
+      expect(decidir({ ...base, papel: "agent", papelDoDestino, setoresDoDestino: [B] }), String(papelDoDestino)).toEqual({
+        permitida: false,
+        motivo: "fora_do_setor",
+      });
+    }
   });
 });
 

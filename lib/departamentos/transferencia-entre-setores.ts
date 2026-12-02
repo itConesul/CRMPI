@@ -20,6 +20,8 @@ export interface EntradaDaTransferencia {
   setorLigado: boolean;
   /** `conversations.department_id` da conversa que está sendo transferida. */
   setorDaConversa: string | null;
+  /** O papel de quem vai receber. `manager` e `admin` recebem de qualquer setor (dono, 2026-12-02): já enxergam tudo. */
+  papelDoDestino: Role;
   /** Os setores de quem vai receber a conversa (`department_members`). */
   setoresDoDestino: readonly string[];
 }
@@ -28,6 +30,7 @@ export type DecisaoDaTransferencia = { permitida: true } | { permitida: false; m
 
 export function decidirTransferenciaEntreSetores(e: EntradaDaTransferencia): DecisaoDaTransferencia {
   if (roleAtLeast(e.papel, "manager")) return { permitida: true };
+  if (roleAtLeast(e.papelDoDestino, "manager")) return { permitida: true };
   if (!e.setorLigado) return { permitida: true };
   if (e.setorDaConversa === null) return { permitida: true };
   if (e.setoresDoDestino.includes(e.setorDaConversa)) return { permitida: true };
