@@ -16,6 +16,8 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "@playwright/test";
 
+import { lerCreds as lerCredsDoAdmin, loginComoAdmin } from "./helpers/login-admin";
+
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
 interface Creds {
@@ -48,7 +50,8 @@ const CONTATO_2 = `Segundo Contato ${sufixo}`;
 let empresaId = "";
 let contatoId = "";
 
-async function entrarComo(page: Page, papel: "admin" | "manager" | "agent"): Promise<void> {
+/** O admin tem MFA: ele entra pelo `loginComoAdmin`, não por aqui. */
+async function entrarComo(page: Page, papel: "manager" | "agent"): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users[papel]!.email);
   await page.locator("#password").fill(creds.password);
@@ -215,7 +218,9 @@ test("cadastra a empresa na hora, pelo diálogo de novo contato", async ({ page 
 });
 
 test("anonimizar um contato com empresa abre o aviso na Central, que leva à empresa", async ({ page }) => {
-  await entrarComo(page, "admin");
+  // Folga para a janela de TOTP, que o login de admin pode ter de esperar.
+  test.setTimeout(150_000);
+  await loginComoAdmin(page, lerCredsDoAdmin());
   // Volta a vincular (o teste anterior desfez) pela API: o que está sob teste é o aviso.
   const v = await page.request.patch(`/api/v1/contacts/${contatoId}`, { data: { company_id: empresaId } });
   expect(v.status()).toBe(200);
