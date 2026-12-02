@@ -334,6 +334,30 @@
       "type": "database",
       "label": "event_log · crm.activity_write_failed",
       "sublabel": "a linha da timeline que não foi gravada: tipo e origem, sem o texto"
+    },
+    {
+      "id": "emissoresaviso",
+      "lane": "servidor",
+      "col": 10,
+      "type": "service",
+      "label": "Os emissores de aviso de conversa",
+      "sublabel": "T3.3b: cinco kinds sempre de conversa (routing_unassigned, capabilities_missing, message_send_stuck, snooze_expired, promise_unfulfilled) não compilam sem conversationId; handoff e job_dead são mistos e ficam sob teste e a varredura de AST"
+    },
+    {
+      "id": "fnroteamento",
+      "lane": "servidor",
+      "col": 9,
+      "type": "service",
+      "label": "fn_routing_unassigned_notice",
+      "sublabel": "T3.3b (0251): o único emissor de aviso de conversa em SQL; grava a conversa no insert e no conflito; só service_role executa"
+    },
+    {
+      "id": "avisosconversa",
+      "lane": "dados",
+      "col": 16,
+      "type": "database",
+      "label": "agent_inbox_items.conversation_id",
+      "sublabel": "T3.3b: de qual conversa o aviso veio; nulo = sem origem (handoff por contato, avisos da organização). NENHUMA policy a lê ainda (T4b)"
     }
   ],
   "edges": [
@@ -391,7 +415,12 @@
     { "id": "e62", "from": "rotasdepto", "to": "audit", "label": "department.created, department.updated e department.deleted, com o id do setor" },
     { "id": "e50", "from": "admin", "to": "telaconfig", "label": "abre a seção e monta o horário na tela, sem tocar na API" },
     { "id": "e51", "from": "telaconfig", "to": "patch", "label": "salva: PATCH /settings/expediente, só admin; a tela recusa fuso inexistente e início = fim antes de enviar" },
-    { "id": "e52", "from": "hook", "to": "telaconfig", "label": "o estado agora (dentro ou fora, quando abre) e barrados_hoje vêm do servidor, pela mesma leitura da faixa" }
+    { "id": "e52", "from": "hook", "to": "telaconfig", "label": "o estado agora (dentro ou fora, quando abre) e barrados_hoje vêm do servidor, pela mesma leitura da faixa" },
+    { "id": "e63", "from": "emissoresaviso", "to": "avisosconversa", "label": "toda linha nova de um kind de conversa grava a conversa; null grava e avisa em log (inbox.aviso_sem_conversa)" },
+    { "id": "e64", "from": "fnroteamento", "to": "avisosconversa", "label": "o aviso de conversa sem responsável grava a conversa, e o conflito cura a coluna" },
+    { "id": "e65", "from": "routingworker", "to": "fnroteamento", "label": "RPC com o client admin: abre o aviso quando nenhum responsável é elegível" },
+    { "id": "e66", "from": "avisosconversa", "to": "convsetor", "label": "FK composta com organization_id, on delete set null: é por aqui que a T4b chega ao setor (hoje nada lê)" },
+    { "id": "e67", "from": "avisosconversa", "to": "fnsql", "label": "consumidor declarado: a policy da T4b lerá esta coluna pela regra de visibilidade; o aviso sem conversa vai só a manager+" }
   ],
   "cards": [
     {
