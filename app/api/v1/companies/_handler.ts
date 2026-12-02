@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { logger } from "@/lib/logger";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { CompanyCreate, CompanyListQuery, CompanyPatch } from "@/lib/schemas/companies";
 
@@ -46,8 +47,14 @@ const COLS =
 export const LIMITE_VINCULADOS = 200;
 
 const msg = (ctx: CompanyCtx, texto: string) => traduzir(texto, ctx.idioma ?? "pt-BR");
-const interno = (ctx: CompanyCtx, detalhe: string) =>
-  new ApiError(500, "internal_error", undefined, ctx.requestId, detalhe);
+/**
+ * Erro do banco: a resposta é GENÉRICA e traduzida; o detalhe do Postgres vai só para o log (#197). Devolver o
+ * `error.message` expunha nome de tabela, coluna e constraint.
+ */
+const interno = (ctx: CompanyCtx, detalhe: string) => {
+  logger.error("[companies] erro do banco", { requestId: ctx.requestId, organizationId: ctx.organizationId, detalhe });
+  return new ApiError(500, "internal_error", undefined, ctx.requestId, msg(ctx, "Erro interno. Tente de novo em instantes."));
+};
 const naoEncontrada = (ctx: CompanyCtx) =>
   new ApiError(404, "not_found", undefined, ctx.requestId, msg(ctx, "Empresa não encontrada."));
 
