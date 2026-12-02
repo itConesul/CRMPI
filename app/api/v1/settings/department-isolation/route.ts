@@ -21,7 +21,9 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
+import type { Idioma } from "@/lib/i18n/idiomas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
+import { logger } from "@/lib/logger";
 import { validateRequest } from "@/lib/schemas";
 import { departmentIsolationSchema, type DepartmentIsolation } from "@/lib/schemas/departments";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -31,6 +33,12 @@ import { lerSetorLigado } from "@/lib/visibilidade/carregar";
 export const dynamic = "force-dynamic";
 
 type Settings = Record<string, unknown>;
+
+/** 500 com frase fixa: o texto do banco fica no log, nunca na resposta. */
+function erroDoBanco(detalhe: string, ctx: { requestId: string; organizationId: string; idioma: Idioma }): Response {
+  logger.error("[department-isolation] erro do banco", { requestId: ctx.requestId, organizationId: ctx.organizationId, detalhe });
+  return fail("internal_error", traduzir("Erro interno. Tente de novo em instantes.", ctx.idioma), 500, { requestId: ctx.requestId });
+}
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = requestIdDe(req);
@@ -42,7 +50,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .select("settings")
     .eq("id", authz.org.orgId)
     .maybeSingle();
-  if (error) return fail("internal_error", error.message, 500, { requestId });
+  if (error) return erroDoBanco(error.message, { requestId, organizationId: authz.org.orgId, idioma: authz.user.idioma });
   if (!data) {
     return fail("not_found", traduzir("Organização não encontrada.", authz.user.idioma), 404, { requestId });
   }
@@ -77,7 +85,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (readErr) return fail("internal_error", readErr.message, 500, { requestId });
+  if (readErr) return erroDoBanco(readErr.message, { requestId, organizationId: org.orgId, idioma: user.idioma });
   if (!orgRow) {
     return fail("not_found", traduzir("Organização não encontrada.", user.idioma), 404, { requestId });
   }
@@ -94,7 +102,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     .from("organizations")
     .update({ settings: { ...atual, department_isolation: { ...atualIso, enabled: input.enabled } } })
     .eq("id", org.orgId);
-  if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
+  if (updErr) return erroDoBanco(updErr.message, { requestId, organizationId: org.orgId, idioma: user.idioma });
 
   void audit({
     action: "department_isolation.changed",

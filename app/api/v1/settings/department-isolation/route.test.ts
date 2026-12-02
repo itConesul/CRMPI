@@ -59,7 +59,7 @@ function clienteFalso(cliente: "sessao" | "admin") {
               filtros.push([coluna, valor]);
               return {
                 maybeSingle: async () => {
-                  if (erroDeLeitura) return { data: null, error: { message: "falhou" } };
+                  if (erroDeLeitura) return { data: null, error: { message: "detalhe interno do banco" } };
                   return { data: organizacaoExiste ? { settings: settingsAtuais } : null, error: null };
                 },
               };
@@ -72,7 +72,7 @@ function clienteFalso(cliente: "sessao" | "admin") {
           return {
             eq: async (coluna: string, valor: unknown) => {
               g.filtros.push([coluna, valor]);
-              return { error: erroDeGravacao ? { message: "falhou" } : null };
+              return { error: erroDeGravacao ? { message: "detalhe interno do banco" } : null };
             },
           };
         },
@@ -140,7 +140,9 @@ describe("GET", () => {
     expect((await GET(get())).status).toBe(404);
     organizacaoExiste = true;
     erroDeLeitura = true;
-    expect((await GET(get())).status).toBe(500);
+    const falhou = await GET(get());
+    expect(falhou.status).toBe(500);
+    expect(await falhou.text()).not.toContain("detalhe interno");
   });
 });
 
@@ -241,11 +243,15 @@ describe("PATCH", () => {
   it("erro ao ler: 500 sem gravar; erro ao gravar: 500 SEM auditar (não se registra o que não aconteceu)", async () => {
     const { PATCH } = await import("./route");
     erroDeLeitura = true;
-    expect((await PATCH(patch({ enabled: true }))).status).toBe(500);
+    const leitura = await PATCH(patch({ enabled: true }));
+    expect(leitura.status).toBe(500);
+    expect(await leitura.text()).not.toContain("detalhe interno");
     expect(gravacoes).toHaveLength(0);
     erroDeLeitura = false;
     erroDeGravacao = true;
-    expect((await PATCH(patch({ enabled: true }))).status).toBe(500);
+    const gravacao = await PATCH(patch({ enabled: true }));
+    expect(gravacao.status).toBe(500);
+    expect(await gravacao.text()).not.toContain("detalhe interno");
     expect(auditadas).toHaveLength(0);
   });
 });

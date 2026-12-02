@@ -336,6 +336,8 @@ export async function triggerHandoff(
                 : `⚠️ O cliente NÃO foi avisado (${aviso.porque ?? "motivo desconhecido"}) — ele está esperando sem saber.`),
             ref_kind: "contact",
             ref_id: contactId,
+            // T3.3b: a conversa vai para a coluna; o dedupe acima continua pelo CONTATO (`ref_kind`/`ref_id`).
+            conversation_id: input.conversationId,
           });
           if (inboxErr) {
             logger.warn("[handoff-orchestrator] inbox item insert failed", {

@@ -79,7 +79,9 @@ describe("falhar ABERTO: quando a checagem quebra, o aviso sai", () => {
       .mockImplementation(() => {});
     const { client, inseridos } = admin([], { message: "connection reset" });
 
-    await avisarEnvioQueFalhou(client, ENTRADA);
+    // Com conversa: este teste conta os `warn` da CHECAGEM quebrada. Sem conversa o aviso ganha um segundo `warn`
+    // (`inbox.aviso_sem_conversa`, T3.3b), coberto em `lib/automation/desfecho-do-envio.aviso.test.ts`.
+    await avisarEnvioQueFalhou(client, { ...ENTRADA, conversationId: "22222222-2222-4222-8222-222222222222" });
 
     // Entre repetir um aviso e engolir o ÚNICO sinal de que o cliente não
     // recebeu a mensagem, repetir é o erro barato. A direção importa: uma

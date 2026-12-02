@@ -13,7 +13,12 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { DepartmentCreate, DepartmentPatch, DepartmentReassign } from "@/lib/schemas/departments";
+import type {
+  DepartmentCreate,
+  DepartmentMembers,
+  DepartmentPatch,
+  DepartmentReassign,
+} from "@/lib/schemas/departments";
 
 export interface DepartmentCtx {
   organizationId: string;
@@ -209,6 +214,115 @@ export async function reassignDepartmentHandler(
     metadata: { from_department_id: id, to_department_id: destino, conversations: movidas },
   });
   return { moved: movidas, to_department_id: destino };
+}
+
+export interface DepartmentMember {
+  user_id: string;
+  created_at: string;
+}
+
+async function exigirSetor(supabase: SupabaseClient, ctx: DepartmentCtx, id: string): Promise<void> {
+  const { data, error } = await supabase
+    .from("departments")
+    .select("id")
+    .eq("organization_id", ctx.organizationId)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw interno(ctx, error.message);
+  if (!data) throw naoEncontrado(ctx);
+}
+
+/** Quais destes são membros ATIVOS da organização. O vínculo sobrevive à revogação no banco, então todo leitor filtra. */
+async function ativosEntre(supabase: SupabaseClient, ctx: DepartmentCtx, userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const { data, error } = await supabase
+    .from("user_organizations")
+    .select("user_id")
+    .eq("organization_id", ctx.organizationId)
+    .is("revoked_at", null)
+    .in("user_id", userIds);
+  if (error) throw interno(ctx, error.message);
+  return new Set(((data ?? []) as Array<{ user_id: string }>).map((m) => m.user_id));
+}
+
+async function vinculosDoSetor(supabase: SupabaseClient, ctx: DepartmentCtx, id: string): Promise<DepartmentMember[]> {
+  const { data, error } = await supabase
+    .from("department_members")
+    .select("user_id, created_at")
+    .eq("organization_id", ctx.organizationId)
+    .eq("department_id", id)
+    .order("created_at", { ascending: true });
+  if (error) throw interno(ctx, error.message);
+  return (data ?? []) as DepartmentMember[];
+}
+
+export async function listDepartmentMembersHandler(
+  supabase: SupabaseClient,
+  ctx: DepartmentCtx,
+  id: string,
+): Promise<DepartmentMember[]> {
+  await exigirSetor(supabase, ctx, id);
+  const vinculos = await vinculosDoSetor(supabase, ctx, id);
+  const ativos = await ativosEntre(supabase, ctx, vinculos.map((v) => v.user_id));
+  return vinculos.filter((v) => ativos.has(v.user_id));
+}
+
+/**
+ * Substitui a lista de operadores do setor (T5b, decisão A: `manager`+). Quem não é membro ativo da organização é
+ * recusado ANTES de qualquer escrita. Inclui primeiro e tira depois: se a inclusão falhar, ninguém saiu.
+ */
+export async function setDepartmentMembersHandler(
+  supabase: SupabaseClient,
+  ctx: DepartmentCtx,
+  id: string,
+  input: DepartmentMembers,
+): Promise<{ user_ids: string[]; added: number; removed: number }> {
+  await exigirSetor(supabase, ctx, id);
+  const ativos = await ativosEntre(supabase, ctx, input.user_ids);
+  const foraDaEquipe = input.user_ids.filter((u) => !ativos.has(u));
+  if (foraDaEquipe.length > 0) {
+    throw new ApiError(
+      422,
+      "validation_failed",
+      { user_ids: foraDaEquipe },
+      ctx.requestId,
+      msg(ctx, "Há pessoas que não fazem parte da equipe."),
+    );
+  }
+
+  const atuais = (await vinculosDoSetor(supabase, ctx, id)).map((v) => v.user_id);
+  const entram = input.user_ids.filter((u) => !atuais.includes(u));
+  const saem = atuais.filter((u) => !input.user_ids.includes(u));
+
+  if (entram.length > 0) {
+    const { error } = await supabase.from("department_members").upsert(
+      entram.map((user_id) => ({ organization_id: ctx.organizationId, department_id: id, user_id })),
+      { onConflict: "department_id,user_id", ignoreDuplicates: true },
+    );
+    if (error) throw interno(ctx, error.message);
+  }
+  if (saem.length > 0) {
+    const { error } = await supabase
+      .from("department_members")
+      .delete()
+      .eq("organization_id", ctx.organizationId)
+      .eq("department_id", id)
+      .in("user_id", saem);
+    if (error) throw interno(ctx, error.message);
+  }
+
+  if (entram.length > 0 || saem.length > 0) {
+    await audit({
+      action: "department.members_changed",
+      actorUserId: ctx.userId,
+      organizationId: ctx.organizationId,
+      resourceType: "department",
+      resourceId: id,
+      requestId: ctx.requestId,
+      metadata: { added_user_ids: entram, removed_user_ids: saem },
+    });
+  }
+  return { user_ids: input.user_ids, added: entram.length, removed: saem.length };
 }
 
 /**

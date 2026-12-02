@@ -1391,8 +1391,8 @@ export async function avisarCapacidadesAusentes(
 ): Promise<void> {
   try {
     await db.query(
-      `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
-       select $1, 'capabilities_missing', 'critical', $2, $3, 'conversation', $4
+      `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id, conversation_id)
+       select $1, 'capabilities_missing', 'critical', $2, $3, 'conversation', $4::uuid, $4::uuid
         where not exists (
           select 1 from agent_inbox_items
            where organization_id = $1 and kind = 'capabilities_missing' and status = 'open'
@@ -3686,6 +3686,7 @@ async function executarTurnoDoAgente(
                   'combinado e cumpra você mesmo.',
                 refKind: 'conversation',
                 refId: input.conversationId,
+                conversationId: input.conversationId,
               },
               'kind_e_ref',
             );
@@ -3882,6 +3883,7 @@ async function executarTurnoDoAgente(
               `WhatsApp enquanto o número aquece.`,
             refKind: 'conversation',
             refId: input.conversationId,
+            conversationId: input.conversationId,
           },
           'kind_e_ref',
         ).catch((err) => {

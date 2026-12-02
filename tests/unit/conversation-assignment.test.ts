@@ -52,7 +52,14 @@ const CONV_ROW = {
 };
 
 function makeSupabaseStub(state: StubState) {
+  // A regra de setor (#67) lê a conversa do `agent` com o client de sessão; aqui ela não tem setor.
+  const conversa = {
+    select: () => conversa,
+    eq: () => conversa,
+    maybeSingle: () => Promise.resolve({ data: { department_id: null }, error: null }),
+  };
   return {
+    from: () => conversa,
     rpc: async (fn: string, args: Record<string, unknown>) => {
       state.rpcCalls.push({ fn, args });
       if (fn === "fn_conversation_assign") return { data: state.assignRows, error: null };

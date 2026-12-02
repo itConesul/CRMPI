@@ -171,6 +171,7 @@ que o inbox disparar sozinho seguem o critério em vez de virar exceção caso a
 | RF-15, interruptor desligado | A regra B não vale: com ele desligado o produto ignora setor em tudo (RF-6 da T3.4) | idem |
 | Interruptor sem escritor | Entra no plano: RF-18, T5d (rota) e T6b (controle na tela). Não é escopo novo: é o que faz o isolamento existir | achado da leitura da regra B; dono (Sciuba) |
 | T5c | Dividida em T5c-1 (`reassign`) e T5c-2 (regra B no `transfer`) | dono (Sciuba) |
+| RF-15, destino `manager` ou `admin` (2026-12-02) | O `agent` transfere para eles de **qualquer** setor: já enxergam tudo, e escalar para o gerente é caminho esperado. Pergunta levantada no review do #204 | dono (Sciuba) |
 
 ## Aprovação
 **Aprovada em 2026-11-17.** O dono do produto aprovou a spec e a proposta de schema (§4 de

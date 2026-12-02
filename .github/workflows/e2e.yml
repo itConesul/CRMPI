@@ -577,6 +577,7 @@ jobs:
         autonomia-assistida.spec.ts
         roteamento-por-canal.spec.ts
         central-avisos-destino.spec.ts
+        empresas.spec.ts
         agenda-presenca-recuperacao.spec.ts
         agenda-google-sync.spec.ts
         agenda-google-meet.spec.ts
@@ -606,6 +607,7 @@ jobs:
         nota-mencao.spec.ts
         contato-excluir-so-manager.spec.ts
         modo-espiao.spec.ts
+        push-so-para-quem-pode-ver.spec.ts
 
       FORA_DO_CI: >-
         vps-fresh-onboarding.spec.ts

@@ -34,6 +34,8 @@ let falhaNaConversa = false;
 let falhaNoContexto = false;
 let falhaNosSetores = false;
 let falhaNosPapeis = false;
+let semChave = false;
+let falhaNaAtribuicao = false;
 
 const ORDEM = ["viewer", "agent", "manager", "admin"];
 
@@ -41,7 +43,7 @@ vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async (e: Record<string, unknown>) => {
     auditadas.push(e);
   }),
-  isServiceRoleConfigured: () => true,
+  isServiceRoleConfigured: () => !semChave,
 }));
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: vi.fn(async (minimo: string) =>
@@ -63,6 +65,7 @@ function clienteFalso(cliente: "sessao" | "admin") {
   return {
     rpc(nome: string, args: Record<string, unknown>) {
       rpcs.push({ nome, args });
+      if (nome === "fn_conversation_assign" && falhaNaAtribuicao) return Promise.resolve({ data: null, error: { message: "falhou" } });
       if (nome === "fn_conversation_assign") return Promise.resolve({ data: [conversa], error: null });
       return Promise.resolve({ data: null, error: null });
     },
@@ -139,6 +142,8 @@ beforeEach(() => {
   falhaNoContexto = false;
   falhaNosSetores = false;
   falhaNosPapeis = false;
+  semChave = false;
+  falhaNaAtribuicao = false;
 });
 
 describe("agent, interruptor ligado, conversa COM setor", () => {
@@ -213,6 +218,8 @@ describe("falha fechada: o agent NÃO transfere se não dá para decidir", () =>
     const { POST } = await import("./route");
     const r = await POST(transferir(), ctx());
     expect(r.status).toBe(500);
+    // O texto do banco fica no log; a resposta não o devolve (o mesmo ponto do review do #192).
+    expect(await r.text()).not.toContain("falhou");
     expect(atribuiu()).toBe(false);
     expect(auditadas).toHaveLength(0);
   });
@@ -222,6 +229,59 @@ describe("falha fechada: o agent NÃO transfere se não dá para decidir", () =>
     const { POST } = await import("./route");
     expect((await POST(transferir(), ctx())).status).toBe(404);
     expect(atribuiu()).toBe(false);
+  });
+});
+
+describe("destino gerente ou administrador (dono, 2026-12-02)", () => {
+  it.each(["manager", "admin"])("agent transfere para um %s que não é do setor da conversa", async (p) => {
+    papelDoDestino = p;
+    setoresDoDestino = [SETOR_B];
+    const { POST } = await import("./route");
+    expect((await POST(transferir(), ctx())).status).toBe(200);
+    expect(atribuiu()).toBe(true);
+  });
+
+  it("com destino manager a rota nem lê os setores, então falha neles não barra", async () => {
+    papelDoDestino = "manager";
+    falhaNosSetores = true;
+    const { POST } = await import("./route");
+    expect((await POST(transferir(), ctx())).status).toBe(200);
+    expect(consultas.some((c) => c.tabela === "department_members")).toBe(false);
+  });
+});
+
+describe("sem a chave de serviço não dá para ler os setores do destino", () => {
+  it("agent e conversa COM setor: 500 e nada atribuído (antes, transferia)", async () => {
+    semChave = true;
+    const { POST } = await import("./route");
+    expect((await POST(transferir(), ctx())).status).toBe(500);
+    expect(atribuiu()).toBe(false);
+  });
+  it("conversa SEM setor continua transferível", async () => {
+    semChave = true;
+    setorDaConversa = null;
+    const { POST } = await import("./route");
+    expect((await POST(transferir(), ctx())).status).toBe(200);
+  });
+  it("manager segue transferindo", async () => {
+    semChave = true;
+    papel = "manager";
+    const { POST } = await import("./route");
+    expect((await POST(transferir(), ctx())).status).toBe(200);
+  });
+});
+
+describe("os 500 antigos da rota não devolvem o texto do banco", () => {
+  it.each([
+    ["a leitura do destino", () => (falhaNosPapeis = true)],
+    ["a atribuição", () => (falhaNaAtribuicao = true)],
+  ])("falha em %s", async (_nome, quebrar) => {
+    quebrar();
+    const { POST } = await import("./route");
+    const r = await POST(transferir(), ctx());
+    expect(r.status).toBe(500);
+    expect(await r.text()).not.toContain("falhou");
+    expect(auditadas).toHaveLength(0);
   });
 });
 

@@ -10103,6 +10103,9 @@ alter table public.agent_inbox_items
     -- tratava `skipped` como sucesso, e a linha da fonte seguia dizendo `ready`.
     -- Irmão direto de `midia_nao_lida`: mesma chave, mesmo silêncio.
     'conhecimento_nao_indexado',
+    -- (migration 0249, #171 Q7) Um contato com empresa foi anonimizado: o gestor confere se os dados da empresa são
+    -- da pessoa. Entra NESTA lista, no fim, pela mesma razão das de cima (bloco único por constraint, #159).
+    'company_data_review',
     'other'
   ));
 
@@ -24111,6 +24114,451 @@ $function$;
 revoke all on function public.fn_mesclar_contatos(uuid, uuid, uuid[]) from public, anon;
 grant execute on function public.fn_mesclar_contatos(uuid, uuid, uuid[]) to authenticated, service_role;
 
+-- ---- endereço e inscrições (migration 0248) ----
+-- Endereço do contato e da empresa (RF-7) e inscrições da empresa (RF-8): tudo texto e anulável, sem formato imposto.
+-- O limite de tamanho fica no Zod, por campo. O contato não tem inscrições.
+alter table public.crm_companies
+  add column if not exists postal_code text,
+  add column if not exists street text,
+  add column if not exists street_number text,
+  add column if not exists address_complement text,
+  add column if not exists district text,
+  add column if not exists city text,
+  add column if not exists state text,
+  add column if not exists state_registration text,
+  add column if not exists municipal_registration text;
+alter table public.contacts
+  add column if not exists postal_code text,
+  add column if not exists street text,
+  add column if not exists street_number text,
+  add column if not exists address_complement text,
+  add column if not exists district text,
+  add column if not exists city text,
+  add column if not exists state text;
+
+-- Anonimização (CA-7): o gatilho do contato é o ÚNICO ponto que zera o endereço, junto do vínculo com a empresa (0247).
+-- `create or replace` na mesma função, para nenhum caminho paralelo (cascata, rota direta, DBA) esquecer uma coluna.
+create or replace function public.fn_contato_anonimizado_desvincula_empresa()
+  returns trigger
+  language plpgsql
+as $$
+begin
+  new.company_id := null;
+  new.postal_code := null;
+  new.street := null;
+  new.street_number := null;
+  new.address_complement := null;
+  new.district := null;
+  new.city := null;
+  new.state := null;
+  return new;
+end$$;
+revoke all on function public.fn_contato_anonimizado_desvincula_empresa() from public, anon, authenticated;
+
+-- Mesclagem (Q9): a definição anterior (0247), acrescida do endereço tudo ou nada.
+CREATE OR REPLACE FUNCTION public.fn_mesclar_contatos(p_organization_id uuid, p_contato_principal uuid, p_contatos_secundarios uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_principal public.contacts%rowtype;
+  v_esperado integer;
+  v_achado integer;
+  v_alvo record;
+  v_linha record;
+  v_movidas integer;
+  v_pulados integer;
+  v_repontado jsonb := '{}'::jsonb;
+  v_nao_repontado jsonb := '{}'::jsonb;
+  v_nome text;
+  v_apelido text;
+  v_nascimento date;
+  v_email text;
+  v_telefone text;
+  v_lid text;
+  v_tags text[];
+  v_leads integer := 0;
+  v_service_contact uuid;
+  v_empresa uuid;
+  v_sem_endereco boolean;
+  v_end_postal_code text;
+  v_end_street text;
+  v_end_street_number text;
+  v_end_address_complement text;
+  v_end_district text;
+  v_end_city text;
+  v_end_state text;
+begin
+  if not public.fn_support_write_allowed(p_organization_id) then raise exception 'support_readonly' using errcode='42501'; end if;
+  -- 1 · Autorização. Fundir é destrutivo na prática: `manager`, o mesmo piso das
+  --     policies de `merge_queue`. Sessão de service role (auth.uid() nulo) não
+  --     passa por aqui — quem resolve a org nesse caminho é a rota, de fonte
+  --     confiável, nunca do body.
+  if auth.uid() is not null
+     and not public.fn_role_at_least(p_organization_id, 'manager') then
+    raise exception using errcode = '42501', message = 'insufficient_role';
+  end if;
+
+  if p_contato_principal is null
+     or p_contatos_secundarios is null
+     or cardinality(p_contatos_secundarios) = 0
+     or p_contato_principal = any(p_contatos_secundarios) then
+    raise exception using errcode = '22023', message = 'selecao_de_mesclagem_invalida';
+  end if;
+
+  select count(distinct id)::integer into v_esperado
+    from unnest(p_contatos_secundarios) as ids(id);
+  if v_esperado <> cardinality(p_contatos_secundarios) then
+    raise exception using errcode = '22023', message = 'secundario_repetido';
+  end if;
+
+  -- Mesmo mutex dos atendimentos, ANTES de qualquer row lock.
+  for v_service_contact in select distinct id from unnest(array[p_contato_principal]||p_contatos_secundarios) ids(id) order by id loop
+    perform public.fn_service_lock(p_organization_id,v_service_contact);
+  end loop;
+  perform 1 from public.conversations where organization_id=p_organization_id
+    and contact_id=any(array[p_contato_principal]||p_contatos_secundarios) order by id for no key update;
+
+  -- Conversa colidente NÃO aborta a fusão. Duas conversas no mesmo
+  -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
+  -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
+  -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
+  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
+  -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
+  -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
+  -- devolve e a tela anuncia ("N registro(s) continuaram no cadastro antigo").
+  -- Mensagem não se perde: `messages.contact_id` não tem índice único por
+  -- contato e passa inteira para o vencedor.
+
+  -- 2 · O principal existe, é desta org, está vivo — e trava até o fim.
+  select * into v_principal from public.contacts
+   where id = p_contato_principal
+     and organization_id = p_organization_id
+     and is_merged_into is null
+     and is_anonymized = false
+   for update;
+  if not found then
+    raise exception using errcode = 'P0002', message = 'contato_principal_indisponivel';
+  end if;
+
+  -- 3 · Os secundários também. `is_anonymized = false` não é zelo: L-04 é
+  --     irreversível, e reencaixar a linha anonimizada num contato ativo a
+  --     traria de volta ao atendimento pela porta dos fundos.
+  perform 1 from public.contacts
+   where id = any(p_contatos_secundarios)
+     and organization_id = p_organization_id
+     and is_merged_into is null
+     and is_anonymized = false
+   for update;
+  get diagnostics v_achado = row_count;
+  if v_achado <> v_esperado then
+    raise exception using errcode = 'P0002', message = 'contato_secundario_indisponivel';
+  end if;
+
+  -- 4 · A LÁPIDE VEM ANTES de tudo. É ela que solta telefone/e-mail/CPF dos
+  --     índices únicos parciais para o vencedor poder herdá-los no passo 6.
+  update public.contacts
+     set is_merged_into = p_contato_principal,
+         merged_at = now(),
+         updated_at = now()
+   where organization_id = p_organization_id
+     and id = any(p_contatos_secundarios);
+
+  -- Cadeia: quem já tinha sido mesclado NUM dos secundários passa a apontar para
+  -- o vencedor. Sem isto, `is_merged_into` vira uma corrente que a leitura teria
+  -- de percorrer, e ninguém percorre.
+  update public.contacts
+     set is_merged_into = p_contato_principal
+   where organization_id = p_organization_id
+     and is_merged_into = any(p_contatos_secundarios);
+
+  -- 5 · Reponta TODO ponteiro para os perdedores. A lista sai do catálogo; o
+  --     polimórfico entra à mão porque catálogo nenhum o conhece.
+  for v_alvo in
+    select n.nspname as esquema, c.relname as tabela, a.attname as coluna, ''::text as filtro
+      from pg_catalog.pg_constraint co
+      join pg_catalog.pg_class c on c.oid = co.conrelid
+      join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+      join pg_catalog.pg_attribute a on a.attrelid = co.conrelid and a.attnum = co.conkey[1]
+     where co.contype = 'f'
+       and co.confrelid = 'public.contacts'::regclass
+       and co.conrelid <> 'public.contacts'::regclass
+       and array_length(co.conkey, 1) = 1
+       and c.relkind = 'r'
+       and n.nspname = 'public'
+    union all
+    select 'public', 'crm_lead_links', 'target_id', ' and target_kind = ''contact'''
+     where to_regclass('public.crm_lead_links') is not null
+    order by 2, 3
+  loop
+    v_pulados := 0;
+    begin
+      execute format(
+        'update %I.%I set %I = $1 where %I = any($2)%s',
+        v_alvo.esquema, v_alvo.tabela, v_alvo.coluna, v_alvo.coluna, v_alvo.filtro
+      ) using p_contato_principal, p_contatos_secundarios;
+      get diagnostics v_movidas = row_count;
+    exception when unique_violation or exclusion_violation then
+      -- Colisão REAL e esperada: `uniq_job_queue_one_running_per_contact` deixa
+      -- um job 'running' por contato, e os dois lados podem ter um. Em vez de
+      -- abortar a fusão inteira por causa de estado efêmero de runtime, reponta
+      -- linha a linha e conta quem ficou. Quem fica NÃO vira FK órfã — continua
+      -- apontando para a lápide, que existe.
+      v_movidas := 0;
+      for v_linha in execute format(
+        'select ctid as tid from %I.%I where %I = any($1)%s',
+        v_alvo.esquema, v_alvo.tabela, v_alvo.coluna, v_alvo.filtro
+      ) using p_contatos_secundarios
+      loop
+        begin
+          execute format(
+            'update %I.%I set %I = $1 where ctid = $2',
+            v_alvo.esquema, v_alvo.tabela, v_alvo.coluna
+          ) using p_contato_principal, v_linha.tid;
+          v_movidas := v_movidas + 1;
+        exception when unique_violation or exclusion_violation then
+          v_pulados := v_pulados + 1;
+        end;
+      end loop;
+    end;
+
+    if v_movidas > 0 then
+      v_repontado := v_repontado
+        || jsonb_build_object(v_alvo.tabela || '.' || v_alvo.coluna, v_movidas);
+    end if;
+    if v_pulados > 0 then
+      v_nao_repontado := v_nao_repontado
+        || jsonb_build_object(v_alvo.tabela || '.' || v_alvo.coluna, v_pulados);
+    end if;
+  end loop;
+
+  -- 6 · O principal MANDA; o que ele não tem, vem dos perdedores. Nunca o
+  --     contrário: sobrescrever o que o atendente digitou seria fusão com
+  --     surpresa, e fusão não tem desfazer.
+  select c.name into v_nome from public.contacts c
+   where c.id = any(p_contatos_secundarios) and c.name is not null
+   order by c.created_at, c.id limit 1;
+  select c.display_name into v_apelido from public.contacts c
+   where c.id = any(p_contatos_secundarios) and c.display_name is not null
+   order by c.created_at, c.id limit 1;
+  select c.birthdate into v_nascimento from public.contacts c
+   where c.id = any(p_contatos_secundarios) and c.birthdate is not null
+   order by c.created_at, c.id limit 1;
+  select c.email into v_email from public.contacts c
+   where c.id = any(p_contatos_secundarios) and c.email is not null
+   order by c.created_at, c.id limit 1;
+  select c.phone_number into v_telefone from public.contacts c
+   where c.id = any(p_contatos_secundarios) and c.phone_number is not null
+   order by c.created_at, c.id limit 1;
+  -- `wa_identity`/`wa_lid` são GERADAS: o que se herda é a origem delas. Sem
+  -- isto o WhatsApp do perdedor fica órfão — `fn_upsert_wa_contact` filtra
+  -- `is_merged_into is null`, não acharia mais ninguém e criaria um contato
+  -- novo na mensagem seguinte, refazendo a duplicata que acabou de ser desfeita.
+  select c.source_metadata->>'waha_lid' into v_lid from public.contacts c
+   where c.id = any(p_contatos_secundarios)
+     and c.source_metadata->>'waha_lid' is not null
+   order by c.created_at, c.id limit 1;
+
+  -- A empresa (0247, Q2): a do principal; sem ela, a do absorvido mais antigo.
+  select c.company_id into v_empresa from public.contacts c
+   where c.organization_id = p_organization_id
+     and c.id = any(p_contatos_secundarios) and c.company_id is not null
+   order by c.created_at, c.id limit 1;
+
+  -- O endereço (0248, Q9): tudo ou nada. O principal mantém o dele; só se não tiver NENHUMA parte (vazio ou
+  -- só espaços conta como nenhuma) herda o do absorvido mais antigo que tenha alguma, inteiro, sem misturar dois.
+  select not exists (
+    select 1 from public.contacts p
+     where p.organization_id = p_organization_id and p.id = p_contato_principal
+       and (nullif(btrim(p.postal_code), '') is not null or nullif(btrim(p.street), '') is not null or nullif(btrim(p.street_number), '') is not null or nullif(btrim(p.address_complement), '') is not null or nullif(btrim(p.district), '') is not null or nullif(btrim(p.city), '') is not null or nullif(btrim(p.state), '') is not null)
+  ) into v_sem_endereco;
+  if v_sem_endereco then
+    select c.postal_code, c.street, c.street_number, c.address_complement, c.district, c.city, c.state
+      into v_end_postal_code, v_end_street, v_end_street_number, v_end_address_complement, v_end_district, v_end_city, v_end_state
+      from public.contacts c
+     where c.organization_id = p_organization_id
+       and c.id = any(p_contatos_secundarios)
+       and (nullif(btrim(c.postal_code), '') is not null or nullif(btrim(c.street), '') is not null or nullif(btrim(c.street_number), '') is not null or nullif(btrim(c.address_complement), '') is not null or nullif(btrim(c.district), '') is not null or nullif(btrim(c.city), '') is not null or nullif(btrim(c.state), '') is not null)
+     order by c.created_at, c.id limit 1;
+  end if;
+
+  -- Guardas de unicidade. A lápide já tirou os perdedores dos índices parciais,
+  -- então o que sobrar aqui é conflito com um TERCEIRO contato vivo — e nesse
+  -- caso o vencedor simplesmente não herda o campo. Falhar a fusão inteira por
+  -- causa de um e-mail seria perder o repontamento que já valeu a pena.
+  if v_email is not null and exists (
+    select 1 from public.contacts o
+     where o.organization_id = p_organization_id and o.is_merged_into is null
+       and o.id <> p_contato_principal and o.email_normalized = lower(btrim(v_email))
+  ) then v_email := null; end if;
+  if v_telefone is not null and exists (
+    select 1 from public.contacts o
+     where o.organization_id = p_organization_id and o.is_merged_into is null
+       and o.id <> p_contato_principal and o.phone_number = v_telefone
+  ) then v_telefone := null; end if;
+  if v_lid is not null and exists (
+    select 1 from public.contacts o
+     where o.organization_id = p_organization_id and o.is_merged_into is null
+       and o.id <> p_contato_principal and o.wa_lid = v_lid
+  ) then v_lid := null; end if;
+
+  select coalesce(array_agg(distinct t), '{}'::text[]) into v_tags
+    from (
+      select unnest(c.tags) as t from public.contacts c
+       where c.organization_id = p_organization_id
+         and (c.id = p_contato_principal or c.id = any(p_contatos_secundarios))
+    ) as todas;
+
+  -- CPF e `consent` NÃO são herdados, de propósito. CPF é um PAR
+  -- (`cpf_encrypted` + `cpf_hash`) preso por check constraint e criptografado
+  -- com a chave da instalação — mover metade quebra a linha. `consent` é
+  -- registro legal do que AQUELA pessoa autorizou; herdar um "granted_at" de
+  -- outro cadastro fabricaria consentimento. Falha fechada nos dois.
+  update public.contacts set
+    name = coalesce(name, v_nome),
+    display_name = coalesce(display_name, v_apelido),
+    birthdate = coalesce(birthdate, v_nascimento),
+    company_id = coalesce(company_id, v_empresa),
+    postal_code = case when v_sem_endereco then v_end_postal_code else postal_code end,
+    street = case when v_sem_endereco then v_end_street else street end,
+    street_number = case when v_sem_endereco then v_end_street_number else street_number end,
+    address_complement = case when v_sem_endereco then v_end_address_complement else address_complement end,
+    district = case when v_sem_endereco then v_end_district else district end,
+    city = case when v_sem_endereco then v_end_city else city end,
+    state = case when v_sem_endereco then v_end_state else state end,
+    email = coalesce(email, v_email),
+    phone_number = coalesce(phone_number, v_telefone),
+    tags = v_tags,
+    last_activity_at = greatest(
+      last_activity_at,
+      (select max(c.last_activity_at) from public.contacts c
+        where c.id = any(p_contatos_secundarios))
+    ),
+    source_metadata = (
+      case when source_metadata->>'waha_lid' is null and v_lid is not null
+        then source_metadata || jsonb_build_object('waha_lid', v_lid)
+        else source_metadata end
+    )
+      - case when coalesce(phone_number, v_telefone) is not null
+             then 'telefone_em_conflito' else '' end
+      || jsonb_build_object(
+           'mesclado_de',
+           coalesce(source_metadata->'mesclado_de', '[]'::jsonb)
+             || to_jsonb(p_contatos_secundarios),
+           'mesclado_em', to_jsonb(now())
+         ),
+    updated_at = now()
+  where id = p_contato_principal and organization_id = p_organization_id;
+
+  -- 7 · A fusão aparece na timeline de cada negócio que o vencedor passou a ter.
+  --     `crm_lead_activities.lead_id` é NOT NULL — contato sem negócio nenhum
+  --     não tem onde escrever, e para esse caso quem guarda o rastro é o
+  --     `api_audit_log` que a rota emite, sempre.
+  insert into public.crm_lead_activities
+    (organization_id, lead_id, contact_id, source_module, source_id, type,
+     payload, metadata, performed_at, performed_by_user_id)
+  select p_organization_id, l.id, p_contato_principal, 'crm', p_contato_principal,
+         'contacts_merged',
+         jsonb_build_object(
+           'contatos_mesclados', to_jsonb(p_contatos_secundarios),
+           'repontado', v_repontado,
+           'nao_repontado', v_nao_repontado
+         ),
+         '{}'::jsonb, now(), auth.uid()
+    from public.crm_leads l
+   where l.organization_id = p_organization_id
+     and l.contact_id = p_contato_principal;
+  get diagnostics v_leads = row_count;
+
+  return jsonb_build_object(
+    'contato_id', p_contato_principal,
+    'contatos_mesclados', to_jsonb(p_contatos_secundarios),
+    'repontado', v_repontado,
+    'nao_repontado', v_nao_repontado,
+    'atividades_emitidas', v_leads
+  );
+end;
+$function$;
+revoke all on function public.fn_mesclar_contatos(uuid, uuid, uuid[]) from public, anon;
+grant execute on function public.fn_mesclar_contatos(uuid, uuid, uuid[]) to authenticated, service_role;
+
+-- ---- routing_unassigned grava a conversa (migration 0251) ----
+-- PRD-01 / #67, T3.3b (T6 da spec; Q-3 aceita pelo dono em 2026-12-02). A função que abre o aviso `routing_unassigned`
+-- ("uma conversa aguarda um responsável") passa a gravar a CONVERSA na coluna `agent_inbox_items.conversation_id` (migration 0250).
+-- Spec: docs/specs/sdd/67-t3-3b-aviso-diz-a-conversa/.
+--
+-- É o ÚNICO emissor de aviso de conversa que roda em SQL (`lib/routing/worker.ts` chama esta função por RPC); os demais emissores
+-- são código TypeScript e gravam a conversa pelo PR do código. Sem esta migration, a conversa sem responsável (o aviso que mais se
+-- repete) ficaria com `conversation_id` nulo para sempre, e a regra da T4b a daria só a `manager`+.
+--
+-- ÚNICA mudança de comportamento do corpo: o `insert` grava `conversation_id = p_conversation`, e o `do update` do conflito também
+-- (`conversation_id = excluded.conversation_id`), de modo que um aviso antigo reaberto se cura. Tudo mais é idêntico à 0228: a mesma
+-- guarda (só conversa aberta e sem responsável), o mesmo texto, o mesmo `on conflict` por (organização, conversa, kind).
+--
+-- A FK composta da 0250 é satisfeita: a guarda do início já exige que a conversa EXISTA na MESMA organização (`p_org`).
+--
+-- Função em `public` nasce EXPOSTA: `revoke` das DUAS origens (PUBLIC e o grant direto a anon do ALTER DEFAULT PRIVILEGES do baseline)
+-- e grant só a `service_role`, quem chama (`lib/routing/worker.ts`, com o client admin). `create or replace` preserva o ACL, e o
+-- `revoke`/`grant` repetidos aqui tornam o resultado independente do que a 0228 deixou num clone.
+create or replace function public.fn_routing_unassigned_notice(p_org uuid,p_conversation uuid,p_reason text)
+returns void language plpgsql security definer set search_path=public as $$
+begin
+ if not exists(select 1 from public.conversations where organization_id=p_org and id=p_conversation and assigned_to_user_id is null
+  and status in('open','pending','claimed','ai_handling')) then return;end if;
+ insert into public.agent_inbox_items(organization_id,kind,severity,title,body,ref_kind,ref_id,conversation_id)
+ values(p_org,'routing_unassigned','warn','Uma conversa aguarda um responsável',
+  case when p_reason='invalid_channel' then 'Confira o canal de origem desta conversa nas Conexões.'
+   else 'Confira os responsáveis do canal em Configurações → Atendimento e a disponibilidade da equipe. A distribuição continuará tentando.' end,
+  'conversation',p_conversation,p_conversation)
+ on conflict(organization_id,ref_id,kind) where kind='routing_unassigned'
+ do update set status='open',body=excluded.body,conversation_id=excluded.conversation_id;
+end;
+$$;
+revoke all on function public.fn_routing_unassigned_notice(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.fn_routing_unassigned_notice(uuid,uuid,text) to service_role;
+
+-- ---- aviso de empresa depois da anonimização (migration 0249) ----
+-- A constraint `agent_inbox_items_kind_check` ganhou 'company_data_review' no bloco único mais acima.
+create or replace function public.fn_contato_anonimizado_avisa_empresa()
+  returns trigger
+  language plpgsql
+  security definer
+  set search_path = ''
+as $$
+begin
+  -- AFTER, e por isso o vínculo é lido do OLD: o gatilho BEFORE (0247) já zerou o NEW.company_id.
+  if old.company_id is null then
+    return null;
+  end if;
+  -- Um aviso aberto por empresa: o índice único parcial decide, e a corrida entre duas anonimizações perde em silêncio.
+  -- O texto não repete dado da pessoa.
+  insert into public.agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
+  select new.organization_id, 'company_data_review', 'warn',
+         'Confira os dados de uma empresa depois de uma anonimização',
+         'Um contato anonimizado estava ligado a esta empresa. Um gestor deve conferir se o nome, o telefone, o e-mail, o endereço, as inscrições ou as observações dela são da pessoa.',
+         'company', c.id
+    from public.crm_companies c
+   where c.organization_id = new.organization_id
+     and c.id = old.company_id
+  on conflict do nothing;
+  return null;
+end$$;
+revoke all on function public.fn_contato_anonimizado_avisa_empresa() from public, anon, authenticated;
+
+create unique index if not exists agent_inbox_company_review_aberto_unique
+  on public.agent_inbox_items (organization_id, ref_id)
+  where kind = 'company_data_review' and status in ('open', 'ack');
+
+drop trigger if exists trg_contacts_anonimizado_avisa_empresa on public.contacts;
+create trigger trg_contacts_anonimizado_avisa_empresa
+  after update of is_anonymized on public.contacts
+  for each row
+  when (new.is_anonymized = true and coalesce(old.is_anonymized, false) = false)
+  execute function public.fn_contato_anonimizado_avisa_empresa();
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
@@ -24587,3 +25035,80 @@ update public.crm_lead_activities a
    and c.id = (case when (j.payload ->> 'conversation_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
                     then (j.payload ->> 'conversation_id')::uuid end)
    and c.organization_id = a.organization_id;
+
+-- ---- agent_inbox_items.conversation_id (migration 0250) ----
+-- PRD-01 / #67, T3.3b (decisão F6-1 do dono, 2026-11-27). O aviso da Central (`agent_inbox_items`) passa a dizer de qual CONVERSA
+-- veio: `agent_inbox_items.conversation_id`, com FK composta, índice parcial e o backfill do histórico.
+-- Spec: docs/specs/sdd/67-t3-3b-aviso-diz-a-conversa/ (aprovada pelo Sciuba em 2026-12-02; Q-1 a Q-4 aceitas pelo dono).
+--
+-- ESTA MIGRATION SÓ GRAVA. Nenhuma policy, função, gatilho, grant ou CHECK muda: a regra que LÊ a coluna é a RLS da T4b. O que o
+-- backfill não resolve fica `null`, e a regra do dono dá o aviso de conversa sem origem só a `manager`+.
+--
+-- O backfill tem UMA origem, `ref_kind = 'conversation'` (o `ref_id` É a conversa). Duas origens parecidas ficam de FORA de
+-- propósito, e cada uma é decisão do dono: `ref_kind = 'contact'` (o `handoff`) não se resolve pelo contato, porque o contato
+-- pode ter conversas em setores diferentes e adivinhar mostraria o aviso à equipe errada (Q-1); `ref_kind = 'appointment'` não
+-- se resolve pela conversa do compromisso, e segue a regra de `calendar_appointments` na T4b (Q-2).
+--
+-- A organização é garantida pela FK COMPOSTA, sem gatilho: conversa de outra organização é recusada pelo banco (23503), e uma FK
+-- não passa pela RLS de quem insere (o defeito que a versão com gatilho teve na T3.3). `organization_id` é NULÁVEL nesta tabela
+-- (avisos de plataforma): com `MATCH SIMPLE`, a FK não é verificada quando ele é nulo, e essas linhas nunca têm conversa.
+--
+-- Sem `CHECK`: `kind` já tem o dele, com dono e guarda próprios (`agent_inbox_items_kind_check`), e esta migration não o toca.
+--
+-- Idempotente e auto-curativa: re-aplicar pelo `update.sh` não muda linha preenchida, não duplica índice nem constraint.
+
+-- 1) O que a FK composta referencia. A chave primária já é única; este índice só dá o PAR (id, organization_id). Já existe desde a
+--    0245; repetir com `if not exists` é o que deixa esta migration não depender da ordem de aplicação.
+create unique index if not exists conversations_id_organization_id_key
+  on public.conversations (id, organization_id);
+
+-- 2) A coluna, sem FK ainda.
+alter table public.agent_inbox_items
+  add column if not exists conversation_id uuid;
+
+-- 3) A FK composta, entrando NOT VALID (sem varrer a tabela): o `add constraint ... foreign key` comum varre a tabela inteira
+--    segurando um lock que bloqueia escrita em `conversations`, e `conversations` tem escrita a cada mensagem.
+--    `on delete set null (conversation_id)` (pg15, o nosso piso): sem a lista de colunas o `set null` atingiria também
+--    `organization_id`, e apagar a conversa quebraria o aviso. O `null` é o lado SEGURO aqui (vira `manager`+); `cascade`
+--    apagaria o aviso, que existe justamente para a equipe ver o que aconteceu (anti-pattern nº 7).
+do $$ begin
+  if not exists (select 1 from pg_constraint
+                  where conname = 'agent_inbox_items_conversation_fkey'
+                    and conrelid = 'public.agent_inbox_items'::regclass) then
+    alter table public.agent_inbox_items
+      add constraint agent_inbox_items_conversation_fkey
+      foreign key (conversation_id, organization_id)
+      references public.conversations (id, organization_id)
+      on delete set null (conversation_id)
+      not valid;
+  end if;
+end $$;
+
+-- VALIDATE depois, num comando separado: fora de uma transação única ele usa um lock que não bloqueia leitura nem escrita.
+-- A coluna acabou de nascer, toda nula (uma FK não valida `null`), então não há dado legado que a reprove. Só roda se ainda não
+-- foi validada: re-aplicar é um no-op.
+do $$ begin
+  if exists (select 1 from pg_constraint
+              where conname = 'agent_inbox_items_conversation_fkey'
+                and conrelid = 'public.agent_inbox_items'::regclass
+                and not convalidated) then
+    alter table public.agent_inbox_items validate constraint agent_inbox_items_conversation_fkey;
+  end if;
+end $$;
+
+-- 4) Índice parcial: só as linhas de conversa o pagam, e é o que a policy da T4b vai usar.
+create index if not exists idx_agent_inbox_items_conversation
+  on public.agent_inbox_items (organization_id, conversation_id)
+  where conversation_id is not null;
+
+-- 5) BACKFILL do histórico: UMA instrução, sem laço por linha. Só grava a conversa se ela EXISTE e é da MESMA organização do
+--    aviso, e só onde `conversation_id is null` (é o que torna a re-aplicação um no-op). NUNCA um palpite: não se procura "a
+--    conversa do contato" nem "a mais recente". `ref_id` é `uuid` nesta tabela, então não há cast que um texto legado possa
+--    derrubar. Aviso de plataforma (`organization_id` nulo) não casa com nenhuma conversa e fica `null`.
+update public.agent_inbox_items i
+   set conversation_id = c.id
+  from public.conversations c
+ where i.conversation_id is null
+   and i.ref_kind = 'conversation'
+   and c.id = i.ref_id
+   and c.organization_id = i.organization_id;

@@ -17,9 +17,9 @@
 | CA-5 | As rotas negam por papel | unit | `app/api/v1/companies/route.test.ts` | — |
 | CA-6 | Criar e editar empresa e contato com e sem endereço; `null` limpa uma parte; parte acima do limite de `02-design.md` §2.2 → 422 e nada gravado (um campo por tabela) | unit | `app/api/v1/companies/route.test.ts` e testes das rotas de contatos | — |
 | CA-6 | O endereço aparece nas páginas e nos diálogos e fica recolhido quando vazio | e2e | `tests/e2e/empresas.spec.ts` | — |
-| CA-7 | Anonimizar o contato zera **cada** coluna de endereço (uma asserção por coluna) | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
+| CA-7 | Anonimizar o contato zera **cada** coluna de endereço (uma asserção por coluna) | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` (pelas duas funções reais de anonimização) | 7 colunas × cascata, mais a função da rota |
 | CA-8 | As inscrições voltam como foram digitadas, inclusive com pontuação, e sem validação | unit | `app/api/v1/companies/route.test.ts` | — |
-| Q9 | Mesclar: principal sem endereço herda o do absorvido; principal com endereço parcial mantém só o seu | invariante | `tests/invariants/juntar-contatos-duplicados.test.ts` (estender) | — |
+| Q9 | Mesclar: principal sem endereço herda o do absorvido; principal com endereço parcial mantém só o seu; dois absorvidos herdam um inteiro (o mais antigo); só espaços conta como vazio | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | 5 casos |
 | LGPD | A exportação do titular traz o endereço do contato e, na empresa, endereço e inscrições | unit | teste de `lib/lgpd/export-collector.ts` | — |
 | Q1 | Anonimizar o contato zera `company_id` | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
 | Q2 | Mesclar: o principal mantém a empresa dele; sem empresa, herda | invariante | `tests/invariants/juntar-contatos-duplicados.test.ts` (estender) | — |
@@ -30,14 +30,20 @@
 | RF-6 | Sessão de suporte somente leitura é recusada nas rotas de escrita (`requireSupportWrite`) | unit | `app/api/v1/companies/route.test.ts` | — |
 
 ## Prova pela tela
+**Executada no PR 3 (T7):** `tests/e2e/empresas.spec.ts` (J25 em `docs/testing/user-journey-map.md`) cobre o cadastro, o CNPJ repetido e inválido, a página com endereço e inscrições, o campo Empresa com cadastro na hora, os dois contatos e os dois negócios (CA-1), a anonimização com o aviso na Central e o papel (agent não exclui). Passou no CI em 2026-12-02 (`67cf2e1`, parte 3). Sabotagem da Q7: sem o gatilho da `0249` no baseline, falham 5 dos 6 casos do aviso; o sexto ("contato sem empresa não abre aviso") é o controle negativo e passa dos dois jeitos.
+
 Ambiente fresco estilo VPS (`docs/testing/user-journey-map.md`), envs opcionais ausentes: cadastrar
 empresa sem CNPJ e com endereço e inscrições, vincular dois contatos (um deles cadastrando a empresa pelo próprio diálogo), abrir a
 página da empresa, tentar CNPJ repetido, e anonimizar um contato vinculado e chegar à empresa pelo aviso
 da Central. Evidência em `.superpowers/evidence/` e jornada nova no mapa.
 
 ## Gates antes do PR de código
-- [ ] `pnpm typecheck`
-- [ ] `pnpm lint`
-- [ ] `pnpm test:unit` (suíte inteira, rodapé conferido)
-- [ ] `pnpm test:db` (schema e RLS)
-- [ ] `pnpm release:conferir` (fragmento `capacidade_nova`)
+Conferidos no CI do PR 3 (#198, mesclado em 2026-12-02): `verify` (typecheck, lint, unitários) e `invariants` (`pnpm test:db`).
+- [x] `pnpm typecheck`
+- [x] `pnpm lint`
+- [x] `pnpm test:unit` (no CI)
+- [x] `pnpm test:db` (no CI)
+- [x] `pnpm release:conferir` (fragmentos `capacidade_nova` em `.changes/`)
+
+**O que não foi feito:** a "Prova pela tela" acima foi coberta pelo e2e no CI (J25); não houve passada manual em
+instalação nova nem evidência guardada em `.superpowers/evidence/`.

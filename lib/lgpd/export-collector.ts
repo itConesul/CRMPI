@@ -14,6 +14,30 @@ import type { Json } from "@/lib/database.types";
 // Public types
 // ---------------------------------------------------------------------------
 
+/** Endereço (#171, RF-7): as mesmas sete partes no contato e na empresa. */
+export interface AddressSnapshot {
+  postal_code: string | null;
+  street: string | null;
+  street_number: string | null;
+  address_complement: string | null;
+  district: string | null;
+  city: string | null;
+  state: string | null;
+}
+
+function enderecoDe(linha: Record<string, unknown> | null | undefined): AddressSnapshot {
+  const v = (c: keyof AddressSnapshot) => (typeof linha?.[c] === "string" ? (linha[c] as string) : null);
+  return {
+    postal_code: v("postal_code"),
+    street: v("street"),
+    street_number: v("street_number"),
+    address_complement: v("address_complement"),
+    district: v("district"),
+    city: v("city"),
+    state: v("state"),
+  };
+}
+
 export interface ContactSnapshot {
   id: string;
   name: string | null;
@@ -30,6 +54,8 @@ export interface ContactSnapshot {
   source_metadata: Record<string, unknown> | null;
   created_at: string;
   last_activity_at: string | null;
+  /** Endereço do contato (#171). Ausente em payload legado. */
+  address?: AddressSnapshot;
 }
 
 /** Empresa vinculada ao titular (#171). */
@@ -37,6 +63,9 @@ export interface CompanyRow {
   name: string;
   legal_name: string | null;
   cnpj: string | null;
+  address?: AddressSnapshot;
+  state_registration?: string | null;
+  municipal_registration?: string | null;
 }
 
 export interface ConsentRow {
@@ -337,7 +366,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     const { data, error } = await admin
       .from("contacts")
       .select(
-        "id, name, display_name, email, phone_number, cpf_encrypted, birthdate, is_blocked, is_anonymized, consent, tags, source, source_metadata, custom_fields, company_id, created_at, last_activity_at",
+        "id, name, display_name, email, phone_number, cpf_encrypted, birthdate, is_blocked, is_anonymized, consent, tags, source, source_metadata, custom_fields, company_id, postal_code, street, street_number, address_complement, district, city, state, created_at, last_activity_at",
       )
       .eq("organization_id", organizationId)
       .eq("id", contactId)
@@ -365,12 +394,15 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
         source_metadata: (data.source_metadata as Record<string, unknown> | null) ?? null,
         created_at: data.created_at,
         last_activity_at: data.last_activity_at ?? null,
+        address: enderecoDe(data as Record<string, unknown>),
       };
     }
     if (data?.company_id) {
       const { data: empresa, error: erroEmpresa } = await admin
         .from("crm_companies")
-        .select("name, legal_name, cnpj")
+        .select(
+          "name, legal_name, cnpj, postal_code, street, street_number, address_complement, district, city, state, state_registration, municipal_registration",
+        )
         .eq("organization_id", organizationId)
         .eq("id", data.company_id)
         .maybeSingle();
@@ -380,7 +412,16 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
           error: erroEmpresa.message,
         });
       }
-      company = empresa ?? null;
+      company = empresa
+        ? {
+            name: empresa.name,
+            legal_name: empresa.legal_name ?? null,
+            cnpj: empresa.cnpj ?? null,
+            address: enderecoDe(empresa as Record<string, unknown>),
+            state_registration: empresa.state_registration ?? null,
+            municipal_registration: empresa.municipal_registration ?? null,
+          }
+        : null;
     }
   }
 

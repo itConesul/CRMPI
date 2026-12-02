@@ -206,3 +206,36 @@ describe("recover-stuck-messages", () => {
     expect(r).toEqual({ scanned: 1, failed: 0, organizations: 0 });
   });
 });
+
+describe("recover-stuck-messages · o aviso diz de qual conversa veio (T3.3b da #67)", () => {
+  const CONVERSA_1 = "33333333-3333-4333-8333-333333333333";
+  const CONVERSA_2 = "44444444-4444-4444-8444-444444444444";
+
+  it("uma mensagem presa: grava `conversation_id` E mantém `ref_kind`/`ref_id` (o resolvedor de destino depende deles)", async () => {
+    const { client, chamadas } = clientDuble([presa({ conversation_id: CONVERSA_1 })]);
+    await recoverStuckMessages(client as never, AGORA, "req-t33b-1");
+
+    const aviso = chamadas.find((c) => c.tabela === "agent_inbox_items")?.valores;
+    expect(aviso, "o aviso não foi aberto").toBeDefined();
+    expect(aviso).toMatchObject({
+      kind: "message_send_stuck",
+      ref_kind: "conversation",
+      ref_id: CONVERSA_1,
+      conversation_id: CONVERSA_1,
+    });
+  });
+
+  it("N mensagens de conversas DIFERENTES: o aviso agregado guarda a conversa da PRIMEIRA, a mesma de `ref_id` (achado da T0, vai para a T4b)", async () => {
+    const duas = [
+      presa({ id: "aaaaaaaa-0000-4000-8000-000000000001", conversation_id: CONVERSA_1 }),
+      presa({ id: "aaaaaaaa-0000-4000-8000-000000000002", conversation_id: CONVERSA_2 }),
+    ];
+    const { client, chamadas } = clientDuble(duas);
+    await recoverStuckMessages(client as never, AGORA, "req-t33b-2");
+
+    const avisos = chamadas.filter((c) => c.tabela === "agent_inbox_items");
+    expect(avisos, "continua UM aviso por organização").toHaveLength(1);
+    expect(avisos[0]?.valores?.conversation_id).toBe(CONVERSA_1);
+    expect(avisos[0]?.valores?.conversation_id, "a coluna não diverge do ref_id: mesma semântica de antes").toBe(avisos[0]?.valores?.ref_id);
+  });
+});
