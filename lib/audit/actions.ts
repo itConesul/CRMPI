@@ -380,6 +380,11 @@ export const AUDIT_ACTIONS = [
   "company.updated",
   "company.deleted",
 
+  // Departamentos (PRD-01 / #67, T5a): quem cadastrou, renomeou ou apagou um setor.
+  "department.created",
+  "department.updated",
+  "department.deleted",
+
   // A poda do histórico (issue #261). UMA linha por rodada que de fato
   // apagou algo — rodada que não apagou nada não é mutação e não ocupa
   // trilha (o mesmo critério do snooze-watcher e do recover-stuck-messages).
