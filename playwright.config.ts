@@ -123,7 +123,9 @@ function comServidorDePush<T extends { env: Record<string, string> }>(principal:
       url,
       env: {
         ...principal.env,
-        NEXT_PUBLIC_APP_URL: url,
+        // O `web-push` exige `mailto:` ou `https:` no assunto do VAPID; sem isto `vapidSubject()` cai em
+        // `NEXT_PUBLIC_APP_URL` (http no e2e) e o consumidor lança antes de enviar.
+        SUPPORT_EMAIL: "e2e-push@deskcomm.test",
         VAPID_PUBLIC_KEY: vapid.publicKey,
         VAPID_PRIVATE_KEY: vapid.privateKey,
         PUSH_ENDPOINT_HOSTS_EXTRA: HOST_DO_RECEIVER,
