@@ -37,8 +37,8 @@ export function CompanyPicker({ id, value, onChange, disabled }: Props) {
   return (
     <div className="flex items-center gap-2">
       <Popover open={aberto} onOpenChange={setAberto}>
+        {/* O nome acessível diz o rótulo E a empresa escolhida: com só o <label for>, o leitor de tela anunciava "Empresa" sem dizer qual. */}
         <PopoverTrigger asChild>
-          {/* O nome acessível diz o rótulo E a empresa escolhida: com só o <label for>, o leitor de tela anunciava "Empresa" sem dizer qual. */}
           <Button
             id={id}
             type="button"
