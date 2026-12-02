@@ -8,6 +8,8 @@ const ORG = "22222222-2222-4222-8222-222222222222";
 const LEAD = "66666666-6666-4666-8666-666666666666";
 
 const estado = vi.hoisted(() => ({
+  /** O contato da conversa: o aviso da Central só abre quando há contato (o dedupe é por contato). */
+  contatoId: null as string | null,
   erroNoInsert: null as string | null,
   inserts: [] as Array<{ tabela: string; row: Record<string, unknown> }>,
   rpc: [] as Array<{ fn: string; args: Record<string, unknown> }>,
@@ -28,6 +30,7 @@ vi.mock("@/lib/supabase/admin", () => ({
         select: () => chain,
         update: () => chain,
         eq: () => chain,
+        limit: () => chain,
         insert: (row: Record<string, unknown>) => {
           estado.inserts.push({ tabela, row });
           const erro =
@@ -36,13 +39,17 @@ vi.mock("@/lib/supabase/admin", () => ({
         },
         maybeSingle: () =>
           Promise.resolve({
-            data: {
-              id: CONV,
-              organization_id: ORG,
-              contact_id: null,
-              last_handoff_at: null,
-              last_handoff_reason: null,
-            },
+            // A checagem de aviso ABERTO (dedupe) lê `agent_inbox_items`: aqui não há nenhum aberto.
+            data:
+              tabela === "agent_inbox_items"
+                ? null
+                : {
+                    id: CONV,
+                    organization_id: ORG,
+                    contact_id: estado.contatoId,
+                    last_handoff_at: null,
+                    last_handoff_reason: null,
+                  },
             error: null,
           }),
         then: (r: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(r),
@@ -62,6 +69,7 @@ const disparar = () =>
   triggerHandoff({ conversationId: CONV, organizationId: ORG, reason: "requested_human", leadId: LEAD });
 
 beforeEach(() => {
+  estado.contatoId = null;
   estado.erroNoInsert = null;
   estado.inserts.length = 0;
   estado.rpc.length = 0;
@@ -83,5 +91,28 @@ describe("triggerHandoff · a linha `handoff_triggered`", () => {
     expect((await disparar()).triggered).toBe(true);
     expect(falhas()).toHaveLength(1);
     expect(falhas()[0]!.args).toMatchObject({ p_entity_id: LEAD, p_organization_id: ORG });
+  });
+});
+
+describe("triggerHandoff · o aviso `handoff` na Central (T3.3b)", () => {
+  const CONTATO = "77777777-7777-4777-8777-777777777777";
+  const aviso = () => estado.inserts.find((i) => i.tabela === "agent_inbox_items")?.row;
+
+  it("grava a CONVERSA na coluna, mantendo `ref_kind='contact'` e o contato em `ref_id` (CA-9)", async () => {
+    estado.contatoId = CONTATO;
+    expect((await disparar()).triggered).toBe(true);
+    expect(aviso(), "o aviso não foi inserido: o mock não exercita o caminho").toBeDefined();
+    expect(aviso()).toMatchObject({
+      kind: "handoff",
+      ref_kind: "contact",
+      ref_id: CONTATO,
+      conversation_id: CONV,
+    });
+  });
+
+  it("sem contato não abre aviso (comportamento que já era): o teste acima não é vazio", async () => {
+    estado.contatoId = null;
+    await disparar();
+    expect(aviso()).toBeUndefined();
   });
 });
