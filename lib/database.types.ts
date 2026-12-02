@@ -544,6 +544,7 @@ export type Database = {
         Row: {
           appointment_revision: number | null
           body: string | null
+          conversation_id: string | null
           created_at: string
           id: string
           legacy_recovery_code: string | null
@@ -559,6 +560,7 @@ export type Database = {
         Insert: {
           appointment_revision?: number | null
           body?: string | null
+          conversation_id?: string | null
           created_at?: string
           id?: string
           legacy_recovery_code?: string | null
@@ -574,6 +576,7 @@ export type Database = {
         Update: {
           appointment_revision?: number | null
           body?: string | null
+          conversation_id?: string | null
           created_at?: string
           id?: string
           legacy_recovery_code?: string | null
@@ -587,6 +590,13 @@ export type Database = {
           title?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "agent_inbox_items_conversation_fkey"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "agent_inbox_items_organization_id_fkey"
             columns: ["organization_id"]
