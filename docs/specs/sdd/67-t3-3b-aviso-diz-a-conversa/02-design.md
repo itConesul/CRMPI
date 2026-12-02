@@ -39,7 +39,7 @@ aponta: `POLITICAS_DE_AVISO` em `lib/ai/inbox-destino.ts` (hoje o **único** map
   `kind='next_action_ambiguous'` por sessão: **não** é kind de conversa, então não muda.
 
 ## 2. Desenho
-### 2.1 Banco (migration `0249`, **o próximo número livre na hora**: `ls supabase/migrations`, hoje a última é a `0248`, do #193)
+### 2.1 Banco (migration `0250`, **o próximo número livre na hora**: `ls supabase/migrations`; a `0249` é do #198, ainda aberto, e a última mergeada é a `0248`, do #193)
 Ordem **load-bearing**, igual à 0245:
 1. `alter table public.agent_inbox_items add column if not exists conversation_id uuid;`
 2. FK composta, em bloco `do` idempotente, `NOT VALID` + `VALIDATE`, **`on delete set null (conversation_id)`** (PG15+)
