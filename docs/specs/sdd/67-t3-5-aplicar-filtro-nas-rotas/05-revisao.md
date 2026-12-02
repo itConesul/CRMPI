@@ -15,16 +15,16 @@ A Q-1 da primeira versão ("especificar agora?") **caiu**: os pré-requisitos fo
 ## Decisões
 | Data | Pergunta | Decisão | Efeito no design | Confirmado por |
 |---|---|---|---|---|
-| 2026-12-02 | Q-1 | **Sim.** Rota só de `manager`+/`admin` ou que já prova pela sessão entra como classificação, com motivo, teste da propriedade e teste que fixa as chamadas admin do arquivo | Categoria nova e permanente na varredura da T3.4 (T1 necessária); grupos A e B saem da lista `pessoa` sem filtro novo | cMoreiraSul (aceitou a recomendação da spec) |
-| 2026-12-02 | Q-2 | **`ai/inbox` (GET) espera a T4b.** Fica na lista com destino T4b | A T3.5 migra **1** rota (`ai/cases/[id]/reply`); T4 vira "não se aplica" | cMoreiraSul |
-| 2026-12-02 | Q-3 | **Dois PRs:** grupo D (muda resultado) e classificações A e B (não muda) | Ordem de `04-tarefas.md`: PR 1 = T2/T3 (+T6 e T7 do que migra); PR 2 = T1/T5 | cMoreiraSul |
-| 2026-12-02 | Q-4 | **Sim.** As escritas de `agent` com admin (`ai/inbox/[id]`, `resolve-all`, `demandas/[id]`) ficam abertas até a T4b, declarado no fragmento | R-4 mantido; fragmento diz que `resolve-all` de um `agent` ainda alcança avisos de outros setores até a T4b | cMoreiraSul |
-| 2026-12-02 | Q-5 | **`capacidade_nova`**, dizendo que o `agent` em `own` passa a ver menos em `ai/cases/[id]/reply` | Texto do fragmento da T7 | cMoreiraSul |
+| 2026-12-02 | Q-1 | **Aceita pelo dono.** Rota só de `manager`+/`admin` ou que já prova pela sessão entra como classificação, com motivo, teste da propriedade e teste que fixa as chamadas admin do arquivo | Categoria nova e permanente na varredura da T3.4 (T1 necessária); grupos A e B saem da lista `pessoa` sem filtro novo | Sciuba (dono), em 2026-12-02, no review do #206 (também aceita por cMoreiraSul) |
+| 2026-12-02 | Q-2 | **`ai/inbox` (GET) espera a T4b.** Fica na lista com destino T4b | A T3.5 migra **1** rota (`ai/cases/[id]/reply`); T4 vira "não se aplica" | cMoreiraSul (recomendação da spec aceita); **ainda sem confirmação do dono**, o review do #206 só decidiu Q-1 e Q-4 |
+| 2026-12-02 | Q-3 | **Dois PRs:** grupo D (muda resultado) e classificações A e B (não muda) | Ordem de `04-tarefas.md`: PR 1 = T2/T3 (+T6 e T7 do que migra); PR 2 = T1/T5 | cMoreiraSul (recomendação da spec aceita); **ainda sem confirmação do dono**, o review do #206 só decidiu Q-1 e Q-4 |
+| 2026-12-02 | Q-4 | **Sim.** As escritas de `agent` com admin (`ai/inbox/[id]`, `resolve-all`, `demandas/[id]`) ficam abertas até a T4b, declarado no fragmento | R-4 mantido; fragmento diz que `resolve-all` de um `agent` ainda alcança avisos de outros setores até a T4b | Sciuba (dono), em 2026-12-02, no review do #206 (também aceita por cMoreiraSul) |
+| 2026-12-02 | Q-5 | **`capacidade_nova`**, dizendo que o `agent` em `own` passa a ver menos em `ai/cases/[id]/reply` | Texto do fragmento da T7 | cMoreiraSul (recomendação da spec aceita); **ainda sem confirmação do dono**, o review do #206 só decidiu Q-1 e Q-4 |
 
 ## Comentários de review
 | Data | Quem | Ponto | Como foi atendido |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-12-02 | Sciuba | A T4b precisa mudar código, não só policy: `ai/inbox` (GET), `ai/inbox/[id]`, `ai/inbox/resolve-all` e `demandas/[id]` usam o client **admin**, que ignora a RLS | Registrado em `02-design.md` (grupos C e D, R-4), em `04-tarefas.md` ("Fora das tarefas") e na linha da T4b de `67-expediente-e-setor/04-tarefas.md`: a T4b inclui a mudança de código dessas 4 rotas |
 
 ## Medições de pré-implementação
 - **T0 (feita em 2026-12-02, sobre `f38dc38` + a `develop` de hoje):** `analisar()` de `tests/unit/visibilidade-varredura.analisador.ts`
@@ -54,4 +54,4 @@ A Q-1 da primeira versão ("especificar agora?") **caiu**: os pré-requisitos fo
 
 ## Aprovação
 - [ ] **Spec aprovada por:** (revisor), em (data)
-- [x] **Q-1 a Q-5** respondidas e registradas acima (2026-12-02)
+- [ ] **Q-1 a Q-5** respondidas e registradas acima: Q-1 e Q-4 confirmadas pelo dono (Sciuba, 2026-12-02); **Q-2, Q-3 e Q-5 aguardam o dono** (aceitas por cMoreiraSul)

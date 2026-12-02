@@ -23,5 +23,5 @@
 grupo D** (poucas linhas, mudança de resultado) e **outro para as classificações A e B** (sem mudança de resultado), para
 reverter um sem o outro.
 
-**Fora das tarefas, por decisão:** escrita (grupo C → T4b), MCP e handlers compartilhados (T3.6), notas (#137),
+**Fora das tarefas, por decisão:** escrita (grupo C → T4b) e `ai/inbox` GET (grupo D → T4b). **A T4b inclui a mudança de código dessas 4 rotas** (`ai/inbox` GET, `ai/inbox/[id]`, `resolve-all`, `demandas/[id]`), que usam o client admin: a policy sozinha não as fecha. A linha da T4b de `67-expediente-e-setor/04-tarefas.md` foi atualizada com isso; MCP e handlers compartilhados (T3.6), notas (#137),
 tabelas cuja regra é da T4b (`agent_inbox_items` sem conversa, `lead_notes`, `demandas`).
