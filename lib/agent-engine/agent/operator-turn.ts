@@ -694,6 +694,7 @@ async function registrarDesfecho(
         body: texto.body,
         refKind: 'conversation',
         refId: entrada.conversationId,
+        conversationId: entrada.conversationId,
       },
       // Por conversa, não por organização: dedupar este kind org-wide engoliria a
       // promessa de OUTRO cliente, que é perder sinal em vez de sobrar ruído.

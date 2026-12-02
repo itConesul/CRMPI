@@ -3686,6 +3686,7 @@ async function executarTurnoDoAgente(
                   'combinado e cumpra você mesmo.',
                 refKind: 'conversation',
                 refId: input.conversationId,
+                conversationId: input.conversationId,
               },
               'kind_e_ref',
             );
@@ -3882,6 +3883,7 @@ async function executarTurnoDoAgente(
               `WhatsApp enquanto o número aquece.`,
             refKind: 'conversation',
             refId: input.conversationId,
+            conversationId: input.conversationId,
           },
           'kind_e_ref',
         ).catch((err) => {

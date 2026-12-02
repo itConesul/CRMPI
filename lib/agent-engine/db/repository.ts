@@ -12,6 +12,8 @@
  */
 import type pg from 'pg';
 
+import { avisaAvisoSemConversa, ehAvisoDeConversa, type AvisoDeConversa } from '@/lib/inbox/aviso-de-conversa';
+
 // Vocabulário compartilhado de referências navegáveis; linhas legadas seguem defensivas.
 export type { InboxRefKind } from '@/lib/ai/inbox-destino';
 
@@ -77,6 +79,7 @@ export interface InboxItemRow {
   body: string | null;
   ref_kind: string | null;
   ref_id: string | null;
+  conversation_id: string | null;
   status: 'open' | 'ack' | 'resolved';
   created_at: Date;
 }
@@ -125,12 +128,26 @@ export type InboxDedupe = 'kind' | 'kind_e_ref';
  * Devolve `null` quando o dedup barrou. Não lança: "já havia um aviso aberto" é
  * desfecho normal, não erro.
  */
+/**
+ * `conversationId` (T3.3b): de qual conversa o aviso veio. Para os kinds de `AVISOS_DE_CONVERSA` é OBRIGATÓRIO e explícito
+ * (`string | null`): esquecê-lo não compila. Os demais o aceitam opcional, e `handoff` o grava mantendo `refKind: 'contact'`
+ * e o dedupe por contato. Só GRAVA; quem decide o que fazer com a coluna é a RLS da T4b.
+ */
+type EntradaDoAviso = { title: string; severity?: InboxItemRow['severity']; body?: string; refKind?: string; refId?: string };
+export type InboxInput =
+  | (EntradaDoAviso & { kind: AvisoDeConversa; conversationId: string | null })
+  | (EntradaDoAviso & { kind: Exclude<InboxKind, AvisoDeConversa>; conversationId?: string | null });
+
 export async function insertInboxItem(
   db: Pick<pg.Pool, "query">,
   tenantId: string | null, // null = plataforma (ex.: infra)
-  input: { kind: InboxKind; title: string; severity?: InboxItemRow['severity']; body?: string; refKind?: string; refId?: string },
+  input: InboxInput,
   dedupe?: InboxDedupe,
 ): Promise<InboxItemRow | null> {
+  const conversationId = input.conversationId ?? null;
+  // Kind de conversa sem conversa: grava (o aviso é o sinal) e deixa rastro. O tipo já impede o ESQUECIMENTO; isto cobre o `null`.
+  if (conversationId === null && ehAvisoDeConversa(input.kind)) avisaAvisoSemConversa(input.kind, tenantId);
+
   const valores = [
     tenantId,
     input.kind,
@@ -139,12 +156,13 @@ export async function insertInboxItem(
     input.body ?? null,
     input.refKind ?? null,
     input.refId ?? null,
+    conversationId,
   ];
 
   if (dedupe === undefined) {
     const { rows } = await db.query<InboxItemRow>(
-      `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
-       values ($1, $2, $3, $4, $5, $6, $7)
+      `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id, conversation_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
        returning *`,
       valores,
     );
@@ -153,15 +171,17 @@ export async function insertInboxItem(
 
   // `is not distinct from` e não `=`: organização nula (avisos de plataforma) e
   // ref nula precisam casar com nula, e `null = null` é null, não true.
+  // O dedupe NÃO olha `conversation_id`: continua pela chave de cada emissor (kind e ref), senão o `handoff` por contato
+  // abriria um aviso por conversa do mesmo contato.
   const { rows } = await db.query<InboxItemRow>(
-    `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
-     select $1, $2, $3, $4, $5, $6, $7
+    `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id, conversation_id)
+     select $1, $2, $3, $4, $5, $6, $7, $8::uuid
       where not exists (
         select 1 from agent_inbox_items
          where organization_id is not distinct from $1
            and kind = $2
            and status = 'open'
-           and ($8 = false or (ref_kind is not distinct from $6 and ref_id is not distinct from $7))
+           and ($9 = false or (ref_kind is not distinct from $6 and ref_id is not distinct from $7))
       )
      returning *`,
     [...valores, dedupe === 'kind_e_ref'],
