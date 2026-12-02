@@ -9,7 +9,7 @@
 | CA-4 | Rota migrada **não** está na lista `pessoa` da varredura da T3.4, e o teto é o valor novo | unit (varredura) | teste da varredura (da T3.4) | a preencher |
 | CA-5 | Falha ao carregar o ator → resposta de erro, **nunca** lista sem filtro | unit | teste da rota | a preencher |
 | CA-6 | Rota **não** migrada continua devolvendo o mesmo que antes (`manager`+, e rotas de escrita): resposta idêntica | unit de regressão | testes existentes das rotas, **sem mudança** | a preencher |
-| CA-7 | Grupos A e B: a propriedade que sustenta a classificação (sessão lida **antes** do admin; papel mínimo `manager`) | unit | teste da rota | a preencher |
+| CA-7 | Grupos A e B: a propriedade que sustenta a classificação (sessão lida **antes** do admin; papel mínimo `manager`/`admin`) **e** as chamadas admin do arquivo são as medidas na T0 (uma chamada admin nova reprova) | unit | teste da rota + teste da varredura | a preencher |
 
 Tipos: `unit` (`pnpm test:unit`, **sem caminho**) · `invariante` (`pnpm test:db`).
 

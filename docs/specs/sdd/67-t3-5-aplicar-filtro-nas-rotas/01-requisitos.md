@@ -21,10 +21,13 @@ criou a régua; esta tarefa a aplica.
 - **RNF-2** Rota que o MCP também chama (`*/_handler.ts`) **não** é migrada aqui: é a T3.6.
 
 ## Fora de escopo (por decisão)
-- **Escrita** (`insert`/`update`/`delete`): a regra de escrita é a T4b, no banco (RF-14 da #67).
+- **Escrita** (`insert`/`update`/`delete`): a regra de escrita é a T4b, no banco (RF-14 da #67). **Uma exceção declarada:**
+  `ai/cases/[id]/reply` é um POST, mas a leitura que se migra é o **portão** da ação (`02-design.md` §2, ressalvas do grupo D).
 - **O MCP** e os handlers compartilhados com ele (T3.6, spec própria).
-- **Tabela sem `conversation_id`** (`agent_inbox_items`, `lead_notes`, `demandas`): a regra delas nasce na T3.3b; a rota só migra
-  depois.
+- **Tabela sem regra decidida** (`lead_notes`, `demandas`, e `agent_inbox_items` para o aviso **sem conversa**): a regra delas é
+  da T4b. A T3.3b deu `conversation_id` ao aviso (banco #201, código #203), mas a coluna fica nula nos avisos de contato e de
+  agendamento (Q-1 e Q-2 da T3.3b), e a regra "aviso sem conversa só para `manager`+" ainda não é policy. Por isso `ai/inbox`
+  (GET) depende da Q-2 (`05-revisao.md`).
 - **Notas internas** (`conversation_notes`): a spec da #137 (PR #155) já decide visibilidade e tempo real; esta tarefa **não** duplica.
 - **Rotas `sistema` e `plataforma`** (cron, webhook, worker, `admin/**`): isentas por categoria na T3.4.
 - A **policy RLS** e o interruptor de setor (T4b).
@@ -32,5 +35,6 @@ criou a régua; esta tarefa a aplica.
 ## Acrescentado na reescrita (2026-12-02)
 - **RF-7** Rota que **já prova pela sessão** que a pessoa vê a entidade antes de ler filhos com admin/`pg`, ou que só admite
   `manager`+, **não ganha filtro**: é **classificada** (motivo + teste da propriedade) e sai da lista `pessoa`. Ver `02-design.md` §2, grupos A e B.
-- **RF-8** Rota de **escrita** com admin (`ai/inbox/[id]`, `ai/inbox/resolve-all`, `demandas/[id]`, `ai/budget` PATCH,
-  `ai/agents/.../test`) **fica na lista** com destino T4b. Está declarado, não esquecido.
+- **RF-8** Rota de **escrita** com admin **para `agent`** (`ai/inbox/[id]`, `ai/inbox/resolve-all`, `demandas/[id]`) **fica na
+  lista** com destino T4b. Está declarado, não esquecido. As escritas só de `admin` (`ai/budget` PATCH, `ai/agents/.../test`)
+  não ficam: o resultado não muda, e vão para a classificação B (RF-7).

@@ -20,22 +20,27 @@ A lista de `excecoes.ts` é **por arquivo**. Lida por chamada, ela se divide em 
 | Grupo | Rotas | Por quê | Destino |
 |---|---|---|---|
 | **A. Lê pela sessão a entidade que dá acesso, e só depois usa admin/`pg`** | `agenda/agendamentos/[id]` (viewer: lê `calendar_appointments` pela sessão e só então `appointment_recovery_receipts` e `followup_enrollments`, por id da linha já provada); `conversations/[id]/draft-reply` (agent: lê `conversations` pela sessão, `404` se a RLS a esconde, e só então `ai_reply_drafts` por `pg` com o id provado) | A RLS da sessão **já é a defesa**; o admin/`pg` lê filhos de uma entidade que a pessoa provou ver (RF-3) | **Classificar**, não filtrar. Sai da lista com teste que prova a ordem (sessão primeiro) |
-| **B. Só `manager`+** | `ai/usage`, `ai/operator-metrics`, `ai/evolution`, `automation-rules/runs/[runId]/resend`, `ai/budget` (GET), `channel-sessions/[id]` (DELETE `admin`; as contagens de `conversations`/`messages` são o impacto da exclusão) | A regra dá tudo a `manager`/`admin`: o resultado **não muda**. A varredura não confia em papel | **Classificar** (sai da lista) com o motivo "só manager+" e um teste do papel mínimo |
-| **C. Escrita com admin** | `ai/inbox/[id]` (PATCH), `ai/inbox/resolve-all` (POST), `demandas/[id]` (PATCH + RPC), `ai/budget` (PATCH), `ai/agents/[id]/versions/[vid]/test` (POST, admin) | A regra de escrita é da T4b (RF-14 da #67; fora de escopo). **Cuidado declarado:** `resolve-all` resolve **todos** os avisos abertos da organização para um `agent`; com o setor ligado isso passa por cima do setor dos outros. Quem fecha é a T4b | **Fica na lista**, destino T4b. Não é T3.5 |
+| **B. Só `manager`+ (ou `admin`)** | `ai/usage`, `ai/operator-metrics`, `ai/evolution`, `automation-rules/runs/[runId]/resend` (todas `manager`); `ai/budget` (GET `manager`, PATCH `admin`); `channel-sessions/[id]` (DELETE `admin`; as contagens de `conversations`/`messages` são o impacto da exclusão); `ai/agents/[id]/versions/[vid]/test` (POST `admin`) | A regra dá tudo a `manager`/`admin`: o resultado **não muda**, inclusive nas duas **escritas** de `admin` (`ai/budget` PATCH e `agents/.../test`): ninguém de outro setor as alcança. A varredura não confia em papel | **Classificar** (sai da lista) com o motivo "só manager+" e um teste do papel mínimo |
+| **C. Escrita com admin, para `agent`** | `ai/inbox/[id]` (PATCH), `ai/inbox/resolve-all` (POST), `demandas/[id]` (PATCH + RPC) | A regra de escrita é da T4b (RF-14 da #67; fora de escopo). **Cuidado declarado:** `resolve-all` resolve **todos** os avisos abertos da organização para um `agent`; com o setor ligado isso passa por cima do setor dos outros. Quem fecha é a T4b | **Fica na lista**, destino T4b. Não é T3.5 |
 | **D. Lê de verdade com admin e serve `agent`** | `ai/cases/[id]/reply` (agent; `pg` lê `agent_cases` com `join conversations`, sem visibilidade); `ai/inbox` (GET, agent; `agent_inbox_items` por admin, sem filtro) | São as duas em que o `agent` de outro setor recebe linha que a regra esconderia | **Migrar** (RF-1), com as ressalvas abaixo |
 
-**Quantas, então:** **2** a migrar (D), **2** a reclassificar como já protegidas (A), **6** a reclassificar como
-`manager`+ (B) e **5** que ficam para a T4b (C): 15 linhas para 14 arquivos, porque `ai/budget` aparece em B (GET) e em C (PATCH).
-**A estimativa da primeira versão ("7 rotas") e a do §1 antigo ("39 arquivos") não valem como escopo**; o escopo é este
-quadro, **a confirmar por chamada na T0**.
+**Quantas, então:** **2** a migrar (D; **1** se a Q-2 mandar esperar), **2** a reclassificar como já protegidas (A), **7** a
+reclassificar como `manager`+/`admin` (B) e **3** que ficam para a T4b (C): 14 arquivos, 14 linhas (`ai/budget` é um arquivo só,
+com GET `manager` e PATCH `admin`, e cai inteiro em B). **A estimativa da primeira versão ("7 rotas") e a do §1 antigo
+("39 arquivos") não valem como escopo**; o escopo é este quadro, **conferido na T0 (`05-revisao.md`)**.
 
 ### Ressalvas do grupo D
 - **`ai/cases/[id]/reply`:** o caso (`agent_cases`) tem `conversation_id`. A rota passa a decidir pela visibilidade **da
   conversa** do caso (`podeVerConversa`) antes de ler o resumo e de enviar. `404`, não `403` (não revelar que existe). É
   leitura **e** efeito (envia mensagem): o teste cobre os dois, o `agent` de outro setor não lê nem envia.
+  **É um POST** (fecha o caso, avisa o lead, aciona o handoff) e por isso é uma **exceção declarada** ao "escrita é da T4b":
+  aqui a leitura é o **portão** da ação, e o que se migra é esse portão, não a regra de escrita do banco. Sem ele o
+  `agent` de outro setor age sobre uma conversa que não vê.
 - **`ai/inbox` (GET):** `agent_inbox_items` ganhou `conversation_id` na T3.3b, **mas a regra de quem vê o aviso é da T4b**
   (a decisão "aviso sem conversa só para `manager`+" está no mapa e na spec da T3.3b, **não em policy**). Aplicar aqui uma
   regra que o banco ainda não tem criaria duas fontes da verdade. **A Q-2 decide** se esta rota entra na T3.5 ou espera a T4b.
+- **`open_count`** da mesma rota (`agent_inbox_items`, `count` por admin, L58) também sai da consulta filtrada se a rota
+  migrar (RF-2): filtrar só a lista deixaria o contador contando o que a pessoa não vê.
 - Os dois já usam o `organization_id` da sessão. A mudança é só o filtro de visibilidade, **na consulta**, nunca depois
   do `select` (T3.4 §2.4 e RF-2).
 
@@ -47,8 +52,15 @@ quadro, **a confirmar por chamada na T0**.
 4. a rota sai da lista `pessoa`, o **teto desce no mesmo commit** e o teste prova **quem não vê**.
 
 Os grupos A e B **não recebem filtro novo**: recebem uma **classificação** em `excecoes.ts` (categoria nova ou motivo) e
-um teste da propriedade em que ela se apoia (ordem sessão→admin; papel mínimo). Se a T3.4 não tem categoria para isso,
-**criá-la é a T1** (NÃO VERIFICADO (b)).
+um teste da propriedade em que ela se apoia (ordem sessão→admin; papel mínimo). **A T3.4 não tem categoria para isso**
+(medido na T0, `05-revisao.md`): `Categoria` é `sistema | plataforma | pessoa | mcp | indeterminado`, as duas primeiras só entram
+por prefixo e as três últimas são **dívida com destino**. Logo **a T1 é necessária, não condicional**, e ela **muda uma regra da
+T3.4** ("só encolhe; para acrescentar, não acrescente"): nasce uma categoria permanente (`protegida-por-sessao` / `so-manager`)
+com motivo obrigatório e **sem teto**. É por isso que a Q-1 pede decisão do dono, e não só do revisor desta spec.
+
+**Classificar por ARQUIVO esconde a chamada nova.** Um arquivo classificado como protegido deixaria passar uma leitura admin
+acrescentada depois. Por isso o teste da propriedade (CA-7) tem uma segunda metade: **a lista de chamadas admin do arquivo é
+fixa** (o analisador roda sobre ele e o teste fixa quantas e onde), e uma chamada admin nova reprova até ser classificada.
 
 ### Alternativas recusadas
 | Alternativa | Por que não |
@@ -58,13 +70,20 @@ um teste da propriedade em que ela se apoia (ordem sessão→admin; papel mínim
 | Migrar o GET do inbox agora pela regra do lead/conversa | A regra do aviso é da T4b; o filtro do servidor espelha o banco, não o adianta |
 | Migrar os `_handler.ts` | Servem o MCP, que não tem usuário (T3.6) |
 
-## 4. NÃO VERIFICADO (a T0 mede antes de qualquer código)
-- (a) A **classificação por chamada** pelo analisador da T3.4 sobre a árvore real: o quadro do §2 vem de **leitura**.
-- (b) Se a varredura deixa uma rota do grupo A/B sair da lista com **motivo**, ou exige a função. Se exigir, a categoria
-  nova é parte da T3.5 (mudança em `excecoes.ts`/analisador, não em rota).
-- (c) Se `ai/evolution` lê **conversa**: pela leitura só lê telemetria e `ai_agent_runs` pelo admin; se não lê, é B sem função.
-- (d) O desempenho do filtro por recurso embutido em `ai/cases/[id]/reply` com volume (R-5 da T3.4).
-- (e) Que `ai/usage` (`messages` pela sessão, `event_log` por admin) devolve só agregado, nunca conteúdo.
+## 4. Medido na T0 e o que continua NÃO VERIFICADO
+Medido em 2026-12-02 com o analisador da T3.4 sobre os 14 arquivos (`05-revisao.md`, "Medições"):
+- (a) **Confirmado**: o analisador acusa 16 achados nos 14 arquivos (13 deles `admin`/`indeterminado-tabela`, 3 em `pg`), e o quadro do §2 bate arquivo a arquivo. Dois ajustes: o
+  grupo C encolheu de 5 para 3 (`ai/budget` PATCH e `agents/.../test` são `admin`, e foram para B), e `appointment_recovery_receipts`
+  **não** é tabela protegida (a agenda só é acusada por `followup_enrollments`).
+- (b) **Respondido**: não há categoria para "protegida pela sessão" / "só manager+"; a T1 é necessária (§3).
+- (c) **Respondido**: `ai/evolution` lê por tabela em variável (`indeterminado-tabela`); as tabelas que vão por admin são
+  `event_log`, `ai_router_decisions` e `lead_state_transitions` (`TABELAS_SO_DO_SERVIDOR`). Não lê `conversations`. É B, `manager`.
+- (e) **Respondido**: `ai/usage` lê `messages` **pela sessão** (só `created_at`) e `event_log` por admin com `select("created_at")`
+  (só contagem por dia). Agregado, sem conteúdo. **Ressalva:** `automation-rules/runs/[runId]/resend` lê `event_log` com
+  `select("*")` (o payload guarda trecho de mensagem); é `manager`+, então o resultado não muda, mas é a rota B que carrega conteúdo.
+- (d) **Continua NÃO VERIFICADO**: o desempenho do filtro por recurso embutido em `ai/cases/[id]/reply` com volume (R-5 da T3.4).
+- (f) **Continua NÃO VERIFICADO**: que o analisador vê `ai/cases/[id]/reply` como **uma** consulta (`pg`, L111, duas tabelas) e que
+  o filtro entra nela sem trocar a forma de leitura.
 
 ## 5. Living System Checklist
 - **Entrada/saída:** entrada, o ator da sessão; saída, a linha omitida a quem não a vê. Consumidor: a varredura da T3.4.
@@ -79,6 +98,6 @@ um teste da propriedade em que ela se apoia (ordem sessão→admin; papel mínim
 |---|---|---|
 | R-1 | A T0 achar mais ou menos que as 2 rotas do grupo D | Mede por chamada antes do código e corrige o §2 |
 | R-2 | Esconder demais (setor nulo, dono) | Matriz da T3.4 (paridade com o banco) e teste por rota com os casos de borda |
-| R-3 | Classificar A/B sem prova vira atalho para esconder dívida | Cada classificação tem um teste da propriedade que a sustenta |
+| R-3 | Classificar A/B sem prova vira atalho para esconder dívida; e a classificação é por arquivo, então esconde a chamada admin NOVA | Cada classificação tem um teste da propriedade que a sustenta **e** fixa as chamadas admin do arquivo (§3) |
 | R-4 | `resolve-all` e as escritas ficam abertas até a T4b | **Declarado** (grupo C); é a razão de a T4b só ligar depois |
 | R-5 | Interruptor desligado: o efeito de hoje é só o do `visibility_mode` | Fragmento declara; o setor só aparece quando a T4b ligar |
