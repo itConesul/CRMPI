@@ -386,6 +386,7 @@ export const AUDIT_ACTIONS = [
   "department.deleted",
   // Reatribuição em massa das conversas de um setor (T5c-1): metadata com origem, destino e quantas conversas.
   "department.conversations_reassigned",
+  "department.members_changed",
 
   // A poda do histórico (issue #261). UMA linha por rodada que de fato
   // apagou algo — rodada que não apagou nada não é mutação e não ocupa

@@ -27,3 +27,12 @@ export const departmentReassignSchema = z
     message: "Informe to_department_id ou sem_setor: true, e só um dos dois",
   });
 export type DepartmentReassign = z.output<typeof departmentReassignSchema>;
+
+/** `PUT /departments/[id]/members` (T5b): a lista INTEIRA de operadores do setor. Lista vazia esvazia o setor. */
+export const departmentMembersSchema = z.object({
+  user_ids: z
+    .array(z.uuid())
+    .max(500)
+    .transform((ids) => [...new Set(ids)]),
+});
+export type DepartmentMembers = z.output<typeof departmentMembersSchema>;

@@ -38,8 +38,12 @@ página da empresa, tentar CNPJ repetido, e anonimizar um contato vinculado e ch
 da Central. Evidência em `.superpowers/evidence/` e jornada nova no mapa.
 
 ## Gates antes do PR de código
-- [ ] `pnpm typecheck`
-- [ ] `pnpm lint`
-- [ ] `pnpm test:unit` (suíte inteira, rodapé conferido)
-- [ ] `pnpm test:db` (schema e RLS)
-- [ ] `pnpm release:conferir` (fragmento `capacidade_nova`)
+Conferidos no CI do PR 3 (#198, mesclado em 2026-12-02): `verify` (typecheck, lint, unitários) e `invariants` (`pnpm test:db`).
+- [x] `pnpm typecheck`
+- [x] `pnpm lint`
+- [x] `pnpm test:unit` (no CI)
+- [x] `pnpm test:db` (no CI)
+- [x] `pnpm release:conferir` (fragmentos `capacidade_nova` em `.changes/`)
+
+**O que não foi feito:** a "Prova pela tela" acima foi coberta pelo e2e no CI (J25); não houve passada manual em
+instalação nova nem evidência guardada em `.superpowers/evidence/`.

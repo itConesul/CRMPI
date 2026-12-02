@@ -1,4 +1,5 @@
 "use client";
+import { BlocoRecolhivel } from "@/components/companies/BlocoRecolhivel";
 
 import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 
@@ -209,10 +210,8 @@ export function ContactDetailClient({ contactId }: Props) {
                 </dd>
               </div>
             </dl>
-            <section className="mt-6" aria-labelledby="contato-endereco">
-              <h2 id="contato-endereco" className="text-sm font-semibold">
-                {t("Endereço")}
-              </h2>
+            <div className="mt-6">
+<BlocoRecolhivel key={String(temEndereco(contact))} titulo={t("Endereço")} preenchido={temEndereco(contact)}>
               {temEndereco(contact) ? (
                 <dl className="mt-2 grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
                   {COLUNAS_DO_ENDERECO.filter((c) => contact[c]).map((c) => (
@@ -225,7 +224,8 @@ export function ContactDetailClient({ contactId }: Props) {
               ) : (
                 <p className="mt-1 text-sm text-muted-foreground">{t("Sem endereço cadastrado.")}</p>
               )}
-            </section>
+            </BlocoRecolhivel>
+</div>
           </Card>
         </TabsContent>
 

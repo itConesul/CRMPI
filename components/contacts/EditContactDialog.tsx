@@ -1,4 +1,6 @@
 "use client";
+import { temEndereco } from "@/lib/enderecos/formulario";
+import { BlocoRecolhivel } from "@/components/companies/BlocoRecolhivel";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -137,14 +139,13 @@ export function EditContactDialog({ contact, open, onOpenChange, customFieldDefs
             <Label htmlFor="ec-company">{t("Empresa")}</Label>
             <CompanyPicker id="ec-company" value={companyId} onChange={(id) => form.setValue("company_id", id, { shouldDirty: true })} />
           </div>
-          <fieldset className="space-y-3 rounded-xl border border-border p-3">
-            <legend className="px-1 text-sm font-medium">{t("Endereço")}</legend>
+          <BlocoRecolhivel titulo={t("Endereço")} preenchido={temEndereco(contact)}>
             <AddressFields
               prefixo="ec"
               valores={endereco}
               onChange={(c, v) => form.setValue("endereco", { ...endereco, [c]: v }, { shouldDirty: true })}
             />
-          </fieldset>
+          </BlocoRecolhivel>
           {customFieldDefs.length > 0 && (
             <div className="space-y-3 rounded-xl border border-border p-3">
               <div>

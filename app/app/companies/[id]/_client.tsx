@@ -1,4 +1,5 @@
 "use client";
+import { BlocoRecolhivel } from "@/components/companies/BlocoRecolhivel";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -66,8 +67,6 @@ export function CompanyDetailClient({ companyId }: { companyId: string }) {
     [t("Telefone"), company.phone],
     ["Email", company.email],
     ["Site", company.website],
-    [t("Inscrição estadual"), company.state_registration],
-    [t("Inscrição municipal"), company.municipal_registration],
   ];
 
   async function confirmarExclusao() {
@@ -121,10 +120,8 @@ export function CompanyDetailClient({ companyId }: { companyId: string }) {
             </div>
           ))}
         </dl>
-        <section className="mt-6" aria-labelledby="empresa-endereco">
-          <h2 id="empresa-endereco" className="text-sm font-semibold">
-            {t("Endereço")}
-          </h2>
+        <div className="mt-6">
+<BlocoRecolhivel key={String(temEndereco(company))} titulo={t("Endereço")} preenchido={temEndereco(company)}>
           {temEndereco(company) ? (
             <dl className="mt-2 grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
               {COLUNAS_DO_ENDERECO.filter((c) => company[c]).map((c) => (
@@ -137,7 +134,26 @@ export function CompanyDetailClient({ companyId }: { companyId: string }) {
           ) : (
             <p className="mt-1 text-sm text-muted-foreground">{t("Sem endereço cadastrado.")}</p>
           )}
-        </section>
+        </BlocoRecolhivel>
+</div>
+        <div className="mt-3">
+          <BlocoRecolhivel
+            key={String(Boolean(company.state_registration || company.municipal_registration))}
+            titulo={t("Inscrições")}
+            preenchido={Boolean(company.state_registration || company.municipal_registration)}
+          >
+            <dl className="grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
+              <div>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Inscrição estadual")}</dt>
+                <dd className="mt-1">{company.state_registration ?? "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Inscrição municipal")}</dt>
+                <dd className="mt-1">{company.municipal_registration ?? "—"}</dd>
+              </div>
+            </dl>
+          </BlocoRecolhivel>
+        </div>
         {company.notes && (
           <section className="mt-6">
             <h2 className="text-sm font-semibold">{t("Observações")}</h2>

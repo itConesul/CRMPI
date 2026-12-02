@@ -1,4 +1,6 @@
 "use client";
+import { temEndereco } from "@/lib/enderecos/formulario";
+import { BlocoRecolhivel } from "@/components/companies/BlocoRecolhivel";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
@@ -210,17 +212,15 @@ function Formulario({
         </div>
       </div>
 
-      <fieldset className="space-y-3 rounded-xl border border-border p-3">
-        <legend className="px-1 text-sm font-medium">{t("Endereço")}</legend>
+      <BlocoRecolhivel titulo={t("Endereço")} preenchido={temEndereco(company ?? {})}>
         <AddressFields
           prefixo="emp"
           valores={dados.endereco}
           onChange={(c, v) => setDados((d) => ({ ...d, endereco: { ...d.endereco, [c]: v } }))}
         />
-      </fieldset>
+      </BlocoRecolhivel>
 
-      <fieldset className="space-y-3 rounded-xl border border-border p-3">
-        <legend className="px-1 text-sm font-medium">{t("Inscrições")}</legend>
+      <BlocoRecolhivel titulo={t("Inscrições")} preenchido={Boolean(company?.state_registration || company?.municipal_registration)}>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="emp-ie">{t("Inscrição estadual")}</Label>
@@ -241,7 +241,7 @@ function Formulario({
             />
           </div>
         </div>
-      </fieldset>
+      </BlocoRecolhivel>
 
       <div className="space-y-1">
         <Label htmlFor="emp-notes">{t("Observações")}</Label>

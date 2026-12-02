@@ -1,7 +1,7 @@
 # Cadastro de empresas vinculadas aos contatos
 
 **Issue:** #171 — https://github.com/itConesul/CRMPI/issues/171
-**Estado:** `implementando`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `concluida`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** Sciuba (com Claude)
 **Medido em:** `f1ac145d4` (develop, 2026-11-30)
 

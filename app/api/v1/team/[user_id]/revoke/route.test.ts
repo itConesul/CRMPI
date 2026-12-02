@@ -68,6 +68,11 @@ beforeEach(() => {
   });
   vi.mocked(createClient).mockResolvedValue(sessao() as never);
   admin = criarBanco({
+    department_members: [
+      { organization_id: ORG, department_id: "d-1", user_id: ALVO },
+      { organization_id: OUTRA_ORG, department_id: "d-2", user_id: ALVO },
+      { organization_id: ORG, department_id: "d-1", user_id: OUTRO_USUARIO },
+    ],
     push_subscriptions: [
       sub("s-alvo-1", ORG, ALVO),
       sub("s-alvo-2", ORG, ALVO),
@@ -100,5 +105,15 @@ describe("POST /api/v1/team/[user_id]/revoke — as inscrições de push", () =>
   it("o client de SESSÃO nunca toca push_subscriptions (com ele a policy apaga 0 linhas sem erro)", async () => {
     await revogar();
     expect(sessaoTocou).not.toContain("push_subscriptions");
+  });
+});
+
+describe("vínculos de setor (#67, T5b)", () => {
+  it("revogar apaga os vínculos do membro NESTA organização, e só os dele", async () => {
+    expect((await revogar()).status).toBe(200);
+    expect(admin.tabelas.department_members).toEqual([
+      { organization_id: OUTRA_ORG, department_id: "d-2", user_id: ALVO },
+      { organization_id: ORG, department_id: "d-1", user_id: OUTRO_USUARIO },
+    ]);
   });
 });
