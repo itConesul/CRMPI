@@ -1,4 +1,5 @@
 "use client";
+import { BlocoRecolhivel } from "@/components/companies/BlocoRecolhivel";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -117,14 +118,13 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
             <Label htmlFor="nc-company">{t("Empresa")}</Label>
             <CompanyPicker id="nc-company" value={companyId} onChange={setCompanyId} />
           </div>
-          <fieldset className="space-y-3 rounded-xl border border-border p-3">
-            <legend className="px-1 text-sm font-medium">{t("Endereço")}</legend>
+          <BlocoRecolhivel titulo={t("Endereço")} preenchido={false}>
             <AddressFields
               prefixo="nc"
               valores={endereco}
               onChange={(c, v) => setEndereco((e) => ({ ...e, [c]: v }))}
             />
-          </fieldset>
+          </BlocoRecolhivel>
           {serverError && (
             <p className="text-sm text-error-fg">{serverError}</p>
           )}

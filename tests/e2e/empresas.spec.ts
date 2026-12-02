@@ -81,6 +81,10 @@ test("cadastra a empresa pela tela, e o CNPJ repetido ou inválido é recusado",
   await expect(dialogo.getByRole("alert")).toContainText("CNPJ inválido");
 
   await dialogo.getByLabel("CNPJ").fill(CNPJ_MASCARA);
+  // Os blocos vazios começam recolhidos (design §2.5): abrir é parte da jornada.
+  await expect(dialogo.getByLabel("CEP")).toBeHidden();
+  await dialogo.getByText("Endereço", { exact: true }).click();
+  await dialogo.getByText("Inscrições", { exact: true }).click();
   await dialogo.getByLabel("CEP").fill("30130-000");
   await dialogo.getByLabel("Rua").fill("Rua da Bahia");
   await dialogo.getByLabel("Número").fill("S/N");
@@ -134,6 +138,7 @@ test("no contato: escolhe a empresa e o endereço, e as duas páginas se enxerga
   await dialogo.getByRole("button", { name: "Sem empresa" }).click();
   await page.getByPlaceholder("Buscar por nome ou CNPJ…").fill(sufixo);
   await page.getByRole("button", { name: new RegExp(EMPRESA) }).click();
+  await dialogo.getByText("Endereço", { exact: true }).click();
   await dialogo.getByLabel("Rua").fill("Avenida do Contato");
   await dialogo.getByLabel("Cidade").fill("Contagem");
   await dialogo.getByRole("button", { name: "Salvar" }).click();

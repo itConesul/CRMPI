@@ -2084,3 +2084,6 @@ executada localmente.
 **Limites:** o contato de partida é criado pela API (a criação do contato não é o que está sob teste). O aviso da Q7
 também é medido no banco (`tests/invariants/empresas-isolamento-e-papel.test.ts`), onde as duas funções de
 anonimização reais são chamadas. O idioma espanhol é coberto pelo guarda de tradução, não por esta spec.
+
+**Depois do #198:** os blocos "Endereço" e "Inscrições" passaram a começar recolhidos quando vazios (design §2.5), e a spec
+J25.1 e J25.4 abrem o bloco antes de preencher.
