@@ -1,0 +1,27 @@
+# 04 — Tarefas
+
+**Só começam depois que o estado do `README.md` for `aprovada`.**
+
+## Pré-requisitos (todos cumpridos em 2026-12-02)
+1. **T3.4 em código na `develop`** (#160): `lib/visibilidade/`, a varredura e a lista de exceções.
+2. **Correção do push** (#120): Fase A (#189), Fase B (#191), e2e com receiver HTTPS (#199).
+3. **T3.3 na `develop`** (#170, #180); a T3.3b banco (#201) e código (#203, em revisão). Nenhuma tarefa abaixo depende do #203.
+
+| # | Tarefa | Cobre | Prova | Feito |
+|---|---|---|---|---|
+| T0 | **Classificar por chamada**: rodar o analisador da T3.4 sobre a árvore real e colar a lista das rotas `pessoa` que **leem** com admin. Confirmar ou corrigir o quadro de `02-design.md` §2 (os NÃO VERIFICADOS (a), (b), (c) e (e)). Resultado em `05-revisao.md` | RF-1, RF-7 | lista colada | [ ] |
+| T1 | Se o analisador não tem como registrar "já protegida pela sessão" / "só manager+": acrescentar a categoria ou o motivo (mudança em `excecoes.ts`/analisador, com teste). **Só se a T0 mostrar que é preciso** | RF-7 | teste da varredura | [ ] |
+| T2 | Testes **vermelhos pelo motivo certo** para o grupo D (CA-1, CA-3, CA-5), um por rota | CA-1, CA-3, CA-5 | os testes | [ ] |
+| T3 | `ai/cases/[id]/reply`: visibilidade da conversa do caso, antes de ler e antes de enviar. Um commit, com a sabotagem do CA-1 | RF-1, RF-2, RF-5 | CA-1, CA-5 | [ ] |
+| T4 | `ai/inbox` (GET), **só se a Q-2 mandar**; senão fica na lista com destino T4b | RF-1, RF-2 | CA-1, CA-3 | [ ] |
+| T5 | Grupos A e B: classificar e provar a propriedade (CA-7), **um commit por rota** | RF-7 | CA-4, CA-7 | [ ] |
+| T6 | Baixar o **teto** no commit de cada rota que sai (a soma é conferida pela varredura) | RF-4 | CA-4 | [ ] |
+| T7 | Mapa vivo: aresta rota de pessoa → visibilidade (`docs/architecture/expediente-e-setor.architecture.json`); fragmento `.changes/` (Q-5); afirmação de estado sobre "o `agent` vê tudo nessas rotas" (DoD 16) | DoD 13, 16, 17 | `tests/unit/mapas-de-arquitetura.test.ts`, `pnpm release:conferir` | [ ] |
+| T8 | Bookkeeping da spec e da linha T3.5 de `67-expediente-e-setor/04-tarefas.md`, em PR próprio **depois do merge** | — | — | [ ] |
+
+**Ordem:** T0 → T1 (se preciso) → T2 → T3 → T4 → T5 → T6 → T7 → T8. **Um PR ou vários?** Sugestão (Q-3): **um PR para o
+grupo D** (poucas linhas, mudança de resultado) e **outro para as classificações A e B** (sem mudança de resultado), para
+reverter um sem o outro.
+
+**Fora das tarefas, por decisão:** escrita (grupo C → T4b), MCP e handlers compartilhados (T3.6), notas (#137),
+tabelas cuja regra é da T4b (`agent_inbox_items` sem conversa, `lead_notes`, `demandas`).
