@@ -17,9 +17,9 @@
 | CA-5 | As rotas negam por papel | unit | `app/api/v1/companies/route.test.ts` | — |
 | CA-6 | Criar e editar empresa e contato com e sem endereço; `null` limpa uma parte; parte acima do limite de `02-design.md` §2.2 → 422 e nada gravado (um campo por tabela) | unit | `app/api/v1/companies/route.test.ts` e testes das rotas de contatos | — |
 | CA-6 | O endereço aparece nas páginas e nos diálogos e fica recolhido quando vazio | e2e | `tests/e2e/empresas.spec.ts` | — |
-| CA-7 | Anonimizar o contato zera **cada** coluna de endereço (uma asserção por coluna) | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
+| CA-7 | Anonimizar o contato zera **cada** coluna de endereço (uma asserção por coluna) | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` (pelas duas funções reais de anonimização) | 7 colunas × cascata, mais a função da rota |
 | CA-8 | As inscrições voltam como foram digitadas, inclusive com pontuação, e sem validação | unit | `app/api/v1/companies/route.test.ts` | — |
-| Q9 | Mesclar: principal sem endereço herda o do absorvido; principal com endereço parcial mantém só o seu | invariante | `tests/invariants/juntar-contatos-duplicados.test.ts` (estender) | — |
+| Q9 | Mesclar: principal sem endereço herda o do absorvido; principal com endereço parcial mantém só o seu; dois absorvidos herdam um inteiro (o mais antigo); só espaços conta como vazio | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | 5 casos |
 | LGPD | A exportação do titular traz o endereço do contato e, na empresa, endereço e inscrições | unit | teste de `lib/lgpd/export-collector.ts` | — |
 | Q1 | Anonimizar o contato zera `company_id` | invariante | `tests/invariants/empresas-isolamento-e-papel.test.ts` | — |
 | Q2 | Mesclar: o principal mantém a empresa dele; sem empresa, herda | invariante | `tests/invariants/juntar-contatos-duplicados.test.ts` (estender) | — |

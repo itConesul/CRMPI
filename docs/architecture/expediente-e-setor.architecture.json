@@ -285,7 +285,7 @@
       "col": 16,
       "type": "service",
       "label": "lib/notifications/destinatarios.ts",
-      "sublabel": "Fase A: só membro ATIVO, e na menção papel agent ou acima; falha fechada com o motivo no log, sem texto. A visibilidade da conversa entra na Fase B"
+      "sublabel": "decide quem recebe pela regra de visibilidade da T3.4: membro ATIVO que vê a conversa (e, na menção, agent ou acima); uma leitura de conversa, contexto e atores em lote; falha fechada com o motivo no log, sem texto"
     },
     {
       "id": "pushsubs",
@@ -338,6 +338,8 @@
     { "id": "v7", "from": "visvarredura", "to": "visregra", "label": "acusa leitura de tabela protegida que não passa pelos renderizadores" },
     { "id": "p1", "from": "pushhandler", "to": "pushdest", "label": "message.received e user.mentioned: quem recebe se decide aqui, e nenhuma função de envio aceita só a organização" },
     { "id": "p2", "from": "pushdest", "to": "membros", "label": "só vínculo com revoked_at nulo, com o papel; quem não está na lista não recebe" },
+    { "id": "p6", "from": "pushdest", "to": "viscarregar", "label": "contexto da organização e atores em lote (carregarContexto, carregarAtores); a leitura lança e o push fecha" },
+    { "id": "p7", "from": "pushdest", "to": "visregra", "label": "podeVerConversa: a MESMA decisão de fn_can_view_conversation; o push não inventa regra" },
     { "id": "p3", "from": "pushdest", "to": "pushsubs", "label": "lê as inscrições da organização, uma consulta por evento" },
     { "id": "p4", "from": "pushrevogar", "to": "pushsubs", "label": "apaga as do membro revogado; o filtro de membro ativo continua sendo a fonte da verdade" },
     { "id": "p5", "from": "pushrevogar", "to": "membros", "label": "grava revoked_at, que é o que o destinatário lê" },
@@ -387,7 +389,7 @@
       "items": [
         "lib/visibilidade/ não tem chamador de produção ainda, de propósito: a T3.4 entrega a função e a varredura, e nenhuma rota é migrada aqui. O consumidor hoje é o invariante de paridade com o banco e a varredura de AST; o primeiro chamador de produção é o push (#120) e depois a T3.5, que muda o que um agent em visibility_mode own vê nas rotas admin. As rotas que ainda leem sem a função estão na lista de exceções da varredura (pessoa, mcp, indeterminado), com um teto que só desce",
         "crm_lead_activities.conversation_id é gravada e ninguém a lê em produção, de propósito: o consumidor declarado é a policy da T4b (atividade de conversa exige a visibilidade do lead E da conversa; sem origem, só manager ou acima). followup_scheduled tem duas populações, separadas por source_id, e a regra não pode decidir só pelo tipo",
-        "o push (#120) só confere membro ativo e papel: a Fase B, que decide pela visibilidade da conversa (lib/visibilidade), vem em outro PR. Até lá o push de mensagem vai a todo membro ativo, viewer inclusive, como a regra de hoje deixa ver",
+        "o push (#120) decide pela visibilidade da conversa, e o viewer RECEBE o de mensagem porque a regra de hoje o deixa ver (RF-6: não é decisão do push). Ainda não há prova de entrega a aparelho nem o e2e com receiver HTTPS (CA-6)",
         "departments e department_members não têm consumidor ainda, de propósito: a T4a entrega só a estrutura. As rotas /departments* e a tela vêm na T5 e na T6; quem lê conversations.department_id para decidir visibilidade é a T4b, só depois da T3. Até lá a coluna é nula em toda conversa e nenhuma policy a lê",
         "não existe aresta gate → audit(), de propósito: a marca do RF-10 (admin e manager fora do expediente) é decidida DENTRO do audit() (T2c), na linha da mutação, e não por quem barra; a tentativa barrada não grava linha",
         "não existe aresta do gate para cron/* nem webhooks/*: a mensagem do cliente recebida fora do horário entra na fila normalmente (RF-11) e o cron autentica por segredo (RNF-1); uma varredura de AST vigia isso",

@@ -27,9 +27,13 @@ tenant-aware sem prova de isolamento (reprovou `crm_companies` até a tabela ent
 policies de suporte do baseline roda antes de qualquer tabela nova, então as três policies `support_write_*` vão
 escritas à mão no apêndice. A `zona-de-perigo-apaga-so-a-propria-org` fixa a lista de raízes e foi atualizada.
 
-**NÃO VERIFICADO (T9, endereço e inscrições):** como o gatilho de anonimização zera colunas do contato hoje (para as de
-endereço entrarem no mesmo lugar) e se a rota de anonimização e o `redact-cascade` passam por ele; quem mais lê `contacts`
-por lista fixa de colunas.
+**Medido na T9 (endereço e inscrições):** a anonimização passa por **duas funções SQL**, `fn_lgpd_anonymize_contact` (o
+passo 1 da rota `/lgpd/anonymize`) e `fn_lgpd_cascade_redact_contact` (a cascata, que o `redact-cascade` chama e o cron de
+retenção usa), e as duas fazem `update public.contacts set is_anonymized = true`. O gatilho `BEFORE UPDATE OF is_anonymized`
+dispara nas duas, então é o único ponto que precisa zerar o endereço: `tests/invariants/empresas-isolamento-e-papel.test.ts`
+chama **as duas funções reais** e confere cada coluna. Quem lê `contacts` por lista fixa de colunas e precisava do endereço:
+`SELECT_COLS` do handler de contatos e o `export-collector` (os dois atualizados). Os demais leitores (agenda, follow-up,
+duplicados, importação, canais) pedem poucas colunas para o seu propósito e não usam endereço.
 
 ## 2. Decisão de design
 
@@ -49,6 +53,9 @@ Três migrations, cada uma com apêndice no `baseline.sql` e linha no `MANIFEST.
 3. A do aviso da Q7, depois, com o número do momento.
 
 O que o resto desta seção diz das colunas de endereço e das inscrições é o conteúdo da `0248`, e não da `0247`.
+
+Abaixo, a forma final da tabela e das colunas, para leitura. **O que a `0248` executa são só os `alter table ... add column if not exists`**
+(nas duas tabelas) e o `create or replace` do gatilho e da mescla; a FK composta e o resto já vieram na `0247`.
 
 ```sql
 create table if not exists public.crm_companies (

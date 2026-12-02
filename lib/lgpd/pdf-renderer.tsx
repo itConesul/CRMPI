@@ -95,6 +95,15 @@ interface Props {
   unsignedWarning?: boolean;
 }
 
+/** O endereço numa linha só, na ordem em que se escreve. Vazio devolve "". */
+function textoDoEndereco(e: NonNullable<ExportPayload["contact"]>["address"]): string {
+  if (!e) return "";
+  const rua = [e.street, e.street_number].filter(Boolean).join(", ");
+  return [rua, e.address_complement, e.district, [e.city, e.state].filter(Boolean).join(" - "), e.postal_code]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function fmtDate(s: string | null | undefined): string {
   if (!s) return "—";
   try {
@@ -219,6 +228,12 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               <Text style={styles.label}>Anonimizado:</Text>
               <Text style={styles.value}>{data.contact.is_anonymized ? "Sim" : "Não"}</Text>
             </View>
+            {data.contact.address && textoDoEndereco(data.contact.address) ? (
+              <View style={styles.row}>
+                <Text style={styles.label}>Endereço:</Text>
+                <Text style={styles.value}>{textoDoEndereco(data.contact.address)}</Text>
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -238,6 +253,24 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               <Text style={styles.label}>CNPJ:</Text>
               <Text style={styles.value}>{data.company.cnpj ?? "—"}</Text>
             </View>
+            {data.company.address && textoDoEndereco(data.company.address) ? (
+              <View style={styles.row}>
+                <Text style={styles.label}>Endereço:</Text>
+                <Text style={styles.value}>{textoDoEndereco(data.company.address)}</Text>
+              </View>
+            ) : null}
+            {data.company.state_registration ? (
+              <View style={styles.row}>
+                <Text style={styles.label}>Inscrição estadual:</Text>
+                <Text style={styles.value}>{data.company.state_registration}</Text>
+              </View>
+            ) : null}
+            {data.company.municipal_registration ? (
+              <View style={styles.row}>
+                <Text style={styles.label}>Inscrição municipal:</Text>
+                <Text style={styles.value}>{data.company.municipal_registration}</Text>
+              </View>
+            ) : null}
           </View>
         ) : null}
 
