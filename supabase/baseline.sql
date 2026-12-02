@@ -10103,6 +10103,9 @@ alter table public.agent_inbox_items
     -- tratava `skipped` como sucesso, e a linha da fonte seguia dizendo `ready`.
     -- Irmão direto de `midia_nao_lida`: mesma chave, mesmo silêncio.
     'conhecimento_nao_indexado',
+    -- (migration 0249, #171 Q7) Um contato com empresa foi anonimizado: o gestor confere se os dados da empresa são
+    -- da pessoa. Entra NESTA lista, no fim, pela mesma razão das de cima (bloco único por constraint, #159).
+    'company_data_review',
     'other'
   ));
 
@@ -24516,6 +24519,45 @@ end;
 $$;
 revoke all on function public.fn_routing_unassigned_notice(uuid,uuid,text) from public,anon,authenticated;
 grant execute on function public.fn_routing_unassigned_notice(uuid,uuid,text) to service_role;
+
+-- ---- aviso de empresa depois da anonimização (migration 0249) ----
+-- A constraint `agent_inbox_items_kind_check` ganhou 'company_data_review' no bloco único mais acima.
+create or replace function public.fn_contato_anonimizado_avisa_empresa()
+  returns trigger
+  language plpgsql
+  security definer
+  set search_path = ''
+as $$
+begin
+  -- AFTER, e por isso o vínculo é lido do OLD: o gatilho BEFORE (0247) já zerou o NEW.company_id.
+  if old.company_id is null then
+    return null;
+  end if;
+  -- Um aviso aberto por empresa: o índice único parcial decide, e a corrida entre duas anonimizações perde em silêncio.
+  -- O texto não repete dado da pessoa.
+  insert into public.agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
+  select new.organization_id, 'company_data_review', 'warn',
+         'Confira os dados de uma empresa depois de uma anonimização',
+         'Um contato anonimizado estava ligado a esta empresa. Um gestor deve conferir se o nome, o telefone, o e-mail, o endereço, as inscrições ou as observações dela são da pessoa.',
+         'company', c.id
+    from public.crm_companies c
+   where c.organization_id = new.organization_id
+     and c.id = old.company_id
+  on conflict do nothing;
+  return null;
+end$$;
+revoke all on function public.fn_contato_anonimizado_avisa_empresa() from public, anon, authenticated;
+
+create unique index if not exists agent_inbox_company_review_aberto_unique
+  on public.agent_inbox_items (organization_id, ref_id)
+  where kind = 'company_data_review' and status in ('open', 'ack');
+
+drop trigger if exists trg_contacts_anonimizado_avisa_empresa on public.contacts;
+create trigger trg_contacts_anonimizado_avisa_empresa
+  after update of is_anonymized on public.contacts
+  for each row
+  when (new.is_anonymized = true and coalesce(old.is_anonymized, false) = false)
+  execute function public.fn_contato_anonimizado_avisa_empresa();
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --

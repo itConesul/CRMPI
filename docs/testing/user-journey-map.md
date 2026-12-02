@@ -2061,3 +2061,26 @@ Spec: `tests/e2e/modo-espiao.spec.ts`. Passou no CI em 2026-11-30 (`a82922f`, PR
 
 **Limites:** o J24.2 foi provado com o Redis inalcançável (reserva em memória). No J24.4 a troca de titular é
 feita direto no banco, não pelos botões de assumir ou transferir.
+
+## J25 — Cadastrar a empresa do cliente e achá-la pelo contato `[P1]` (2026-12-02)
+
+**Por que importa:** quem vende para empresa precisa do CNPJ, do endereço e das inscrições num lugar só, e de saber quem
+trabalha em cada uma. Sem isso o cadastro vive em planilha ao lado do CRM.
+
+**Onde:** CRM › Empresas (`/app/companies`, também pelo ⌘K) e o contato (campo Empresa e bloco Endereço).
+
+Spec: `tests/e2e/empresas.spec.ts` (6 testes). Passou no CI em 2026-12-02 (`67cf2e1`, PR #198, parte 3 do `e2e`); **não** foi
+executada localmente.
+
+| # | Caso | Resultado |
+|---|---|---|
+| J25.1 | O manager cadastra a empresa pela tela; CNPJ com dígito errado nem sai do diálogo; a lista acha pelo CNPJ com máscara | PASSOU no CI |
+| J25.2 | O mesmo CNPJ numa segunda empresa é recusado dizendo qual empresa o usa | PASSOU no CI |
+| J25.3 | A página da empresa mostra endereço e inscrições | PASSOU no CI |
+| J25.4 | No contato: escolhe a empresa, preenche o endereço; as duas páginas se enxergam; tirar a empresa desfaz o vínculo | PASSOU no CI |
+| J25.5 | O admin anonimiza o contato; a empresa fica, e a Central abre o aviso (sem o nome da pessoa), que leva à empresa | PASSOU no CI |
+| J25.6 | O agent edita e não vê Excluir (a API responde 403); o manager exclui | PASSOU no CI |
+
+**Limites:** o contato de partida é criado pela API (a criação do contato não é o que está sob teste). O aviso da Q7
+também é medido no banco (`tests/invariants/empresas-isolamento-e-papel.test.ts`), onde as duas funções de
+anonimização reais são chamadas. O idioma espanhol é coberto pelo guarda de tradução, não por esta spec.

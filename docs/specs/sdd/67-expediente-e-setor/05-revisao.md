@@ -163,6 +163,15 @@ que o inbox disparar sozinho seguem o critério em vez de virar exceção caso a
 
 **Item C** (aviso ao lead e ferramenta MCP de escalação) foi decidido na mesma data e está na tabela de decisões acima: saem do gate e vão para a #73.
 
+## Decisões de 2026-12-01 (regra B e interruptor)
+| Tema | Decisão | Origem |
+|---|---|---|
+| RF-15, conversa sem setor | O `agent` transfere livremente, como hoje (não há "fora do setor") | recomendação aceita pelo dono (Sciuba) |
+| RF-15, destino sem departamento nenhum | Fora do setor: o `agent` não pode, com a conversa tendo setor | idem |
+| RF-15, interruptor desligado | A regra B não vale: com ele desligado o produto ignora setor em tudo (RF-6 da T3.4) | idem |
+| Interruptor sem escritor | Entra no plano: RF-18, T5d (rota) e T6b (controle na tela). Não é escopo novo: é o que faz o isolamento existir | achado da leitura da regra B; dono (Sciuba) |
+| T5c | Dividida em T5c-1 (`reassign`) e T5c-2 (regra B no `transfer`) | dono (Sciuba) |
+
 ## Aprovação
 **Aprovada em 2026-11-17.** O dono do produto aprovou a spec e a proposta de schema (§4 de
 `02-design.md`) no [review do PR #75](https://github.com/itConesul/CRMPI/pull/75#pullrequestreview-5946320660), registrado por `Sciuba` e anunciado na

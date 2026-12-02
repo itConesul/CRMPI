@@ -182,6 +182,19 @@ export const NAV_CATALOG = [
     sidebar: true,
   },
   {
+    // #171. As empresas dos contatos: nome, CNPJ, endereço e quem trabalha lá. Fica no CRM, junto do hub e do ⌘K,
+    // e fora da barra lateral: cadastrar empresa é trabalho de montagem, feito de vez em quando, e quem atende
+    // chega nela pelo contato (o campo "Empresa" leva à página). Sem `minRole`: `viewer` lê, e a rota cobra o papel
+    // de quem escreve.
+    href: "/app/companies",
+    label: "Empresas",
+    description: "As empresas dos seus contatos: CNPJ, endereço e quem trabalha em cada uma.",
+    icon: "Buildings",
+    group: "crm",
+    section: "O dia a dia da venda",
+    sidebar: false,
+  },
+  {
     // Extraída do PR #418 (@clinicacentrodosorrisosc-code). Fica no CRM e no
     // sidebar porque é tela de USO DIÁRIO — quem atende abre para ver o que
     // vence hoje, do mesmo jeito que abre o Inbox. Sem `minRole`: `viewer` VÊ

@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "Empresas dos contatos", "subtitle": "O vínculo mora só no contato; a empresa nasce, é lida e some pela mesma regra na tela, na API, na LGPD e na Central (#171)", "output": "empresas-dos-contatos.html", "quality_profile": "standard" },
+  "lanes": [
+    { "id": "pessoas", "label": "Quem opera" },
+    { "id": "servidor", "label": "Servidor" },
+    { "id": "banco", "label": "Persistência" },
+    { "id": "lgpd", "label": "LGPD e avisos" }
+  ],
+  "mainPath": ["telaempresas", "rotaempresas", "empresas", "contatos", "gatilhoanon", "avisoempresa", "central", "paginaempresa"],
+  "nodes": [
+    { "id": "telaempresas", "lane": "pessoas", "col": 1, "type": "frontend", "label": "/app/companies: lista com busca por nome, razão social e CNPJ; diálogo de cadastro com endereço e inscrições" },
+    { "id": "paginaempresa", "lane": "pessoas", "col": 1, "type": "frontend", "label": "/app/companies/[id]: dados, endereço, inscrições, contatos e negócios; agent edita, manager exclui" },
+    { "id": "telacontato", "lane": "pessoas", "col": 1, "type": "frontend", "label": "Contato: campo Empresa (busca) e bloco Endereço nos diálogos novo e editar; a página mostra os dois" },
+    { "id": "rotaempresas", "lane": "servidor", "col": 2, "type": "route", "label": "/api/v1/companies e [id]: cliente de SESSÃO, papel por comando, audit company.*" },
+    { "id": "rotacontatos", "lane": "servidor", "col": 2, "type": "route", "label": "/api/v1/contacts: company_id e endereço; violação da FK composta vira 422" },
+    { "id": "cnpj", "lane": "servidor", "col": 3, "type": "lib", "label": "lib/schemas/cnpj.ts: CNPJ numérico e alfanumérico, normalizado antes de gravar" },
+    { "id": "empresas", "lane": "banco", "col": 4, "type": "table", "label": "crm_companies: RLS por comando, CNPJ único por organização, políticas support_write_*" },
+    { "id": "contatos", "lane": "banco", "col": 4, "type": "table", "label": "contacts.company_id (FK composta organization_id+company_id, on delete set null) e as sete colunas de endereço" },
+    { "id": "negocios", "lane": "banco", "col": 4, "type": "table", "label": "crm_leads: a empresa do negócio é CALCULADA pelo contato (DIRC), sob a visibilidade do negócio" },
+    { "id": "mescla", "lane": "banco", "col": 5, "type": "function", "label": "fn_mesclar_contatos: herda company_id (Q2) e o endereço inteiro do mais antigo (Q9)" },
+    { "id": "gatilhoanon", "lane": "lgpd", "col": 5, "type": "function", "label": "Gatilho de is_anonymized: zera company_id e o endereço (único ponto, cobre a cascata e a rota)" },
+    { "id": "avisoempresa", "lane": "lgpd", "col": 6, "type": "function", "label": "Gatilho AFTER (0249): abre company_data_review, um por empresa, sem dado da pessoa" },
+    { "id": "central", "lane": "lgpd", "col": 7, "type": "table", "label": "agent_inbox_items kind company_data_review, ref_kind company" },
+    { "id": "destino", "lane": "lgpd", "col": 7, "type": "lib", "label": "lib/ai/inbox-destino.ts: manager abre a empresa; agent recebe a orientação; empresa de outra organização some" },
+    { "id": "exportacao", "lane": "lgpd", "col": 5, "type": "lib", "label": "export-collector: empresa vinculada, com endereço e inscrições, no PDF do titular" },
+    { "id": "zona", "lane": "servidor", "col": 5, "type": "lib", "label": "Zona de perigo: crm_companies entra depois de contacts" }
+  ],
+  "edges": [
+    { "id": "e1", "from": "telaempresas", "to": "rotaempresas", "label": "lista, cria, edita" },
+    { "id": "e2", "from": "paginaempresa", "to": "rotaempresas", "label": "lê a página, edita, exclui" },
+    { "id": "e3", "from": "telacontato", "to": "rotacontatos", "label": "grava company_id e endereço" },
+    { "id": "e4", "from": "rotaempresas", "to": "cnpj", "label": "valida e normaliza" },
+    { "id": "e5", "from": "rotaempresas", "to": "empresas", "label": "grava sob RLS" },
+    { "id": "e6", "from": "rotacontatos", "to": "contatos", "label": "grava" },
+    { "id": "e7", "from": "contatos", "to": "empresas", "label": "FK composta: o banco recusa empresa de outra organização" },
+    { "id": "e8", "from": "negocios", "to": "contatos", "label": "o negócio pertence ao contato" },
+    { "id": "e9", "from": "rotaempresas", "to": "negocios", "label": "lê os negócios dos contatos da empresa" },
+    { "id": "e10", "from": "mescla", "to": "contatos", "label": "repontar e herdar" },
+    { "id": "e11", "from": "gatilhoanon", "to": "contatos", "label": "zera vínculo e endereço" },
+    { "id": "e12", "from": "gatilhoanon", "to": "avisoempresa", "label": "o OLD ainda tem a empresa" },
+    { "id": "e13", "from": "avisoempresa", "to": "central", "label": "insere (índice único parcial)" },
+    { "id": "e14", "from": "central", "to": "destino", "label": "projeção em lote" },
+    { "id": "e15", "from": "destino", "to": "paginaempresa", "label": "Revisar empresa" },
+    { "id": "e16", "from": "exportacao", "to": "empresas", "label": "lê com filtro de organização" },
+    { "id": "e17", "from": "exportacao", "to": "contatos", "label": "lê o endereço do titular" },
+    { "id": "e18", "from": "zona", "to": "empresas", "label": "apaga a da própria organização" },
+    { "id": "e19", "from": "paginaempresa", "to": "telacontato", "label": "link para cada contato" },
+    { "id": "e20", "from": "telacontato", "to": "paginaempresa", "label": "link para a empresa" }
+  ],
+  "notLinked": [
+    { "from": "empresas", "to": "negócio com coluna de empresa", "why": "a empresa do negócio é calculada pelo contato; negócio sem contato não pertence a empresa (RF-1, DIRC)" },
+    { "from": "gatilhoanon", "to": "apagar a empresa sozinho", "why": "os dados da empresa podem ser da pessoa, mas apagar cadastro legítimo seria pior: o aviso pede a conferência a um gestor (Q7)" },
+    { "from": "empresas", "to": "validação de CEP, estado e inscrição", "why": "o produto é genérico: o endereço e as inscrições são texto livre, com limite por campo no Zod (Q8)" }
+  ]
+}

@@ -23,6 +23,11 @@ import { PropostasDeDado } from "@/components/contacts/PropostasDeDado";
 import { ConversaNoDossie } from "@/components/kanban/ConversaNoDossie";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
+import Link from "next/link";
+import { Buildings } from "@/lib/ui/icons";
+import { useCompany } from "@/hooks/companies/useCompanies";
+import { ROTULO_DO_CAMPO, temEndereco } from "@/lib/enderecos/formulario";
+import { COLUNAS_DO_ENDERECO } from "@/lib/schemas/endereco";
 
 interface Props {
   contactId: string;
@@ -38,6 +43,8 @@ export function ContactDetailClient({ contactId }: Props) {
   const pipelineQuery = useDefaultPipeline(Boolean(activeOrg));
   const [editOpen, setEditOpen] = useState(false);
   const [anonOpen, setAnonOpen] = useState(false);
+  // O nome da empresa vem da própria empresa (DIRC: o contato guarda só o vínculo).
+  const empresa = useCompany(q.data?.data.company_id);
 
   if (q.isLoading) {
     return (
@@ -154,6 +161,22 @@ export function ContactDetailClient({ contactId }: Props) {
                 </dd>
               </div>
               <div>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Empresa")}</dt>
+                <dd className="mt-1">
+                  {contact.company_id ? (
+                    <Link
+                      href={`/app/companies/${contact.company_id}`}
+                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                    >
+                      <Buildings size={14} aria-hidden />
+                      {empresa.data?.company.name ?? "…"}
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              <div>
                 <dt className="text-xs uppercase text-muted-foreground">{t("Origem")}</dt>
                 <dd className="mt-1">{contact.source}</dd>
               </div>
@@ -186,6 +209,23 @@ export function ContactDetailClient({ contactId }: Props) {
                 </dd>
               </div>
             </dl>
+            <section className="mt-6" aria-labelledby="contato-endereco">
+              <h2 id="contato-endereco" className="text-sm font-semibold">
+                {t("Endereço")}
+              </h2>
+              {temEndereco(contact) ? (
+                <dl className="mt-2 grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
+                  {COLUNAS_DO_ENDERECO.filter((c) => contact[c]).map((c) => (
+                    <div key={c}>
+                      <dt className="text-xs uppercase text-muted-foreground">{t(ROTULO_DO_CAMPO[c])}</dt>
+                      <dd className="mt-1">{contact[c]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="mt-1 text-sm text-muted-foreground">{t("Sem endereço cadastrado.")}</p>
+              )}
+            </section>
           </Card>
         </TabsContent>
 

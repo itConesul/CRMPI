@@ -30,6 +30,8 @@
 | RF-6 | Sessão de suporte somente leitura é recusada nas rotas de escrita (`requireSupportWrite`) | unit | `app/api/v1/companies/route.test.ts` | — |
 
 ## Prova pela tela
+**Executada no PR 3 (T7):** `tests/e2e/empresas.spec.ts` (J25 em `docs/testing/user-journey-map.md`) cobre o cadastro, o CNPJ repetido e inválido, a página com endereço e inscrições, o campo Empresa com cadastro na hora, os dois contatos e os dois negócios (CA-1), a anonimização com o aviso na Central e o papel (agent não exclui). Passou no CI em 2026-12-02 (`67cf2e1`, parte 3). Sabotagem da Q7: sem o gatilho da `0249` no baseline, falham 5 dos 6 casos do aviso; o sexto ("contato sem empresa não abre aviso") é o controle negativo e passa dos dois jeitos.
+
 Ambiente fresco estilo VPS (`docs/testing/user-journey-map.md`), envs opcionais ausentes: cadastrar
 empresa sem CNPJ e com endereço e inscrições, vincular dois contatos (um deles cadastrando a empresa pelo próprio diálogo), abrir a
 página da empresa, tentar CNPJ repetido, e anonimizar um contato vinculado e chegar à empresa pelo aviso
