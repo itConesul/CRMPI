@@ -15,6 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { contactCreateSchema, type ContactCreate } from "@/lib/schemas/contacts";
+import { AddressFields } from "@/components/companies/AddressFields";
+import { CompanyPicker } from "@/components/companies/CompanyPicker";
+import { enderecoParaCorpo, enderecoVazio } from "@/lib/enderecos/formulario";
 import { useCreateContact } from "@/hooks/contacts/useCreateContact";
 
 interface FormShape {
@@ -34,6 +37,8 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
   const t = useT();
   const create = useCreateContact();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  const [endereco, setEndereco] = useState(enderecoVazio);
 
   const form = useForm<FormShape>({
     defaultValues: { name: "", email: "", phone_number: "", cpf: "", tagsRaw: "" },
@@ -52,6 +57,8 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
     if (values.phone_number?.trim()) payload.phone_number = values.phone_number.trim();
     if (values.cpf?.trim()) payload.cpf = values.cpf.trim();
     if (tags.length) payload.tags = tags;
+    if (companyId) payload.company_id = companyId;
+    Object.assign(payload, enderecoParaCorpo(endereco, "criar"));
 
     const parsed = contactCreateSchema.safeParse(payload);
     if (!parsed.success) {
@@ -64,6 +71,8 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
       await create.mutateAsync(parsed.data as ContactCreate);
       toast.success(t("Contato criado"));
       form.reset();
+      setCompanyId(null);
+      setEndereco(enderecoVazio());
       onOpenChange(false);
     } catch {
       // error toast already handled by hook
@@ -72,7 +81,7 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("Novo contato")}</DialogTitle>
           <DialogDescription>
@@ -104,6 +113,18 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
             <Label htmlFor="tagsRaw">{t("Tags (separadas por vírgula)")}</Label>
             <Input id="tagsRaw" placeholder="vip, recompra" {...form.register("tagsRaw")} />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="nc-company">{t("Empresa")}</Label>
+            <CompanyPicker id="nc-company" value={companyId} onChange={setCompanyId} />
+          </div>
+          <fieldset className="space-y-3 rounded-xl border border-border p-3">
+            <legend className="px-1 text-sm font-medium">{t("Endereço")}</legend>
+            <AddressFields
+              prefixo="nc"
+              valores={endereco}
+              onChange={(c, v) => setEndereco((e) => ({ ...e, [c]: v }))}
+            />
+          </fieldset>
           {serverError && (
             <p className="text-sm text-error-fg">{serverError}</p>
           )}

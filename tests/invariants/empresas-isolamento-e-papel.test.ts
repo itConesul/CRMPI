@@ -368,3 +368,84 @@ describe("mesclar e o endereço (Q9: tudo ou nada)", () => {
     expect(endereco(p)).toEqual(COLUNAS_DE_ENDERECO.map((c) => `abs-${c}`));
   });
 });
+
+describe("o aviso da Q7 (0249): anonimizar um contato com empresa abre um item na Central", () => {
+  const itens = (empresa: string, extra = "") =>
+    Number(
+      valor(
+        `select count(*) from public.agent_inbox_items
+          where organization_id = '${ORG_A}' and kind = 'company_data_review' and ref_kind = 'company' and ref_id = '${empresa}' ${extra};`,
+      ),
+    );
+  const contatoDa = (n: number, empresa: string | null) =>
+    sql(`insert into public.contacts (id, organization_id, display_name, company_id)
+           values ('${id(n)}', '${ORG_A}', 'Q7 Pessoa ${n}', ${empresa ? `'${empresa}'` : "null"});`);
+  const anonimizar = (n: number) =>
+    sql(`select public.fn_lgpd_cascade_redact_contact('${ORG_A}', '${id(n)}', gen_random_uuid());`);
+
+  it("abre UM item, com a empresa como referência, e o texto não repete dado da pessoa", () => {
+    const empresa = novaEmpresa("Q7 Padaria Sol");
+    contatoDa(600, empresa);
+    anonimizar(600);
+    expect(itens(empresa)).toBe(1);
+    const texto = valor(
+      `select title || ' ' || coalesce(body, '') from public.agent_inbox_items where kind = 'company_data_review' and ref_id = '${empresa}';`,
+    );
+    expect(texto).not.toMatch(/Q7 Pessoa|Padaria Sol/);
+    expect(texto).toContain("endereço");
+    expect(texto).toContain("inscrições");
+    expect(valor(`select severity || ' ' || status from public.agent_inbox_items where ref_id = '${empresa}';`)).toBe("warn open");
+  });
+
+  it("contato sem empresa não abre aviso", () => {
+    const antes = Number(valor(`select count(*) from public.agent_inbox_items where kind = 'company_data_review';`));
+    contatoDa(601, null);
+    anonimizar(601);
+    expect(Number(valor(`select count(*) from public.agent_inbox_items where kind = 'company_data_review';`))).toBe(antes);
+  });
+
+  it("um aviso aberto por empresa: o segundo contato anonimizado não abre outro", () => {
+    const empresa = novaEmpresa("Q7 Dois contatos");
+    contatoDa(602, empresa);
+    contatoDa(603, empresa);
+    anonimizar(602);
+    anonimizar(603);
+    expect(itens(empresa)).toBe(1);
+  });
+
+  it("resolvido o aviso, a próxima anonimização abre outro", () => {
+    const empresa = novaEmpresa("Q7 Depois de resolver");
+    contatoDa(604, empresa);
+    contatoDa(605, empresa);
+    anonimizar(604);
+    sql(`update public.agent_inbox_items set status = 'resolved' where kind = 'company_data_review' and ref_id = '${empresa}';`);
+    anonimizar(605);
+    expect(itens(empresa)).toBe(2);
+    expect(itens(empresa, "and status = 'open'")).toBe(1);
+  });
+
+  it("a função do passo 1 da rota (fn_lgpd_anonymize_contact) também abre", () => {
+    const empresa = novaEmpresa("Q7 Pela rota");
+    contatoDa(606, empresa);
+    sql(`insert into auth.users (id, email) values ('${ADMIN_A}', 'emp-admin-a@invariant.test') on conflict do nothing;
+         insert into public.user_organizations (user_id, organization_id, role, accepted_at)
+           values ('${ADMIN_A}', '${ORG_A}', 'admin', now()) on conflict do nothing;
+         set role authenticated;
+         select set_config('request.jwt.claims', '{"sub":"${ADMIN_A}"}', false);
+         select public.fn_lgpd_anonymize_contact('${ORG_A}', '${id(606)}');`);
+    expect(itens(empresa)).toBe(1);
+  });
+
+  it("o aviso nasce na organização da empresa, e a função do gatilho não é alcançável por anon nem authenticated", () => {
+    const empresa = novaEmpresa("Q7 Organização");
+    contatoDa(607, empresa);
+    anonimizar(607);
+    expect(valor(`select organization_id from public.agent_inbox_items where kind = 'company_data_review' and ref_id = '${empresa}';`)).toBe(ORG_A);
+    for (const papel of ["anon", "authenticated"]) {
+      expect(
+        valor(`select has_function_privilege('${papel}', 'public.fn_contato_anonimizado_avisa_empresa()', 'execute');`),
+        papel,
+      ).toBe("f");
+    }
+  });
+});
