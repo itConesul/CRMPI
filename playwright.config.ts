@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 
 import { defineConfig } from "@playwright/test";
+import webpush from "web-push";
+
+import {
+  CAMINHO_DO_CERT,
+  HOST_DO_RECEIVER,
+  PORTA_DO_APP_DE_PUSH,
+  gerarCertificadoDoReceiver,
+} from "./tests/e2e/helpers/push-https";
 
 /**
  * Lê o `.env.e2e` — o ambiente LOCAL da suíte.
@@ -89,6 +97,44 @@ function publicarNoProcesso(env: Record<string, string>): Record<string, string>
 const PORT = process.env.E2E_PORT ?? "3001";
 const BASE_URL = `http://localhost:${PORT}`;
 
+/**
+ * Segundo servidor, só para a spec do push (#120, CA-6).
+ *
+ * Por que não pôr o VAPID no `.env.e2e`: `notificacoes-diz-o-que-falta.spec.ts` prova a tela de notificações
+ * COM AS CHAVES AUSENTES, que é o estado de uma instalação nova, e avisa que acrescentá-las ao ambiente
+ * global a quebra. O que precisa de VAPID, de `NODE_EXTRA_CA_CERTS` e do receiver em
+ * `PUSH_ENDPOINT_HOSTS_EXTRA` sobe então numa segunda porta, mesmo build, mesmo banco, e **só** quando a
+ * spec do push é uma das pedidas na linha de comando (no CI, a parte que a lista). Os workers também
+ * carregam esta config, mas com outro `argv`: neles o bloco não roda, e a spec lê o certificado que o
+ * runner já gerou.
+ */
+const COM_SERVIDOR_DE_PUSH = process.argv.some((a) => a.includes("push-so-para-quem-pode-ver"));
+
+function comServidorDePush<T extends { env: Record<string, string> }>(principal: T) {
+  if (!COM_SERVIDOR_DE_PUSH) return principal;
+  gerarCertificadoDoReceiver();
+  const vapid = webpush.generateVAPIDKeys();
+  const url = `http://localhost:${PORTA_DO_APP_DE_PUSH}`;
+  return [
+    principal,
+    {
+      ...principal,
+      command: `pnpm exec next start --port ${PORTA_DO_APP_DE_PUSH}`,
+      url,
+      env: {
+        ...principal.env,
+        // O `web-push` exige `mailto:` ou `https:` no assunto do VAPID; sem isto `vapidSubject()` cai em
+        // `NEXT_PUBLIC_APP_URL` (http no e2e) e o consumidor lança antes de enviar.
+        SUPPORT_EMAIL: "e2e-push@deskcomm.test",
+        VAPID_PUBLIC_KEY: vapid.publicKey,
+        VAPID_PRIVATE_KEY: vapid.privateKey,
+        PUSH_ENDPOINT_HOSTS_EXTRA: HOST_DO_RECEIVER,
+        NODE_EXTRA_CA_CERTS: CAMINHO_DO_CERT,
+      },
+    },
+  ];
+}
+
 export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 30_000,
@@ -129,7 +175,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  webServer: {
+  webServer: comServidorDePush({
     // Produção (`next build` antes!): dev-server compila por rota (40-80s) e
     // Turbopack dev quebra cookies() fora do request scope — inviável p/ e2e.
     command: `pnpm exec next start --port ${PORT}`,
@@ -167,6 +213,6 @@ export default defineConfig({
     // `.env.e2e` inteiro no ambiente do job em vez de redigitar valores: uma
     // fonte não colide consigo mesma.
     timeout: 120_000,
-  },
+  }),
   projects: [{ name: "chromium", use: { browserName: "chromium" } }],
 });
