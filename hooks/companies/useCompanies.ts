@@ -36,6 +36,9 @@ export function useCompany(id: string | null | undefined) {
   return useQuery({
     queryKey: ["company", id],
     enabled: !!id,
+    // A página mostra contagem, contatos e negócios, que mudam por telas e por quem mais edita: o `staleTime` de 30 s
+    // do projeto a deixava velha ao chegar pelo link do contato.
+    refetchOnMount: "always",
     queryFn: async () => {
       try {
         return (await apiClient.get<{ data: CompanyPage }>(`/api/v1/companies/${id}`)).data;
