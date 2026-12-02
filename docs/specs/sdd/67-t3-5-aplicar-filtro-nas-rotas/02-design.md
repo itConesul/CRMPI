@@ -24,7 +24,7 @@ A lista de `excecoes.ts` é **por arquivo**. Lida por chamada, ela se divide em 
 | **C. Escrita com admin, para `agent`** | `ai/inbox/[id]` (PATCH), `ai/inbox/resolve-all` (POST), `demandas/[id]` (PATCH + RPC) | A regra de escrita é da T4b (RF-14 da #67; fora de escopo). **Cuidado declarado:** `resolve-all` resolve **todos** os avisos abertos da organização para um `agent`; com o setor ligado isso passa por cima do setor dos outros. Quem fecha é a T4b | **Fica na lista**, destino T4b. Não é T3.5 |
 | **D. Lê de verdade com admin e serve `agent`** | `ai/cases/[id]/reply` (agent; `pg` lê `agent_cases` com `join conversations`, sem visibilidade); `ai/inbox` (GET, agent; `agent_inbox_items` por admin, sem filtro) | São as duas em que o `agent` de outro setor recebe linha que a regra esconderia | **Migrar** (RF-1), com as ressalvas abaixo |
 
-**Quantas, então:** **2** a migrar (D; **1** se a Q-2 mandar esperar), **2** a reclassificar como já protegidas (A), **7** a
+**Quantas, então:** **1** a migrar agora (`ai/cases/[id]/reply`; `ai/inbox` GET espera a T4b, Q-2), **2** a reclassificar como já protegidas (A), **7** a
 reclassificar como `manager`+/`admin` (B) e **3** que ficam para a T4b (C): 14 arquivos, 14 linhas (`ai/budget` é um arquivo só,
 com GET `manager` e PATCH `admin`, e cai inteiro em B). **A estimativa da primeira versão ("7 rotas") e a do §1 antigo
 ("39 arquivos") não valem como escopo**; o escopo é este quadro, **conferido na T0 (`05-revisao.md`)**.

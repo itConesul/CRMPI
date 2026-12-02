@@ -15,7 +15,7 @@ exceções `pessoa` da varredura. **Uma rota por commit, cada uma com o teste de
 `visibility_mode = own`, porque o client admin ignora a regra. Passam a devolver menos. É a correção pretendida e vai num
 fragmento de `.changes/`.
 
-**Pré-requisitos cumpridos em 2026-12-02:** a T3.4 (#160) e a correção do push (#189, #191) estão na `develop`; o código só espera a aprovação desta spec. **O escopo é bem menor que o da primeira versão:** das 14 rotas da lista `pessoa`, só 2 precisam da função (1 se a Q-2 mandar `ai/inbox` esperar); 9 são classificadas (exige uma categoria nova na varredura da T3.4, Q-1) e 3 ficam para a T4b (`02-design.md` §2; T0 em `05-revisao.md`).
+**Pré-requisitos cumpridos em 2026-12-02:** a T3.4 (#160) e a correção do push (#189, #191) estão na `develop`; o código só espera a aprovação desta spec. **O escopo é bem menor que o da primeira versão:** das 14 rotas da lista `pessoa`, só 1 migra agora (`ai/cases/[id]/reply`; `ai/inbox` GET espera a T4b, Q-2 decidida); 9 são classificadas (exige uma categoria nova na varredura da T3.4, Q-1) e 3 ficam para a T4b (`02-design.md` §2; T0 em `05-revisao.md`).
 
 ## Documentos
 | Arquivo | Conteúdo |

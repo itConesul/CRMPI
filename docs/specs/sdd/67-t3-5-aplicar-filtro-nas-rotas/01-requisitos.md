@@ -27,7 +27,7 @@ criou a régua; esta tarefa a aplica.
 - **Tabela sem regra decidida** (`lead_notes`, `demandas`, e `agent_inbox_items` para o aviso **sem conversa**): a regra delas é
   da T4b. A T3.3b deu `conversation_id` ao aviso (banco #201, código #203), mas a coluna fica nula nos avisos de contato e de
   agendamento (Q-1 e Q-2 da T3.3b), e a regra "aviso sem conversa só para `manager`+" ainda não é policy. Por isso `ai/inbox`
-  (GET) depende da Q-2 (`05-revisao.md`).
+  (GET) espera a T4b (Q-2 decidida em 2026-12-02, `05-revisao.md`).
 - **Notas internas** (`conversation_notes`): a spec da #137 (PR #155) já decide visibilidade e tempo real; esta tarefa **não** duplica.
 - **Rotas `sistema` e `plataforma`** (cron, webhook, worker, `admin/**`): isentas por categoria na T3.4.
 - A **policy RLS** e o interruptor de setor (T4b).

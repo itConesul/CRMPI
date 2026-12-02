@@ -13,7 +13,7 @@
 | T1 | Registrar "já protegida pela sessão" / "só manager+": **categoria nova e permanente** em `excecoes.ts`, com motivo obrigatório, sem teto e com as chamadas admin do arquivo fixas (a T0 mediu que não existe hoje). **Depende da Q-1** | RF-7 | teste da varredura | [ ] |
 | T2 | Testes **vermelhos pelo motivo certo** para o grupo D (CA-1, CA-3, CA-5), um por rota | CA-1, CA-3, CA-5 | os testes | [ ] |
 | T3 | `ai/cases/[id]/reply`: visibilidade da conversa do caso, antes de ler e antes de enviar. Um commit, com a sabotagem do CA-1 | RF-1, RF-2, RF-5 | CA-1, CA-5 | [ ] |
-| T4 | `ai/inbox` (GET), **só se a Q-2 mandar**; senão fica na lista com destino T4b | RF-1, RF-2 | CA-1, CA-3 | [ ] |
+| T4 | ~~`ai/inbox` (GET)~~ **Não se aplica (Q-2 decidida: espera a T4b)**; fica na lista com destino T4b | RF-1, RF-2 | CA-1, CA-3 | [ ] |
 | T5 | Grupos A e B: classificar e provar a propriedade (CA-7), **um commit por rota** | RF-7 | CA-4, CA-7 | [ ] |
 | T6 | Baixar o **teto** no commit de cada rota que sai (a soma é conferida pela varredura) | RF-4 | CA-4 | [ ] |
 | T7 | Mapa vivo: aresta rota de pessoa → visibilidade (`docs/architecture/expediente-e-setor.architecture.json`); fragmento `.changes/` (Q-5); afirmação de estado sobre "o `agent` vê tudo nessas rotas" (DoD 16) | DoD 13, 16, 17 | `tests/unit/mapas-de-arquitetura.test.ts`, `pnpm release:conferir` | [ ] |

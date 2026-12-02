@@ -3,7 +3,7 @@
 ## Matriz de aceite
 | Critério | Prova | Tipo | Arquivo / comando | Evidência |
 |---|---|---|---|---|
-| CA-1 | Para **cada rota do grupo D** (`ai/cases/[id]/reply` e, se a Q-2 mandar, `ai/inbox`): `agent` em `own`, que não é dono, **não** recebe a conversa; o dono recebe; `manager` recebe tudo | unit da rota, cliente falso | `app/api/v1/<rota>/route.test.ts` (a criar ou ampliar, um por rota) | a preencher |
+| CA-1 | Para **cada rota do grupo D** (`ai/cases/[id]/reply`; `ai/inbox` espera a T4b, Q-2): `agent` em `own`, que não é dono, **não** recebe a conversa; o dono recebe; `manager` recebe tudo | unit da rota, cliente falso | `app/api/v1/<rota>/route.test.ts` (a criar ou ampliar, um por rota) | a preencher |
 | CA-2 | Mesmo cenário contra **Postgres real**: o conjunto devolvido pela consulta filtrada é igual ao que a RLS entrega com JWT de gente | invariante | `tests/invariants/rotas-de-pessoa-visibilidade.test.ts` (a criar) | a preencher |
 | CA-3 | `meta.total` e `has_more` contam **só o visível**: 5 conversas, 2 visíveis, `limit=1` → `total=2`, `has_more=true` | unit | teste da rota | a preencher |
 | CA-4 | Rota migrada **não** está na lista `pessoa` da varredura da T3.4, e o teto é o valor novo | unit (varredura) | teste da varredura (da T3.4) | a preencher |
