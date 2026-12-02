@@ -19,6 +19,7 @@ const VIEWER_A = "0247aaaa-1111-4000-8000-000000000001";
 const AGENT_A = "0247aaaa-1111-4000-8000-000000000002";
 const MANAGER_A = "0247aaaa-1111-4000-8000-000000000003";
 const OTHER_AGENT_A = "0247aaaa-1111-4000-8000-000000000004";
+const ADMIN_A = "0247aaaa-1111-4000-8000-000000000005";
 const ADMIN_B = "0247bbbb-1111-4000-8000-000000000001";
 
 const COMPANY_A = "0247aaaa-2222-4000-8000-000000000001";
@@ -225,5 +226,145 @@ describe("o vínculo", () => {
     expect(valor(`select company_id from public.contacts where id = '${id(base)}';`)).toBe(
       principalTemEmpresa ? doPrincipal : doAbsorvido,
     );
+  });
+});
+
+// ── Endereço e inscrições (#171, migration 0248, RF-7, RF-8) ─────────────────────────────────────────────────
+const COLUNAS_DE_ENDERECO = [
+  "postal_code",
+  "street",
+  "street_number",
+  "address_complement",
+  "district",
+  "city",
+  "state",
+] as const;
+
+/** Um endereço de teste: o valor de cada parte é o nome da coluna, para a asserção dizer qual falhou. */
+function enderecoDe(prefixo: string): Record<string, string> {
+  return Object.fromEntries(COLUNAS_DE_ENDERECO.map((c) => [c, `${prefixo}-${c}`]));
+}
+const valoresSql = (e: Record<string, string>) => COLUNAS_DE_ENDERECO.map((c) => `'${e[c]}'`).join(", ");
+const colunasSql = COLUNAS_DE_ENDERECO.join(", ");
+
+function leitura(contato: string, coluna: string): string {
+  return valor(`select coalesce(${coluna}::text, '<nulo>') from public.contacts where id = '${contato}';`);
+}
+
+describe("as colunas da 0248", () => {
+  it.each(COLUNAS_DE_ENDERECO)("contacts e crm_companies têm %s, anulável e em texto", (coluna) => {
+    for (const tabela of ["contacts", "crm_companies"]) {
+      expect(
+        valor(`select data_type || ' ' || is_nullable from information_schema.columns
+                 where table_schema = 'public' and table_name = '${tabela}' and column_name = '${coluna}';`),
+      ).toBe("text YES");
+    }
+  });
+
+  it.each(["state_registration", "municipal_registration"])("só a empresa tem %s", (coluna) => {
+    expect(valor(`select count(*) from information_schema.columns where table_schema = 'public'
+                    and table_name = 'crm_companies' and column_name = '${coluna}';`)).toBe("1");
+    expect(valor(`select count(*) from information_schema.columns where table_schema = 'public'
+                    and table_name = 'contacts' and column_name = '${coluna}';`)).toBe("0");
+  });
+
+  it("a empresa guarda o endereço e as inscrições como digitados, com pontuação", () => {
+    const e = enderecoDe("emp");
+    const empresa = valor(
+      `with w as (insert into public.crm_companies (organization_id, name, ${colunasSql}, state_registration, municipal_registration)
+                  values ('${ORG_A}', 'Com endereço', ${valoresSql(e)}, '123.456.789-00', 'M-12/34') returning id)
+       select id from w;`,
+    );
+    expect(valor(`select street || '|' || state_registration || '|' || municipal_registration
+                    from public.crm_companies where id = '${empresa}';`)).toBe("emp-street|123.456.789-00|M-12/34");
+  });
+});
+
+describe("anonimizar o contato zera cada parte do endereço (CA-7)", () => {
+  const VIZINHO = id(41);
+
+  it.each(COLUNAS_DE_ENDERECO.map((c, i) => [c, id(100 + i)] as const))("%s, pela função REAL da cascata", (coluna, alvo) => {
+    const e = enderecoDe("lgpd");
+    sql(`
+      insert into public.contacts (id, organization_id, display_name, ${colunasSql})
+        values ('${alvo}', '${ORG_A}', 'Emp Inv Endereco', ${valoresSql(e)});
+      insert into public.contacts (id, organization_id, display_name, ${colunasSql})
+        values ('${VIZINHO}', '${ORG_A}', 'Emp Inv Vizinho', ${valoresSql(e)})
+        on conflict (id) do nothing;
+      select public.fn_lgpd_cascade_redact_contact('${ORG_A}', '${alvo}', gen_random_uuid());
+    `);
+    expect(leitura(alvo, coluna)).toBe("<nulo>");
+    // O controle: quem NÃO foi anonimizado segue com o endereço.
+    expect(leitura(VIZINHO, coluna)).toBe(`lgpd-${coluna}`);
+  });
+
+  it("a função do passo 1 da rota de anonimização (fn_lgpd_anonymize_contact) também zera", () => {
+    const alvo = id(42);
+    sql(`insert into public.contacts (id, organization_id, display_name, ${colunasSql})
+           values ('${alvo}', '${ORG_A}', 'Emp Inv Rota', ${valoresSql(enderecoDe("rota"))});
+         insert into auth.users (id, email) values ('${ADMIN_A}', 'emp-admin-a@invariant.test') on conflict do nothing;
+         insert into public.user_organizations (user_id, organization_id, role, accepted_at)
+           values ('${ADMIN_A}', '${ORG_A}', 'admin', now()) on conflict do nothing;
+         set role authenticated;
+         select set_config('request.jwt.claims', '{"sub":"${ADMIN_A}"}', false);
+         select public.fn_lgpd_anonymize_contact('${ORG_A}', '${alvo}');`);
+    for (const coluna of COLUNAS_DE_ENDERECO) expect(leitura(alvo, coluna), coluna).toBe("<nulo>");
+  });
+});
+
+describe("mesclar e o endereço (Q9: tudo ou nada)", () => {
+  /** Cria principal e absorvido(s) com os endereços dados (null = sem endereço) e junta. */
+  function juntar(base: number, principal: Record<string, string> | null, absorvidos: Array<Record<string, string> | null>) {
+    const linha = (n: number, e: Record<string, string> | null) =>
+      e
+        ? `('${id(n)}', '${ORG_A}', 'Q9 ${n}', ${valoresSql(e)})`
+        : `('${id(n)}', '${ORG_A}', 'Q9 ${n}', ${COLUNAS_DE_ENDERECO.map(() => "null").join(", ")})`;
+    const todos = [principal, ...absorvidos].map((e, i) => linha(base + i, e)).join(",\n");
+    const ids = absorvidos.map((_, i) => `'${id(base + 1 + i)}'`).join(", ");
+    sql(`
+      insert into public.contacts (id, organization_id, display_name, ${colunasSql}) values ${todos};
+      select public.fn_mesclar_contatos('${ORG_A}', '${id(base)}', array[${ids}]::uuid[]);
+    `);
+    return id(base);
+  }
+  const endereco = (contato: string) =>
+    COLUNAS_DE_ENDERECO.map((c) => leitura(contato, c));
+
+  it("principal sem endereço herda o do absorvido, inteiro", () => {
+    const p = juntar(50, null, [enderecoDe("abs")]);
+    expect(endereco(p)).toEqual(COLUNAS_DE_ENDERECO.map((c) => `abs-${c}`));
+  });
+
+  it("principal com endereço PARCIAL mantém só o seu, sem completar com o do absorvido", () => {
+    const parcial = Object.fromEntries(COLUNAS_DE_ENDERECO.map((c) => [c, c === "city" ? "Cidade do principal" : ""]));
+    const p = id(60);
+    sql(`
+      insert into public.contacts (id, organization_id, display_name, city) values ('${p}', '${ORG_A}', 'Q9 parcial', '${parcial.city}');
+      insert into public.contacts (id, organization_id, display_name, ${colunasSql})
+        values ('${id(61)}', '${ORG_A}', 'Q9 abs', ${valoresSql(enderecoDe("abs"))});
+      select public.fn_mesclar_contatos('${ORG_A}', '${p}', array['${id(61)}']::uuid[]);
+    `);
+    expect(endereco(p)).toEqual(COLUNAS_DE_ENDERECO.map((c) => (c === "city" ? "Cidade do principal" : "<nulo>")));
+  });
+
+  it("principal com endereço completo mantém o dele", () => {
+    const p = juntar(70, enderecoDe("pri"), [enderecoDe("abs")]);
+    expect(endereco(p)).toEqual(COLUNAS_DE_ENDERECO.map((c) => `pri-${c}`));
+  });
+
+  it("dois absorvidos com endereço: herda UM inteiro (o cadastro mais antigo), sem misturar", () => {
+    const p = juntar(80, null, [enderecoDe("antigo"), enderecoDe("novo")]);
+    expect(endereco(p)).toEqual(COLUNAS_DE_ENDERECO.map((c) => `antigo-${c}`));
+  });
+
+  it("endereço só com espaços conta como vazio", () => {
+    const p = id(90);
+    sql(`
+      insert into public.contacts (id, organization_id, display_name, street) values ('${p}', '${ORG_A}', 'Q9 branco', '   ');
+      insert into public.contacts (id, organization_id, display_name, ${colunasSql})
+        values ('${id(91)}', '${ORG_A}', 'Q9 abs', ${valoresSql(enderecoDe("abs"))});
+      select public.fn_mesclar_contatos('${ORG_A}', '${p}', array['${id(91)}']::uuid[]);
+    `);
+    expect(endereco(p)).toEqual(COLUNAS_DE_ENDERECO.map((c) => `abs-${c}`));
   });
 });

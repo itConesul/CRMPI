@@ -22,6 +22,28 @@ describe("schema do contato", () => {
   });
 });
 
+describe("endereço do contato (CA-6)", () => {
+  const LIMITES = { postal_code: 20, street: 200, street_number: 20, address_complement: 100, district: 100, city: 100, state: 100 } as const;
+
+  it("aceita as sete partes, o vazio vira nulo e null limpa", () => {
+    const endereco = Object.fromEntries(Object.keys(LIMITES).map((c) => [c, `${c} 1`]));
+    expect(contactPatchSchema.parse(endereco)).toMatchObject(endereco);
+    expect(contactCreateSchema.parse({ name: "X", street: "  " }).street).toBeNull();
+    expect(contactPatchSchema.parse({ city: null }).city).toBeNull();
+    expect(contactPatchSchema.parse({}).city).toBeUndefined();
+  });
+
+  it.each(Object.entries(LIMITES))("%s: até %i passa e um a mais é recusado", (campo, limite) => {
+    expect(contactPatchSchema.safeParse({ [campo]: "a".repeat(limite) }).success).toBe(true);
+    expect(contactPatchSchema.safeParse({ [campo]: "a".repeat(limite + 1) }).success).toBe(false);
+    expect(contactCreateSchema.safeParse({ name: "X", [campo]: "a".repeat(limite + 1) }).success).toBe(false);
+  });
+
+  it("o contato não tem inscrições", () => {
+    expect(contactPatchSchema.parse({ state_registration: "1" })).not.toHaveProperty("state_registration");
+  });
+});
+
 describe("empresa que não é desta organização", () => {
   it("a violação da FK composta vira 422", async () => {
     const supabase = {
