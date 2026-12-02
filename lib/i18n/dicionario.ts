@@ -7629,6 +7629,8 @@ export const DICIONARIO: Traducoes = {
   "O setor tem conversas. Reatribua as conversas antes de apagá-lo.": { es: "El sector tiene conversaciones. Reasigna las conversaciones antes de eliminarlo." },
   "O setor de destino é o próprio setor.": { es: "El sector de destino es el mismo sector." },
   "Setor de destino não encontrado.": { es: "Sector de destino no encontrado." },
+  "Só gerente ou administrador passa a conversa para fora do setor.": { es: "Solo un gerente o administrador pasa la conversación fuera del sector." },
+  "Não foi possível verificar o setor da conversa.": { es: "No fue posible verificar el sector de la conversación." },
   "Dê um nome ao material (2 a 120 caracteres).": { es: "Ponle un nombre al material (2 a 120 caracteres)." },
   "Erro ao ativar a versão da memória.": { es: "Error al activar la versión de la memoria." },
   "Erro ao duplicar versão.": { es: "Error al duplicar versión." },
@@ -8323,6 +8325,7 @@ export const DICIONARIO: Traducoes = {
   "Confira os dados de uma empresa depois de uma anonimização": { es: "Revisa los datos de una empresa tras una anonimización" },
   "Um contato anonimizado estava ligado a esta empresa. Um gestor deve conferir se o nome, o telefone, o e-mail, o endereço, as inscrições ou as observações dela são da pessoa.": { es: "Un contacto anonimizado estaba vinculado a esta empresa. Un gestor debe confirmar si el nombre, el teléfono, el correo, la dirección, las inscripciones o las observaciones de la empresa son de la persona." },
   "Cadastrar nova empresa": { es: "Registrar nueva empresa" },
+  "Há pessoas que não fazem parte da equipe.": { es: "Hay personas que no forman parte del equipo." },
 };
 
 /**

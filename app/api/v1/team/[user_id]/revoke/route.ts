@@ -93,6 +93,17 @@ export async function POST(
     logger.warn("revogacao_nao_apagou_inscricoes_de_push", { organizationId: activeOrg.orgId, detail: pushErr.message });
   }
 
+  // Os vínculos de setor saem junto (#67, T5b): a revogação só preenche `revoked_at`, e a FK composta do vínculo não
+  // enxerga isso. Todo leitor de operadores de setor também filtra os revogados, então a falha aqui não abre acesso.
+  const { error: setorErr } = await createAdminClient()
+    .from("department_members")
+    .delete()
+    .eq("organization_id", activeOrg.orgId)
+    .eq("user_id", targetUserId);
+  if (setorErr) {
+    logger.warn("revogacao_nao_apagou_vinculos_de_setor", { organizationId: activeOrg.orgId, detail: setorErr.message });
+  }
+
   await audit({
     action: "member.revoked",
     actorUserId: authUser.id,
