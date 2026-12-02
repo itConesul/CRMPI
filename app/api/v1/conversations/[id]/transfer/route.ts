@@ -19,6 +19,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { decidirTransferenciaEntreSetores } from "@/lib/departamentos/transferencia-entre-setores";
+import { logger } from "@/lib/logger";
 import { transferConversationSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -92,7 +93,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         .eq("organization_id", orgId)
         .eq("id", id)
         .maybeSingle();
-      if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
+      const erroDoSetor = (detalhe: string) => {
+        logger.error("[transfer] não deu para decidir a regra de setor", { requestId, organizationId: orgId, detalhe });
+        return fail("internal_error", t("Não foi possível verificar o setor da conversa."), 500, { requestId });
+      };
+      if (convErr) return erroDoSetor(convErr.message);
       // A RLS devolve vazio para a conversa que o `agent` não enxerga: não há o que transferir.
       if (!conv) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
       const setorDaConversa = (conv as { department_id: string | null }).department_id;
@@ -109,7 +114,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
           }
         }
       } catch (err) {
-        return fail("internal_error", err instanceof Error ? err.message : "falha ao ler o setor", 500, { requestId });
+        return erroDoSetor(err instanceof Error ? err.message : String(err));
       }
 
       const decisao = decidirTransferenciaEntreSetores({

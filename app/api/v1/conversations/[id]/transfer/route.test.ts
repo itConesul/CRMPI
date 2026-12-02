@@ -213,6 +213,8 @@ describe("falha fechada: o agent NÃO transfere se não dá para decidir", () =>
     const { POST } = await import("./route");
     const r = await POST(transferir(), ctx());
     expect(r.status).toBe(500);
+    // O texto do banco fica no log; a resposta não o devolve (o mesmo ponto do review do #192).
+    expect(await r.text()).not.toContain("falhou");
     expect(atribuiu()).toBe(false);
     expect(auditadas).toHaveLength(0);
   });
