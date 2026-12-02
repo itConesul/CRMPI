@@ -1,7 +1,7 @@
 # O aviso da Central passa a dizer de qual conversa veio (T3.3b da #67)
 
 **Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T3.3b** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`; decisão F6-1 do dono, 2026-11-27; item 2 do plano de fechamento de 2026-12-01; não há issue própria, como as outras T3.x)
-**Estado:** `rascunho`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** cMoreiraSul (com Claude)
 **Medido em:** `e823be3` (develop, 2026-12-02)
 
@@ -34,5 +34,5 @@ existe em `demanda_conversas`) e **`lead_notes` não ganha coluna** (decisão (a
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] As perguntas Q-1 a Q-3 respondidas e registradas em `05-revisao.md`
+- [ ] As perguntas Q-1 a Q-4 respondidas e registradas em `05-revisao.md`
 - [ ] Revisor registrou a aprovação em `05-revisao.md`

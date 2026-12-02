@@ -99,7 +99,7 @@ propõe para `lead_state`: **a nota segue a visibilidade do lead, não a da conv
 | **Laço de retorno (invariante 7)** | **Se esta tarefa errar** (grava a conversa errada, ou deixa `null` o que tinha), **a T4b esconde o aviso de quem devia vê-lo ou o mostra a quem não devia.** O sinal é o invariante `aviso-diz-a-conversa` (banco) e o aviso em log; o que muda no sistema é o aviso `null` de um kind de conversa ir para `manager`+ |
 | Mapa vivo | Aresta `agent_inbox_items → conversations` e consumidor declarado (T4b), em `docs/architecture/` (T7) |
 
-## 6. Perguntas (todas com recomendação; só Q-1 e Q-2 pedem o dono)
+## 6. Perguntas (**Q-1 a Q-4 respondidas pelo dono em 2026-12-02**, todas aceitas como propostas: ver `05-revisao.md`)
 | ID | Pergunta | Recomendação |
 |---|---|---|
 | Q-1 | `handoff` com `ref_kind='contact'` e linhas antigas: aceita que o histórico fique `null` (⇒ `manager`+ quando a T4b chegar) em vez de resolver pelo contato? | **Sim.** Resolver pelo contato é palpite. As linhas **novas** gravam a conversa (CA-9) |
