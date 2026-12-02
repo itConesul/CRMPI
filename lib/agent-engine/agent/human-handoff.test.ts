@@ -44,3 +44,35 @@ describe("performHumanHandoff · a linha `handoff_triggered`", () => {
     expect(gravado.params[colunas.indexOf("source_id")]).toBe(IDS.conversationId);
   });
 });
+
+describe("performHumanHandoff · o aviso `handoff` na Central (T3.3b)", () => {
+  const rodar = async () => {
+    let aviso: { sql: string; params: unknown[] } | null = null;
+    const db = {
+      async query(sql: string, params: unknown[] = []) {
+        if (/insert into agent_inbox_items/i.test(sql)) aviso = { sql, params };
+        if (/from crm_leads/i.test(sql)) return { rows: [LEAD] };
+        return { rows: [] };
+      },
+    } as unknown as pg.Pool;
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await performHumanHandoff(db, IDS, { reason: "requested_human", conversationSummary: "resumo", log: log as any });
+    return aviso as unknown as { sql: string; params: unknown[] };
+  };
+
+  it("grava a CONVERSA na coluna, mantendo `ref_kind='contact'` e o contato em `ref_id` (CA-9)", async () => {
+    const { sql, params } = await rodar();
+    expect(sql).toMatch(/\(organization_id, kind, severity, title, body, ref_kind, ref_id, conversation_id\)/);
+    expect(sql).toMatch(/'handoff', 'critical', \$2, \$3, 'contact', \$4, \$5::uuid/);
+    expect(params[3], "ref_id continua o contato").toBe(IDS.leadId);
+    expect(params[4], "a conversa vai para a coluna nova").toBe(IDS.conversationId);
+  });
+
+  it("o dedupe CONTINUA pelo contato: olhar a conversa abriria um aviso por conversa do mesmo contato", async () => {
+    const { sql } = await rodar();
+    const where = sql.slice(sql.indexOf("where not exists"));
+    expect(where).toMatch(/ref_kind = 'contact' and ref_id = \$4 and status = 'open'/);
+    expect(where).not.toMatch(/conversation_id/);
+  });
+});
