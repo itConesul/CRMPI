@@ -8,7 +8,7 @@
  * Duas famílias de kind, e o que as separa NÃO é o `kind` sozinho:
  *  - **Sempre de conversa** (`AVISOS_DE_CONVERSA`): o tipo exige `conversationId`; sem ele o emissor não compila.
  *  - **Mistos** (`AVISOS_MISTOS`): o MESMO kind tem emissor que sabe a conversa e emissor que não sabe. `handoff` é aberto
- *    por contato (dedupe por contato) e `job_dead` aponta para um job, nunca uma conversa. Ficam fora do gate de
+ *    por contato (dedupe por contato) e `job_dead` aponta, nos emissores de infraestrutura, para um job ou um cron, e numa exceção (resposta a caso obsoleto) para uma conversa. Ficam fora do gate de
  *    compilação e são protegidos por teste e pela varredura (`tests/unit/avisos-de-conversa-emissores.test.ts`).
  *    **A T4b não pode decidir só pelo `kind`.**
  *
@@ -33,7 +33,7 @@ export const AVISOS_MISTOS = {
   handoff:
     "o motor abre por contato (ref_kind='contact', dedupe por contato) mas a conversa está no escopo; o de urgência já usa ref_kind='conversation'",
   job_dead:
-    "aponta para o job (job_queue) ou para o cron (cron_jobs), nunca para uma conversa: nenhum emissor tem de onde tirá-la",
+    "os emissores de infraestrutura apontam o job (job_queue) ou o cron (cron_jobs), que não têm conversa; só o aviso de resposta a caso obsoleto (lib/atendimento/aviso-caso-obsoleto.ts) aponta uma conversa",
 } as const satisfies Partial<Record<InboxKind, string>>;
 
 export function ehAvisoDeConversa(kind: string): kind is AvisoDeConversa {
