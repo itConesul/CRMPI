@@ -38,7 +38,15 @@ export function CompanyPicker({ id, value, onChange, disabled }: Props) {
     <div className="flex items-center gap-2">
       <Popover open={aberto} onOpenChange={setAberto}>
         <PopoverTrigger asChild>
-          <Button id={id} type="button" variant="outline" className="min-w-0 flex-1 justify-start" disabled={disabled}>
+          {/* O nome acessível diz o rótulo E a empresa escolhida: com só o <label for>, o leitor de tela anunciava "Empresa" sem dizer qual. */}
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            className="min-w-0 flex-1 justify-start"
+            disabled={disabled}
+            aria-label={`${t("Empresa")}: ${nomeAtual ?? t("Sem empresa")}`}
+          >
             <Buildings size={16} aria-hidden />
             <span className="truncate">{nomeAtual ?? t("Sem empresa")}</span>
           </Button>
