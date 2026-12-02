@@ -334,7 +334,8 @@
       "type": "database",
       "label": "event_log · crm.activity_write_failed",
       "sublabel": "a linha da timeline que não foi gravada: tipo e origem, sem o texto"
-    }
+    },
+    { "id": "rotamembros", "lane": "servidor", "col": 9, "type": "service", "label": "GET e PUT /departments/[id]/members (T5b): manager+, lista inteira, só membros ativos" }
   ],
   "edges": [
     { "id": "v1", "from": "viscarregar", "to": "orgs", "label": "lê settings.visibility_mode e settings.department_isolation.enabled (ausente = desligado)" },
@@ -392,7 +393,10 @@
     { "id": "e62", "from": "rotasdepto", "to": "audit", "label": "department.created, .updated, .deleted e .conversations_reassigned (com a contagem), com o id do setor" },
     { "id": "e50", "from": "admin", "to": "telaconfig", "label": "abre a seção e monta o horário na tela, sem tocar na API" },
     { "id": "e51", "from": "telaconfig", "to": "patch", "label": "salva: PATCH /settings/expediente, só admin; a tela recusa fuso inexistente e início = fim antes de enviar" },
-    { "id": "e52", "from": "hook", "to": "telaconfig", "label": "o estado agora (dentro ou fora, quando abre) e barrados_hoje vêm do servidor, pela mesma leitura da faixa" }
+    { "id": "e52", "from": "hook", "to": "telaconfig", "label": "o estado agora (dentro ou fora, quando abre) e barrados_hoje vêm do servidor, pela mesma leitura da faixa" },
+    { "id": "e57", "from": "rotamembros", "to": "vinculos", "label": "substitui a lista" },
+    { "id": "e58", "from": "rotamembros", "to": "departamentos", "label": "exige o setor da organização" },
+    { "id": "e59", "from": "pushrevogar", "to": "vinculos", "label": "revogar apaga os vínculos (T5b)" }
   ],
   "cards": [
     {

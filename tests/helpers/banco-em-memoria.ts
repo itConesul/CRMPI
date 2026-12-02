@@ -5,7 +5,7 @@
  * o código pede `revoked_at is null` ou `organization_id = X`, o dublê tem de aplicar o filtro: senão tirar a linha do
  * código não muda o resultado e o teste passa com o defeito.
  *
- * Cobre só o que o push usa: `select`, `eq`, `is`, `in`, `delete`, `maybeSingle`, `single`, e `await` direto. Registra
+ * Cobre só o que os testes usam: `select`, `order` (sem ordenar), `upsert` (só acrescenta), `eq`, `is`, `in`, `delete`, `maybeSingle`, `single`, e `await` direto. Registra
  * cada operação, para o teste afirmar QUAL cliente tocou QUAL tabela e com QUE filtros.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -20,7 +20,7 @@ export interface Filtro {
 
 export interface Operacao {
   tabela: string;
-  op: "select" | "delete";
+  op: "select" | "delete" | "upsert";
   filtros: Filtro[];
 }
 
@@ -51,7 +51,8 @@ export function criarBanco(
     erros: { ...erros },
     from(tabela: string) {
       const filtros: Filtro[] = [];
-      let op: "select" | "delete" = "select";
+      let op: "select" | "delete" | "upsert" = "select";
+      let novas: Linha[] = [];
 
       const resolver = (unico: boolean) => {
         banco.operacoes.push({ tabela, op, filtros: [...filtros] });
@@ -59,6 +60,10 @@ export function criarBanco(
         if (msg) return { data: null, error: { message: msg } };
         const todas = banco.tabelas[tabela] ?? [];
         const alvo = todas.filter((l) => filtros.every((f) => casa(l, f)));
+        if (op === "upsert") {
+          banco.tabelas[tabela] = [...todas, ...novas];
+          return { data: null, error: null };
+        }
         if (op === "delete") {
           banco.tabelas[tabela] = todas.filter((l) => !alvo.includes(l));
           return { data: null, error: null };
@@ -69,6 +74,12 @@ export function criarBanco(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const cadeia: any = {
         select: () => cadeia,
+        order: () => cadeia,
+        upsert: (linhas: Linha[]) => {
+          op = "upsert";
+          novas = linhas;
+          return cadeia;
+        },
         delete: () => {
           op = "delete";
           return cadeia;
