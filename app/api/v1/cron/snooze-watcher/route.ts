@@ -22,6 +22,7 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
+import { montaAvisoDeConversa } from "@/lib/inbox/aviso-de-conversa";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -93,14 +94,20 @@ async function handle(req: NextRequest): Promise<Response> {
     if (!claimed) continue; // outro tick já processou esta conversa
 
     if (willReopen) {
-      await admin.from("agent_inbox_items").insert({
-        organization_id: c.organization_id,
-        kind: "snooze_expired",
-        severity: "warn",
-        title: "Lead não respondeu no prazo",
-        ref_kind: "conversation",
-        ref_id: c.id,
-      });
+      // T3.3b: a conversa vai também para `conversation_id` (o aviso é SOBRE esta conversa).
+      await admin.from("agent_inbox_items").insert(
+        montaAvisoDeConversa(
+          {
+            organization_id: c.organization_id,
+            kind: "snooze_expired" as const,
+            severity: "warn",
+            title: "Lead não respondeu no prazo",
+            ref_kind: "conversation",
+            ref_id: c.id,
+          },
+          c.id,
+        ),
+      );
       reopened++;
     }
   }

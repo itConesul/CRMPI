@@ -23,6 +23,7 @@ export async function avisarRespostaDeCasoObsoleto(
       body: "Resposta registrada; não repassada porque o atendimento mudou. Revise a conversa.",
       refKind: "conversation",
       refId: rows[0].conversation_id,
+      conversationId: rows[0].conversation_id,
     },
     "kind_e_ref",
   );

@@ -41,6 +41,7 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
+import { montaAvisoDeConversa } from "@/lib/inbox/aviso-de-conversa";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -176,21 +177,31 @@ export async function recoverStuckMessages(
     // que trava não é uma mensagem, é o envio inteiro — N avisos idênticos
     // enterrariam a Central de avisos exatamente no dia em que ela mais precisa
     // ser lida.
-    const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
-      organization_id: orgId,
-      kind: "message_send_stuck",
-      severity: "critical",
-      title:
-        n === 1
-          ? "Uma resposta não chegou ao cliente"
-          : `${n} respostas não chegaram ao cliente`,
-      body:
-        `Ficaram mais de ${STUCK_AFTER_MS / 60000} minutos aguardando envio e foram marcadas como falha. ` +
-        `Verifique se a conexão do WhatsApp está ativa e se o worker de envio está rodando. ` +
-        `Nada foi reenviado automaticamente — reenviar sem saber a causa arrisca mandar a mesma mensagem duas vezes.`,
-      ref_kind: "conversation",
-      ref_id: mensagens[0]?.conversation_id ?? null,
-    });
+    //
+    // T3.3b: a conversa vai também para a coluna `conversation_id`. O aviso AGREGA N mensagens e, como `ref_id` já fazia,
+    // guarda só a conversa da PRIMEIRA: a coluna mantém exatamente a semântica que o `ref_id` tinha. Que um aviso que
+    // representa N conversas siga a visibilidade de UMA é questão da T4b (registrada em `05-revisao.md` da T3.3b), não daqui.
+    const conversaDoAviso = mensagens[0]?.conversation_id ?? null;
+    const { error: inboxErr } = await admin.from("agent_inbox_items").insert(
+      montaAvisoDeConversa(
+        {
+          organization_id: orgId,
+          kind: "message_send_stuck" as const,
+          severity: "critical",
+          title:
+            n === 1
+              ? "Uma resposta não chegou ao cliente"
+              : `${n} respostas não chegaram ao cliente`,
+          body:
+            `Ficaram mais de ${STUCK_AFTER_MS / 60000} minutos aguardando envio e foram marcadas como falha. ` +
+            `Verifique se a conexão do WhatsApp está ativa e se o worker de envio está rodando. ` +
+            `Nada foi reenviado automaticamente — reenviar sem saber a causa arrisca mandar a mesma mensagem duas vezes.`,
+          ref_kind: "conversation",
+          ref_id: conversaDoAviso,
+        },
+        conversaDoAviso,
+      ),
+    );
     if (inboxErr) {
       // O aviso é o que torna a falha visível; perdê-lo em silêncio recriaria o
       // defeito que este cron existe para consertar.

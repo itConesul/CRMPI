@@ -28,6 +28,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
+import { montaAvisoDeConversa } from "@/lib/inbox/aviso-de-conversa";
 import type { ActionResultDetail } from "@/lib/automation/types";
 import { fraseDaFalhaDeCanal } from "@/lib/channels/frases-de-falha";
 
@@ -198,17 +199,25 @@ export async function avisarEnvioQueFalhou(
     return;
   }
 
-  const { error } = await admin.from("agent_inbox_items").insert({
-    organization_id: entrada.organizationId,
-    kind: "message_send_stuck",
-    severity: "critical",
-    title: "Uma automação não conseguiu falar com o cliente",
-    body:
-      `A automação "${entrada.ruleName}" disparou e a mensagem não chegou. ${entrada.motivo} ` +
-      `Nada foi reenviado automaticamente — reenviar sem saber a causa arrisca mandar a mesma mensagem duas vezes.`,
-    ref_kind: entrada.conversationId ? "conversation" : null,
-    ref_id: entrada.conversationId ?? null,
-  });
+  // T3.3b: a conversa vai também para a coluna `conversation_id`. Automação disparada por um evento sem conversa (um contato
+  // novo pelo webhook, por exemplo) chega aqui com `null`: grava do mesmo jeito e deixa rastro em log (`montaAvisoDeConversa`).
+  const conversaDoAviso = entrada.conversationId ?? null;
+  const { error } = await admin.from("agent_inbox_items").insert(
+    montaAvisoDeConversa(
+      {
+        organization_id: entrada.organizationId,
+        kind: "message_send_stuck" as const,
+        severity: "critical",
+        title: "Uma automação não conseguiu falar com o cliente",
+        body:
+          `A automação "${entrada.ruleName}" disparou e a mensagem não chegou. ${entrada.motivo} ` +
+          `Nada foi reenviado automaticamente — reenviar sem saber a causa arrisca mandar a mesma mensagem duas vezes.`,
+        ref_kind: conversaDoAviso ? "conversation" : null,
+        ref_id: conversaDoAviso,
+      },
+      conversaDoAviso,
+    ),
+  );
   if (error) {
     logger.error("[automation] aviso de envio falho não entrou na Central", {
       organization_id: entrada.organizationId,
