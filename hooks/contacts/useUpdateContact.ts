@@ -14,6 +14,9 @@ export function useUpdateContact(id: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["contact", id] });
       qc.invalidateQueries({ queryKey: ["contacts"] });
+      // A empresa mostra a contagem e a lista dos contatos dela (#171).
+      qc.invalidateQueries({ queryKey: ["company"] });
+      qc.invalidateQueries({ queryKey: ["companies"] });
       // O Inbox (CRMSidePanel) lê o contato via conversation.contacts, não via
       // ["contact", id] — sem isto, editar tags/nome do contato por aqui não
       // refletia na tela até trocar de conversa (parecia "não fez nada").

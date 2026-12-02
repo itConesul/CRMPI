@@ -27,11 +27,21 @@ export interface Company {
   email: string | null;
   website: string | null;
   notes: string | null;
+  postal_code: string | null;
+  street: string | null;
+  street_number: string | null;
+  address_complement: string | null;
+  district: string | null;
+  city: string | null;
+  state: string | null;
+  state_registration: string | null;
+  municipal_registration: string | null;
   created_at: string;
   updated_at: string;
 }
 
-const COLS = "id, organization_id, name, legal_name, cnpj, phone, email, website, notes, created_at, updated_at";
+const COLS =
+  "id, organization_id, name, legal_name, cnpj, phone, email, website, notes, postal_code, street, street_number, address_complement, district, city, state, state_registration, municipal_registration, created_at, updated_at";
 /** Teto de contatos e de negócios na página da empresa. Acima dele a resposta traz `has_more_contacts` e `has_more_leads`. */
 export const LIMITE_VINCULADOS = 200;
 

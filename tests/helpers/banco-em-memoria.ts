@@ -8,6 +8,8 @@
  * Cobre só o que o push usa: `select`, `eq`, `is`, `in`, `delete`, `maybeSingle`, `single`, e `await` direto. Registra
  * cada operação, para o teste afirmar QUAL cliente tocou QUAL tabela e com QUE filtros.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 export type Linha = Record<string, unknown>;
 
 export interface Filtro {
@@ -38,7 +40,11 @@ function casa(linha: Linha, f: Filtro): boolean {
   return v === f.valor;
 }
 
-export function criarBanco(tabelas: Record<string, Linha[]>, erros: Record<string, string> = {}): BancoEmMemoria {
+/** Também se passa por `SupabaseClient`: o código sob teste só chama `.from(...)`, e é isso que o dublê implementa. */
+export function criarBanco(
+  tabelas: Record<string, Linha[]>,
+  erros: Record<string, string> = {},
+): BancoEmMemoria & SupabaseClient {
   const banco: BancoEmMemoria = {
     tabelas: Object.fromEntries(Object.entries(tabelas).map(([t, l]) => [t, [...l]])),
     operacoes: [],
@@ -78,5 +84,5 @@ export function criarBanco(tabelas: Record<string, Linha[]>, erros: Record<strin
       return cadeia;
     },
   };
-  return banco;
+  return banco as BancoEmMemoria & SupabaseClient;
 }

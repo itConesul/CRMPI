@@ -544,6 +544,7 @@ export type Database = {
         Row: {
           appointment_revision: number | null
           body: string | null
+          conversation_id: string | null
           created_at: string
           id: string
           legacy_recovery_code: string | null
@@ -559,6 +560,7 @@ export type Database = {
         Insert: {
           appointment_revision?: number | null
           body?: string | null
+          conversation_id?: string | null
           created_at?: string
           id?: string
           legacy_recovery_code?: string | null
@@ -574,6 +576,7 @@ export type Database = {
         Update: {
           appointment_revision?: number | null
           body?: string | null
+          conversation_id?: string | null
           created_at?: string
           id?: string
           legacy_recovery_code?: string | null
@@ -587,6 +590,13 @@ export type Database = {
           title?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "agent_inbox_items_conversation_fkey"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "agent_inbox_items_organization_id_fkey"
             columns: ["organization_id"]
@@ -3164,6 +3174,7 @@ export type Database = {
       }
       contacts: {
         Row: {
+          address_complement: string | null
           ai_authorized_at: string | null
           ai_authorized_reason: string | null
           anonymized_at: string | null
@@ -3172,6 +3183,7 @@ export type Database = {
           birthdate: string | null
           blocked_at: string | null
           blocked_reason: string | null
+          city: string | null
           company_id: string | null
           consent: Json
           cpf_encrypted: string | null
@@ -3180,6 +3192,7 @@ export type Database = {
           created_at: string
           created_by_user_id: string | null
           display_name: string | null
+          district: string | null
           email: string | null
           email_normalized: string | null
           force_human: boolean
@@ -3194,14 +3207,19 @@ export type Database = {
           organization_id: string
           phone_lookup_at: string | null
           phone_number: string | null
+          postal_code: string | null
           source: string
           source_metadata: Json
+          state: string | null
+          street: string | null
+          street_number: string | null
           tags: string[]
           updated_at: string
           wa_identity: string | null
           wa_lid: string | null
         }
         Insert: {
+          address_complement?: string | null
           ai_authorized_at?: string | null
           ai_authorized_reason?: string | null
           anonymized_at?: string | null
@@ -3210,6 +3228,7 @@ export type Database = {
           birthdate?: string | null
           blocked_at?: string | null
           blocked_reason?: string | null
+          city?: string | null
           company_id?: string | null
           consent?: Json
           cpf_encrypted?: string | null
@@ -3218,6 +3237,7 @@ export type Database = {
           created_at?: string
           created_by_user_id?: string | null
           display_name?: string | null
+          district?: string | null
           email?: string | null
           email_normalized?: string | null
           force_human?: boolean
@@ -3232,14 +3252,19 @@ export type Database = {
           organization_id: string
           phone_lookup_at?: string | null
           phone_number?: string | null
+          postal_code?: string | null
           source?: string
           source_metadata?: Json
+          state?: string | null
+          street?: string | null
+          street_number?: string | null
           tags?: string[]
           updated_at?: string
           wa_identity?: string | null
           wa_lid?: string | null
         }
         Update: {
+          address_complement?: string | null
           ai_authorized_at?: string | null
           ai_authorized_reason?: string | null
           anonymized_at?: string | null
@@ -3248,6 +3273,7 @@ export type Database = {
           birthdate?: string | null
           blocked_at?: string | null
           blocked_reason?: string | null
+          city?: string | null
           company_id?: string | null
           consent?: Json
           cpf_encrypted?: string | null
@@ -3256,6 +3282,7 @@ export type Database = {
           created_at?: string
           created_by_user_id?: string | null
           display_name?: string | null
+          district?: string | null
           email?: string | null
           email_normalized?: string | null
           force_human?: boolean
@@ -3270,8 +3297,12 @@ export type Database = {
           organization_id?: string
           phone_lookup_at?: string | null
           phone_number?: string | null
+          postal_code?: string | null
           source?: string
           source_metadata?: Json
+          state?: string | null
+          street?: string | null
+          street_number?: string | null
           tags?: string[]
           updated_at?: string
           wa_identity?: string | null
@@ -3573,44 +3604,71 @@ export type Database = {
       }
       crm_companies: {
         Row: {
+          address_complement: string | null
+          city: string | null
           cnpj: string | null
           created_at: string
           created_by_user_id: string | null
+          district: string | null
           email: string | null
           id: string
           legal_name: string | null
+          municipal_registration: string | null
           name: string
           notes: string | null
           organization_id: string
           phone: string | null
+          postal_code: string | null
+          state: string | null
+          state_registration: string | null
+          street: string | null
+          street_number: string | null
           updated_at: string
           website: string | null
         }
         Insert: {
+          address_complement?: string | null
+          city?: string | null
           cnpj?: string | null
           created_at?: string
           created_by_user_id?: string | null
+          district?: string | null
           email?: string | null
           id?: string
           legal_name?: string | null
+          municipal_registration?: string | null
           name: string
           notes?: string | null
           organization_id: string
           phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          state_registration?: string | null
+          street?: string | null
+          street_number?: string | null
           updated_at?: string
           website?: string | null
         }
         Update: {
+          address_complement?: string | null
+          city?: string | null
           cnpj?: string | null
           created_at?: string
           created_by_user_id?: string | null
+          district?: string | null
           email?: string | null
           id?: string
           legal_name?: string | null
+          municipal_registration?: string | null
           name?: string
           notes?: string | null
           organization_id?: string
           phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          state_registration?: string | null
+          street?: string | null
+          street_number?: string | null
           updated_at?: string
           website?: string | null
         }

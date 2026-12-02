@@ -167,6 +167,56 @@ describe("CNPJ", () => {
   });
 });
 
+const LIMITES = {
+  postal_code: 20,
+  street: 200,
+  street_number: 20,
+  address_complement: 100,
+  district: 100,
+  city: 100,
+  state: 100,
+  state_registration: 40,
+  municipal_registration: 40,
+} as const;
+
+describe("endereço e inscrições (CA-6, CA-8)", () => {
+  it("grava o endereço e as inscrições como digitados, com pontuação", async () => {
+    const corpo = {
+      name: "X",
+      postal_code: "30130-000",
+      street: "Rua A",
+      street_number: "S/N",
+      address_complement: "Sala 3",
+      district: "Centro",
+      city: "Belo Horizonte",
+      state: "MG",
+      state_registration: "123.456.789-00",
+      municipal_registration: "M-12/34",
+    };
+    expect((await POST(req("POST", corpo))).status).toBe(201);
+    expect(escritas()[0]!.linha).toMatchObject(corpo);
+  });
+
+  it("sem endereço é aceito, e texto vazio vira nulo", async () => {
+    expect((await POST(req("POST", { name: "X" }))).status).toBe(201);
+    await POST(req("POST", { name: "Y", street: "   ", state_registration: "" }));
+    expect(escritas()[1]!.linha).toMatchObject({ street: null, state_registration: null });
+  });
+
+  it("null no PATCH limpa a parte", async () => {
+    expect((await PATCH(req("PATCH", { city: null, state_registration: null }), params)).status).toBe(200);
+    expect(escritas()[0]!.linha).toEqual({ city: null, state_registration: null });
+  });
+
+  it.each(Object.entries(LIMITES))("%s: até %i passa, um a mais é 422 e nada é gravado", async (campo, limite) => {
+    expect((await POST(req("POST", { name: "X", [campo]: "a".repeat(limite) }))).status).toBe(201);
+    consultas.length = 0;
+    expect((await POST(req("POST", { name: "X", [campo]: "a".repeat(limite + 1) }))).status).toBe(422);
+    expect((await PATCH(req("PATCH", { [campo]: "a".repeat(limite + 1) }), params)).status).toBe(422);
+    expect(escritas()).toEqual([]);
+  });
+});
+
 describe("leitura", () => {
   const filtrosDe = (tabela: string) => consultas.filter((c) => c.tabela === tabela).map((c) => c.filtros);
 

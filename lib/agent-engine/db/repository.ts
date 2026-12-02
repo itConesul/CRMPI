@@ -66,6 +66,9 @@ export type InboxKind =
   // nenhum trecho foi gravado. UM kind e não dois, porque quem lê a Central
   // quer saber que o material não entrou — o porquê é o corpo do aviso.
   | 'conhecimento_nao_indexado'
+  // (migration 0249, #171 Q7) Um contato com empresa foi anonimizado: o gestor confere se os dados da empresa
+  // (nome, telefone, e-mail, endereço, inscrições, observações) são da pessoa.
+  | 'company_data_review'
   | 'other';
 
 export interface InboxItemRow {

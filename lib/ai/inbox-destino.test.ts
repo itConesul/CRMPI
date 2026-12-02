@@ -139,3 +139,28 @@ it('reparo do agente legado tem destino tipado somente para admin e entidade vis
  const [foreign]=await resolverDestinosDosAvisos(leitor([]).client,ORG,'admin',[item]);
  expect(foreign?.destination.estado).toBe('indisponivel');
 });
+
+it("aviso de empresa (#171, Q7): o gestor abre a empresa; o agente recebe a orientação; empresa fora da organização some", async () => {
+  const item = aviso("company_data_review", "company");
+  const [gestor] = await resolverDestinosDosAvisos(leitor().client, ORG, "manager", [item]);
+  expect(gestor?.destination).toMatchObject({ estado: "disponivel", href: `/app/companies/${ID}`, rotulo: "Revisar empresa" });
+
+  const consulta = leitor();
+  await resolverDestinosDosAvisos(consulta.client, ORG, "manager", [item]);
+  expect(consulta.queries).toEqual([{ table: "crm_companies", org: ORG, ids: [ID] }]);
+
+  for (const papel of ["viewer", "agent"] as const) {
+    const sem = leitor();
+    const [negado] = await resolverDestinosDosAvisos(sem.client, ORG, papel, [item]);
+    expect(negado?.destination.estado).toBe("sem_permissao");
+    expect(negado?.destination).not.toHaveProperty("href");
+    expect(sem.queries).toEqual([]);
+  }
+
+  const [alheia] = await resolverDestinosDosAvisos(leitor([]).client, ORG, "manager", [item]);
+  expect(alheia?.destination.estado).toBe("indisponivel");
+
+  // A referência de empresa só vale para o kind que a produz.
+  const [outro] = await resolverDestinosDosAvisos(leitor().client, ORG, "admin", [aviso("handoff", "company")]);
+  expect(outro?.destination).not.toHaveProperty("href");
+});

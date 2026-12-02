@@ -4,15 +4,7 @@
 import { z } from "zod";
 
 import { cnpjValido, normalizarCnpj } from "./cnpj";
-
-/** Campo opcional de texto: vazio vale como "não informado" e apaga o valor no PATCH. */
-const texto = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullish()
-    .transform((v) => (v === "" ? null : v));
+import { enderecoShape, inscricoesShape, textoOpcional as texto } from "./endereco";
 
 const cnpj = z
   .string()
@@ -29,6 +21,8 @@ export const companyCreateSchema = z.object({
   email: texto(200).refine((v) => v == null || z.email().safeParse(v).success, "E-mail inválido"),
   website: texto(300),
   notes: texto(4000),
+  ...enderecoShape,
+  ...inscricoesShape,
 });
 export type CompanyCreate = z.output<typeof companyCreateSchema>;
 

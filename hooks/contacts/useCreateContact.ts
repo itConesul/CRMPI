@@ -16,6 +16,9 @@ export function useCreateContact() {
     onError: showApiError,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["contacts"] });
+      // A empresa mostra a contagem e a lista dos contatos dela (#171).
+      qc.invalidateQueries({ queryKey: ["company"] });
+      qc.invalidateQueries({ queryKey: ["companies"] });
     },
   });
 }
