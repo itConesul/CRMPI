@@ -10,6 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { DepartmentCreate, DepartmentPatch, DepartmentReassign } from "@/lib/schemas/departments";
@@ -34,8 +35,14 @@ const COLS = "id, organization_id, name, created_at, updated_at";
 export const LIMITE_DA_LISTA = 500;
 
 const msg = (ctx: DepartmentCtx, texto: string) => traduzir(texto, ctx.idioma ?? "pt-BR");
-const interno = (ctx: DepartmentCtx, detalhe: string) =>
-  new ApiError(500, "internal_error", undefined, ctx.requestId, detalhe);
+/**
+ * Erro do banco: a resposta é GENÉRICA e traduzida; o detalhe do Postgres vai só para o log estruturado. Devolver o
+ * `error.message` ao cliente expunha nome de tabela, coluna e constraint (negação de RLS, constraint inesperada).
+ */
+const interno = (ctx: DepartmentCtx, detalhe: string) => {
+  logger.error("[departments] erro do banco", { requestId: ctx.requestId, organizationId: ctx.organizationId, detalhe });
+  return new ApiError(500, "internal_error", undefined, ctx.requestId, msg(ctx, "Erro interno. Tente de novo em instantes."));
+};
 const naoEncontrado = (ctx: DepartmentCtx) =>
   new ApiError(404, "not_found", undefined, ctx.requestId, msg(ctx, "Setor não encontrado."));
 const nomeEmUso = (ctx: DepartmentCtx) =>
@@ -222,14 +229,19 @@ export async function deleteDepartmentHandler(supabase: SupabaseClient, ctx: Dep
   if (conversas > 0) throw naoEstaVazio(ctx, conversas);
   const membros = await contarVinculosDoSetor(supabase, ctx, id);
 
-  const { data, error } = await supabase
-    .from("departments")
-    .delete()
-    .eq("organization_id", ctx.organizationId)
-    .eq("id", id)
-    .select("id");
-  // Uma conversa pode chegar entre a contagem e o `delete`: a FK (`no action`) recusa, e a resposta é a mesma.
-  if (error?.code === "23503") throw naoEstaVazio(ctx, await contarConversasDoSetor(ctx, id));
+  const apagarAgora = () =>
+    supabase.from("departments").delete().eq("organization_id", ctx.organizationId).eq("id", id).select("id, name");
+  let { data, error } = await apagarAgora();
+  // Uma conversa pode chegar entre a contagem e o `delete`: a FK (`no action`) recusa. Só a FK das CONVERSAS vira
+  // `department_not_empty`; outra 23503 é erro nosso.
+  if (error?.code === "23503" && error.message.includes("conversations_department_fk")) {
+    const agora = await contarConversasDoSetor(ctx, id);
+    if (agora > 0) throw naoEstaVazio(ctx, agora);
+    // A conversa saiu (ou foi movida) entre a recusa e a recontagem: tenta apagar de novo, uma vez. `conversation_count: 0`
+    // nunca vai ao cliente.
+    ({ data, error } = await apagarAgora());
+    if (error?.code === "23503") throw interno(ctx, `a FK recusou o delete com 0 conversas: ${error.message}`);
+  }
   if (error) throw interno(ctx, error.message);
   if (!data || data.length === 0) throw naoEncontrado(ctx);
 
@@ -240,6 +252,8 @@ export async function deleteDepartmentHandler(supabase: SupabaseClient, ctx: Dep
     resourceType: "department",
     resourceId: id,
     requestId: ctx.requestId,
-    metadata: { name: (existente as { name: string }).name, membros_desvinculados: membros },
+    // O nome vem do que o próprio `delete` devolveu; os vínculos de operador saem em cascata e o banco não os devolve, então
+    // a contagem é a de ANTES (um vínculo criado no meio fica de fora).
+    metadata: { name: (data[0] as { name?: string } | undefined)?.name ?? (existente as { name: string }).name, membros_desvinculados: membros },
   });
 }
