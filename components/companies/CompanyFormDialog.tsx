@@ -121,6 +121,9 @@ function Formulario({
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
+    // O diálogo abre DENTRO do diálogo de contato (cadastro na hora): o submit sobe pela árvore do React, atravessando o portal,
+    // e enviaria o formulário do contato junto.
+    e.stopPropagation();
     setErro(null);
     // Na edição, o campo apagado vai como null (limpa); na criação, o vazio fica de fora.
     const corpo: Record<string, unknown> = { name: dados.name.trim() };
