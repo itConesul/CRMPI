@@ -18,6 +18,7 @@
 | Sessão de suporte somente leitura | políticas restritivas `support_write_*` + `fn_support_write_allowed` | Tabela nova com escrita precisa delas |
 | Juntar duplicados | `fn_mesclar_contatos` (última definição no baseline) | Reponta toda FK **para** `contacts`; coluna nova **do** contato não é herdada sozinha |
 | Anonimização | `app/api/v1/lgpd/anonymize/route.ts`, `lib/lgpd/redact-cascade.ts`, gatilhos `trg_contacts_anonimizado_*` | Vínculo novo precisa entrar aqui |
+| Endereço | `contacts` e `crm_companies` | `contacts` (`baseline.sql:1324`) **não tem** coluna de endereço nem de inscrição; nenhuma das duas tabelas guarda localização |
 | CNPJ da organização | `lib/schemas/settings.ts` | Texto livre; não encontrei validador de CNPJ no repo |
 | Navegação | `lib/navigation/catalogo.ts` | "Contatos" no grupo `crm` |
 
@@ -25,6 +26,14 @@
 tenant-aware sem prova de isolamento (reprovou `crm_companies` até a tabela entrar em `PROVA_PROPRIA`). O laço de
 policies de suporte do baseline roda antes de qualquer tabela nova, então as três policies `support_write_*` vão
 escritas à mão no apêndice. A `zona-de-perigo-apaga-so-a-propria-org` fixa a lista de raízes e foi atualizada.
+
+**Medido na T9 (endereço e inscrições):** a anonimização passa por **duas funções SQL**, `fn_lgpd_anonymize_contact` (o
+passo 1 da rota `/lgpd/anonymize`) e `fn_lgpd_cascade_redact_contact` (a cascata, que o `redact-cascade` chama e o cron de
+retenção usa), e as duas fazem `update public.contacts set is_anonymized = true`. O gatilho `BEFORE UPDATE OF is_anonymized`
+dispara nas duas, então é o único ponto que precisa zerar o endereço: `tests/invariants/empresas-isolamento-e-papel.test.ts`
+chama **as duas funções reais** e confere cada coluna. Quem lê `contacts` por lista fixa de colunas e precisava do endereço:
+`SELECT_COLS` do handler de contatos e o `export-collector` (os dois atualizados). Os demais leitores (agenda, follow-up,
+duplicados, importação, canais) pedem poucas colunas para o seu propósito e não usam endereço.
 
 ## 2. Decisão de design
 
@@ -34,9 +43,19 @@ escritas à mão no apêndice. A `zona-de-perigo-apaga-so-a-propria-org` fixa a 
 pessoa troca de empresa, os negócios antigos passam a aparecer na empresa nova.
 
 ### 2.2 Banco
-Duas migrations, cada uma com apêndice no `baseline.sql` e linha no `MANIFEST.md`:
-`<ts>_0247_empresas_dos_contatos.sql` no primeiro PR (a `0246` é do #178; confirmar na hora) e a do aviso
-da Q7 no segundo PR, com o número do momento.
+Três migrations, cada uma com apêndice no `baseline.sql` e linha no `MANIFEST.md`:
+
+1. `<ts>_0247_empresas_dos_contatos.sql`: a tabela, `contacts.company_id`, as policies e a anonimização e a mescla da
+   empresa. **Já está na `develop` (#182).**
+2. **`0248`, a do endereço e das inscrições (RF-7, RF-8), no PR seguinte.** É uma migration **nova**: a `0247` já foi
+   aplicada e **não se edita**; o que ela não tem se corrige para a frente, com a `0248` e o apêndice idempotente no
+   baseline (`add column if not exists`). O número é o próximo livre na hora (hoje, `0248`; `ls supabase/migrations`).
+3. A do aviso da Q7, depois, com o número do momento.
+
+O que o resto desta seção diz das colunas de endereço e das inscrições é o conteúdo da `0248`, e não da `0247`.
+
+Abaixo, a forma final da tabela e das colunas, para leitura. **O que a `0248` executa são só os `alter table ... add column if not exists`**
+(nas duas tabelas) e o `create or replace` do gatilho e da mescla; a FK composta e o resto já vieram na `0247`.
 
 ```sql
 create table if not exists public.crm_companies (
@@ -49,6 +68,16 @@ create table if not exists public.crm_companies (
   email text,
   website text,
   notes text,
+  -- endereço (RF-7) e inscrições (RF-8): tudo texto, anulável
+  postal_code text,
+  street text,
+  street_number text,
+  address_complement text,
+  district text,
+  city text,
+  state text,
+  state_registration text,
+  municipal_registration text,
   created_by_user_id uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -58,6 +87,15 @@ create unique index if not exists uniq_crm_companies_org_cnpj
   on public.crm_companies (organization_id, cnpj) where cnpj is not null;
 
 alter table public.contacts add column if not exists company_id uuid;
+-- endereço do contato (RF-7); o contato não tem inscrições
+alter table public.contacts
+  add column if not exists postal_code text,
+  add column if not exists street text,
+  add column if not exists street_number text,
+  add column if not exists address_complement text,
+  add column if not exists district text,
+  add column if not exists city text,
+  add column if not exists state text;
 -- FK composta: o banco recusa contato apontando para empresa de OUTRA organização.
 alter table public.contacts add constraint contacts_company_fk
   foreign key (organization_id, company_id)
@@ -74,7 +112,7 @@ exige Postgres 15, que é o piso. A FK é composta porque a checagem de FK **nã
 `delete` para `manager`+; políticas restritivas `support_write_*`, escritas à mão para a tabela nova
 (modelo na migration 0239). Sem acesso para `anon`.
 
-**Gatilhos:** `updated_at`; a anonimização do contato zera `company_id` (Q1). O aviso de revisão (Q7)
+**Gatilhos:** `updated_at`; a anonimização do contato zera `company_id` (Q1) e, a partir da `0248`, as colunas de endereço. O aviso de revisão (Q7)
 entra no segundo PR. `fn_mesclar_contatos` ganha a herança da Q2. Nenhum gatilho faz HTTP.
 
 **Aviso de revisão (Q7):** o gatilho pendura no estado `is_anonymized`, como os que já existem, e assim
@@ -104,6 +142,36 @@ tinha. Lista, contagem, página da empresa e a contagem do audit de exclusão fi
 **Exportação LGPD:** `export-collector.ts` passa a trazer a empresa vinculada ao titular (nome, razão
 social e CNPJ).
 
+**Endereço e inscrições (RF-7, RF-8, Q8):** colunas, e não `jsonb`, para filtrar por cidade e estado e
+validar cada parte. Todas anuláveis, sem índice nesta versão. Os nomes são genéricos, sem termo de país
+ou de sistema de terceiros. O CEP e as inscrições são texto: o produto é genérico, então o banco não
+impõe formato brasileiro. O limite de tamanho fica no schema Zod, não no banco, e é um por campo (valor acima dele → 422, sem gravar nada). O mesmo
+conjunto de sete colunas de endereço vale para empresa e contato; as inscrições são só da empresa. Em todos, texto com `trim`,
+vazio vale como `null` e `null` no `PATCH` limpa o valor, como nos demais campos da empresa.
+
+| Coluna | Limite | Por quê |
+|---|---|---|
+| `postal_code` | 20 | cabe com e sem máscara e em códigos postais de outros países |
+| `street` | 200 | o mesmo teto do nome da empresa |
+| `street_number` | 20 | "S/N", "1200-B", "Km 14" |
+| `address_complement` | 100 | "Sala 3, bloco B, 2º andar" |
+| `district` | 100 | |
+| `city` | 100 | |
+| `state` | 100 | sigla ou nome por extenso; sem fixar em 2 para não travar quem digita o nome |
+| `state_registration` | 40 | o mesmo teto do telefone; o formato varia por estado, então é texto livre |
+| `municipal_registration` | 40 | idem |
+
+- **Anonimização:** o **gatilho do contato é o único lugar** que zera o endereço (CA-7). A `0248` o redefine
+  (`create or replace`), na mesma função que já desfaz o vínculo com a empresa, para nenhum caminho paralelo esquecer uma
+  coluna. A spec **não** cita o `redact-cascade` como segundo ponto; a T9 só confirma que a anonimização passa pelo gatilho.
+- **Juntar duplicados (Q9, decidida em 2026-12-01):** `fn_mesclar_contatos` herda o endereço do absorvido só se o
+  principal não tiver nenhuma parte de endereço.
+- **Exportação LGPD:** `export-collector.ts` passa a trazer o endereço do contato e, na empresa vinculada,
+  o endereço e as inscrições.
+- **Empresário individual (Q7):** o aviso de revisão também vale para o endereço e as inscrições da
+  empresa, que podem ser da pessoa anonimizada. O texto do aviso continua sem repetir dado da pessoa;
+  só passa a citar "endereço e inscrições" entre o que o gestor confere.
+
 **CNPJ em texto claro** (diferente do CPF): é dado cadastral público e precisa de busca. Em empresário
 individual há uma pessoa por trás do CNPJ: por isso a Q1.
 
@@ -123,7 +191,9 @@ o que fazer com resto 0 ou 1; vale a regra numérica (dígito 0), pois os dígit
 | `GET /api/v1/companies/[id]` | `viewer`+ | Empresa, contatos e negócios dos contatos (até 200 de cada; `has_more_contacts` e `has_more_leads` avisam quando há mais) |
 | `PATCH /api/v1/companies/[id]` | `agent`+ | |
 | `DELETE /api/v1/companies/[id]` | `manager`+ | Contatos ficam, sem empresa |
-| `POST` e `PATCH` de contatos | como hoje | Aceitam `company_id` (nulo desvincula); de outra organização → 422 |
+| `POST` e `PATCH` de contatos | como hoje | Aceitam `company_id` (nulo desvincula); de outra organização → 422. Aceitam as sete partes de endereço; `null` limpa a parte |
+
+`POST` e `PATCH` de empresas aceitam também as sete partes de endereço e as duas inscrições, com `null` para limpar. `SELECT_COLS` do handler de contatos, os tipos e as respostas de leitura passam a trazer as colunas novas.
 
 Todas com **client de sessão** (a RLS vale) e `organization_id` do cookie, nunca do corpo; `ok()`/`fail()`,
 Zod, `requireSupportWrite()` em toda rota de escrita, e audit `company.created`, `company.updated`, `company.deleted` (com a contagem de contatos
@@ -132,6 +202,7 @@ desvinculados). O vínculo é auditado pelo `contact.updated` que já existe.
 ### 2.5 Telas
 - `/app/companies`: lista com busca, contagem de contatos e "Nova empresa".
 - `/app/companies/[id]`: dados, contatos e negócios.
+- Bloco "Endereço" (e, na empresa, "Inscrições") nos diálogos e nas páginas de empresa e de contato, recolhido quando vazio.
 - Contato: campo "Empresa" nos diálogos de novo e editar, com busca e "cadastrar"; link na página do contato.
 - Textos com `useT` e entrada em `lib/i18n/dicionario.ts`.
 
@@ -154,6 +225,7 @@ vê só os que `fn_can_view_lead` permite.
 | RF-1, RF-5 | §2.2, §2.3, §2.4 |
 | RF-2, RF-3 | §2.1, §2.2 |
 | RF-4 | §2.5 |
+| RF-7, RF-8 | §2.2 (colunas, anonimização, mescla, LGPD), §2.4, §2.5 |
 | RF-6, RNF-1 | §2.2 (RLS, FK composta), §2.4 |
 | RNF-2 | §2.2 (`on delete set null`) |
 
@@ -175,4 +247,6 @@ vê só os que `fn_can_view_lead` permite.
 | Contato absorvido aparecer na empresa | Filtro `is_merged_into is null` (§2.2), com prova |
 | Dado de empresário individual ficar no cadastro da empresa | Aviso de revisão na Central (Q7); a limpeza é decisão de quem revisa |
 | Leituras de contato com lista fixa de colunas ignorarem `company_id` | `SELECT_COLS` do handler e os tipos entram na T3 |
+| Endereço de empresário individual ficar na empresa depois da anonimização da pessoa | Aviso da Q7, que passa a citar endereço e inscrições |
+| Dois endereços misturados ao juntar contatos | Regra da Q9: tudo ou nada |
 | `viewer` alterar `contacts.company_id` direto no banco | Limitação que já vale para o `update` do contato inteiro (só por organização); não é resolvida aqui |
