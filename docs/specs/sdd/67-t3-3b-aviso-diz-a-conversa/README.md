@@ -1,7 +1,7 @@
 # O aviso da Central passa a dizer de qual conversa veio (T3.3b da #67)
 
 **Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T3.3b** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`; decisão F6-1 do dono, 2026-11-27; item 2 do plano de fechamento de 2026-12-01; não há issue própria, como as outras T3.x)
-**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `implementando`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** cMoreiraSul (com Claude)
 **Medido em:** `e823be3` (develop, 2026-12-02)
 
