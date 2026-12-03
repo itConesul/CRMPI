@@ -45,6 +45,10 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { createClient } from "@/lib/supabase/server";
+import { carregarAtor, carregarContexto } from "@/lib/visibilidade/carregar";
+import { fragmentoSql } from "@/lib/visibilidade/filtros";
+import { regraEfetiva, type RegraEfetiva } from "@/lib/visibilidade/regra";
 
 export const dynamic = "force-dynamic";
 
@@ -108,13 +112,28 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     return fail("unavailable", t("Resposta ao caso indisponível (config)."), 503, { requestId });
   }
 
+  // Visibilidade (#67, T3.5): esta rota lê com `pg`, que ignora a RLS, e a resposta ENVIA mensagem ao lead. O `agent` que não
+  // enxerga a conversa do caso não o lê nem age sobre ele: o filtro entra na PRÓPRIA consulta (o caso some como `404`, sem
+  // revelar que existe). FALHA FECHADA: se o ator ou o contexto não carregam, erro, nunca "sem filtro".
+  let regra: RegraEfetiva;
+  try {
+    const supabase = await createClient();
+    const ator = await carregarAtor(supabase, { organizationId: org.orgId, userId: user.id, papel: org.role });
+    const ctx = await carregarContexto(supabase, org.orgId);
+    regra = regraEfetiva(ator, ctx, "conversa");
+  } catch (error) {
+    createLogger().error("reply: a visibilidade não carregou", { err: error instanceof Error ? error.message : String(error) });
+    return fail("internal_error", t("Não foi possível verificar o acesso à conversa."), 500, { requestId });
+  }
+  const visivel = fragmentoSql(regra, { assigned: "conv.assigned_to_user_id", department: "conv.department_id" }, 3);
+
   const { rows } = await pool.query<CaseRow>(
     `select ac.status, ac.title, ac.summary, ac.blocker, ac.conversation_id, ac.context_snapshot, conv.contact_id
        from agent_cases ac
        join conversations conv
          on conv.id = ac.conversation_id and conv.organization_id = ac.organization_id
-      where ac.organization_id = $1 and ac.id = $2`,
-    [org.orgId, caseId],
+      where ac.organization_id = $1 and ac.id = $2 and ${visivel.sql}`,
+    [org.orgId, caseId, ...visivel.params],
   );
   const caseRow = rows[0];
   if (caseRow === undefined) {
