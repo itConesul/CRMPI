@@ -97,7 +97,6 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
   ...[
     "app/api/v1/agenda/agendamentos/[id]/route.ts",
     "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts",
-    "app/api/v1/ai/budget/route.ts",
     "app/api/v1/ai/cases/[id]/reply/route.ts",
     "app/api/v1/ai/inbox/[id]/route.ts",
     "app/api/v1/ai/inbox/resolve-all/route.ts",
@@ -203,10 +202,19 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
     teste: "app/api/v1/ai/evolution/route.test.ts",
     leituras: [{ forma: "indeterminado-tabela", tabela: null }],
   },
+  {
+    arquivo: "app/api/v1/ai/budget/route.ts",
+    categoria: "classificada",
+    motivo: "a única leitura acusada é a do PATCH (retratarAvisos, agent_inbox_items por admin), que exige admin: o requireRole(admin) vem antes de o client admin ser criado; o GET é manager e não cria client admin",
+    propriedade: "papel-minimo",
+    papelMinimo: "admin",
+    teste: "app/api/v1/ai/budget/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "agent_inbox_items" }],
+  },
 ];
 
 /**
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 10, mcp: 6, indeterminado: 25 } as const;
+export const TETO = { pessoa: 9, mcp: 6, indeterminado: 25 } as const;
