@@ -12,5 +12,5 @@
 | T7 | Tela de API tokens (escolha do alcance) e dicionários. **Depois da T4b da #67**, junto da T6b | | 5 | [ ] |
 
 **Ordem:** T0 → T1 → T2 → T3 → T4 → T5 → T6. A T7 não segura a T4b: a API já aceita `department_scope` e o padrão é o restrito.
-O isolamento só pode ser ligado para clientes depois de T0 a T6.
+O isolamento só pode ser ligado para clientes depois de T0 a T6. O CA-11 é provado na T7 e não faz parte dessa condição.
 **Depende de:** T3.4 (na `develop`). A Pergunta 5 da #67, de que a T4 dependia, está respondida: a atividade conversacional exige a visibilidade do lead **e** da conversa.
