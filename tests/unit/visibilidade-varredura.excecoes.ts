@@ -69,7 +69,6 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     "app/api/v1/agenda/agendamentos/[id]/route.ts",
     "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts",
     "app/api/v1/ai/budget/route.ts",
-    "app/api/v1/ai/cases/[id]/reply/route.ts",
     "app/api/v1/ai/evolution/route.ts",
     "app/api/v1/ai/inbox/[id]/route.ts",
     "app/api/v1/ai/inbox/resolve-all/route.ts",
@@ -141,4 +140,4 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 14, mcp: 6, indeterminado: 25 } as const;
+export const TETO = { pessoa: 13, mcp: 6, indeterminado: 25 } as const;
