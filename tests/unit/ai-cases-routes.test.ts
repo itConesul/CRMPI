@@ -25,6 +25,19 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
+// A rota de reply filtra o caso pela visibilidade da conversa (#67, T3.5). Estes testes cobrem o fluxo do caso, não a
+// visibilidade (que tem teste próprio em `app/api/v1/ai/cases/[id]/reply/route.test.ts`): o ator é admin, a regra é "tudo".
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
+vi.mock("@/lib/visibilidade/carregar", () => ({
+  carregarAtor: vi.fn(async (_db: unknown, i: { organizationId: string; userId: string }) => ({
+    tipo: "usuario",
+    userId: i.userId,
+    organizationId: i.organizationId,
+    papel: "admin",
+    setores: [],
+  })),
+  carregarContexto: vi.fn(async () => ({ modo: "all", setorLigado: false })),
+}));
 // As transições devolvem `true` quando realmente mudaram o caso e `false` quando
 // a corrida foi perdida (outro atendente respondeu antes) — o default aqui é o
 // caminho feliz; os testes de corrida sobrescrevem para `false`.
