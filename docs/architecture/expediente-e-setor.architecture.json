@@ -285,7 +285,7 @@
       "col": 14,
       "type": "service",
       "label": "varredura de AST (visibilidade-varredura)",
-      "sublabel": "reprova arquivo que lê tabela protegida com client admin ou pg sem passar pela função; lista de exceções por categoria com teto que só desce"
+      "sublabel": "reprova arquivo que lê tabela protegida com client admin ou pg sem passar pela função; lista de exceções por categoria: a dívida (pessoa, mcp, indeterminado) tem teto que só desce; a categoria classificada (T3.5) é permanente, por arquivo, e exige a propriedade, o teste que a prova e as leituras fixas"
     },
     {
       "id": "pushhandler",

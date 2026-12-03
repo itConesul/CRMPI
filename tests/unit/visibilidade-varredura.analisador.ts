@@ -481,3 +481,53 @@ export function analisar(fonte: string, nomeDoArquivo: string, opcoes: OpcoesDeA
 export function autenticaPessoa(fonte: string, nomeDoArquivo: string): boolean {
   return chamaAutenticacaoDePessoa(ts.createSourceFile(nomeDoArquivo, fonte, ts.ScriptTarget.Latest, true));
 }
+
+/** O que `conferirClassificada` lê de uma entrada `classificada` (estrutural: o analisador não importa a lista). */
+export interface ClassificadaParaConferir {
+  arquivo: string;
+  motivo: string;
+  propriedade: string;
+  papelMinimo?: string;
+  teste: string;
+  leituras: ReadonlyArray<{ forma: string; tabela: string | null }>;
+}
+
+const chaveDeLeitura = (l: { forma: string; tabela: string | null }): string => `${l.forma} ${l.tabela ?? "(tabela em variável)"}`;
+
+/**
+ * Confere uma entrada `classificada` contra os achados REAIS do arquivo. Devolve os problemas (vazio = confere).
+ * O que ela impede: (1) classificar sem motivo, sem propriedade válida ou sem papel mínimo `manager`/`admin` quando a
+ * propriedade é `papel-minimo`; (2) o conjunto de leituras divergir do declarado, nos dois sentidos (leitura NOVA que ninguém
+ * classificou; leitura declarada que já não existe), contando as repetições; (3) a prova da propriedade não existir
+ * (`testeExiste`, passado por quem chama: o analisador não toca o disco). Comparar por forma e tabela, não por linha.
+ */
+export function conferirClassificada(
+  e: ClassificadaParaConferir,
+  achadosDoArquivo: readonly { forma: string; tabela: string | null }[],
+  testeExiste: boolean,
+): string[] {
+  const problemas: string[] = [];
+  if (e.motivo.trim() === "") problemas.push("sem motivo");
+  if (e.propriedade !== "sessao-primeiro" && e.propriedade !== "papel-minimo") problemas.push(`propriedade inválida: ${e.propriedade}`);
+  if (e.propriedade === "papel-minimo" && e.papelMinimo !== "manager" && e.papelMinimo !== "admin") {
+    problemas.push("papel-minimo exige papelMinimo manager ou admin: agent e viewer não dispensam a função");
+  }
+  if (e.propriedade === "sessao-primeiro" && e.papelMinimo !== undefined) problemas.push("papelMinimo só vale em papel-minimo");
+  if (e.teste.trim() === "" || !testeExiste) problemas.push(`o teste que prova a propriedade não existe: ${e.teste}`);
+  if (e.leituras.length === 0) problemas.push("sem leituras declaradas: o que se classifica é a leitura, e a lista fixa é a trava");
+
+  const conta = (l: ReadonlyArray<{ forma: string; tabela: string | null }>): Map<string, number> => {
+    const m = new Map<string, number>();
+    for (const x of l) m.set(chaveDeLeitura(x), (m.get(chaveDeLeitura(x)) ?? 0) + 1);
+    return m;
+  };
+  const real = conta(achadosDoArquivo);
+  const decl = conta(e.leituras);
+  for (const [k, n] of real) {
+    if ((decl.get(k) ?? 0) < n) problemas.push(`leitura NÃO classificada no arquivo (${n - (decl.get(k) ?? 0)}x): ${k}`);
+  }
+  for (const [k, n] of decl) {
+    if ((real.get(k) ?? 0) < n) problemas.push(`leitura declarada que o analisador já não acusa (${n - (real.get(k) ?? 0)}x): ${k}`);
+  }
+  return problemas;
+}

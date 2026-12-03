@@ -10,6 +10,14 @@
  * Para tirar uma linha: migre o arquivo (T3.5/T3.6), apague a entrada e BAIXE o teto no mesmo commit.
  * Para acrescentar: não acrescente. Um arquivo novo que lê conversa tem de usar `lib/visibilidade/`.
  *
+ * **`classificada` (T3.5, Q-1 da #67) é a terceira espécie, e é PERMANENTE como `sistema`, mas por ARQUIVO como a dívida.**
+ * É a rota de pessoa que lê com admin/`pg` e NÃO precisa da função, porque uma propriedade a dispensa: ela já provou pela
+ * SESSÃO que a pessoa vê a entidade antes de ler os filhos (`sessao-primeiro`), ou só admite `manager`+ (`papel-minimo`).
+ * Aplicar a função ali seria segunda defesa sobre a RLS ou sobre o papel. Não tem teto, e por isso exige MAIS que a dívida:
+ * (1) motivo; (2) a propriedade; (3) o ARQUIVO DE TESTE que a prova, que tem de existir; (4) as LEITURAS que o analisador
+ * acusa no arquivo, fixas por forma e tabela. Classificar por arquivo esconderia a chamada admin acrescentada depois; com as
+ * leituras fixas, uma leitura nova muda o conjunto e reprova até ser classificada de novo. Ver `conferirClassificada`.
+ *
  * Medido em `55991ea` (develop, 2026-11-30). A contagem de chamadas está em `05-revisao.md`.
  *
  * **O teto SUBIU de 41 para 45 no review do #160.** Três linhas são dívida REVELADA, não nova, e a quarta veio do #163
@@ -19,7 +27,7 @@
  * de lugar nenhum (`ai/cases/[id]/reply`, `conversations/[id]/draft-reply`, `lib/atendimento/fronteira-server.ts`).
  */
 
-export type Categoria = "sistema" | "plataforma" | "pessoa" | "mcp" | "indeterminado";
+export type Categoria = "sistema" | "plataforma" | "pessoa" | "mcp" | "indeterminado" | "classificada";
 
 export interface EntradaPorArquivo {
   arquivo: string;
@@ -35,6 +43,27 @@ export interface EntradaPorGlob {
   prefixo: string;
   categoria: "sistema" | "plataforma";
   motivo: string;
+}
+
+/** Uma leitura que o analisador acusa num arquivo classificado: a forma e a tabela (`null` quando a tabela é variável). SEM número de linha: a linha anda. */
+export interface LeituraFixa {
+  forma: "admin" | "indeterminado-tabela" | "pg" | "embutida" | "indeterminado";
+  tabela: string | null;
+}
+
+export interface EntradaClassificada {
+  arquivo: string;
+  categoria: "classificada";
+  /** Por que o arquivo dispensa a função. Obrigatório. */
+  motivo: string;
+  /** `sessao-primeiro`: lê pela sessão a entidade que dá acesso, e só depois usa admin/`pg`. `papel-minimo`: só `papelMinimo`+ chega à leitura. */
+  propriedade: "sessao-primeiro" | "papel-minimo";
+  /** Obrigatório em `papel-minimo`: o papel mínimo da rota. `viewer` e `agent` não dispensam a função. */
+  papelMinimo?: "manager" | "admin";
+  /** O teste que PROVA a propriedade (ordem sessão→admin; papel mínimo). Caminho a partir da raiz; tem de existir. */
+  teste: string;
+  /** As leituras que o analisador acusa no arquivo. Conjunto fixo: leitura nova reprova até ser classificada. */
+  leituras: readonly LeituraFixa[];
 }
 
 /** Permanentes. Entram por prefixo; o arquivo NÃO pode autenticar pessoa (`requireRole`/`loadAuthUser`), ver o teste. */
@@ -136,6 +165,12 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     destino: CHAMADOR,
   })),
 ];
+
+/**
+ * PERMANENTES, por arquivo, SEM teto. Nasce vazia: a T3.5 (PR 2) a preenche, uma rota por commit, cada uma com o teste da
+ * propriedade. O que a faz entrar aqui não é conveniência: ver o cabeçalho deste arquivo e `conferirClassificada`.
+ */
+export const CLASSIFICADAS: readonly EntradaClassificada[] = [];
 
 /**
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou

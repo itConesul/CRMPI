@@ -3,8 +3,8 @@ import { join, relative } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { analisar, autenticaPessoa, TABELAS_PROTEGIDAS, type Achado } from "./visibilidade-varredura.analisador";
-import { GLOBS, POR_ARQUIVO, TETO } from "./visibilidade-varredura.excecoes";
+import { analisar, autenticaPessoa, conferirClassificada, TABELAS_PROTEGIDAS, type Achado } from "./visibilidade-varredura.analisador";
+import { CLASSIFICADAS, GLOBS, POR_ARQUIVO, TETO } from "./visibilidade-varredura.excecoes";
 
 /**
  * A VARREDURA QUE VIGIA QUEM LÊ CONVERSA SEM PASSAR PELA FUNÇÃO DE VISIBILIDADE
@@ -381,7 +381,7 @@ function arquivos(dir: string, acc: string[] = []): string[] {
   return acc;
 }
 
-const porArquivo = new Map(POR_ARQUIVO.map((e) => [e.arquivo, e]));
+const porArquivo = new Map<string, { categoria: string }>([...POR_ARQUIVO, ...CLASSIFICADAS].map((e) => [e.arquivo, e]));
 const daLista = (arquivo: string) => porArquivo.get(arquivo) ?? GLOBS.find((g) => arquivo.startsWith(g.prefixo));
 
 let todos: string[] = [];
@@ -440,6 +440,62 @@ describe("CA-7 · a lista de exceções é justificada e só encolhe", () => {
       return g !== undefined && autenticaPessoa(readFileSync(join(RAIZ, rel), "utf8"), rel);
     });
     expect(culpados, "rota de pessoa escondida em `sistema`: mova para `pessoa` por arquivo").toEqual([]);
+  });
+});
+
+describe("CA-7 · `classificada`: a categoria permanente que dispensa a função, e só com a prova (T3.5, Q-1)", () => {
+  const ok = {
+    arquivo: "app/api/v1/x/route.ts",
+    motivo: "só manager+",
+    propriedade: "papel-minimo",
+    papelMinimo: "manager",
+    teste: "app/api/v1/x/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "event_log" }],
+  };
+  const real = [{ forma: "admin", tabela: "event_log" }];
+
+  it("uma entrada que confere (leituras iguais, teste existe) não tem problema", () => {
+    expect(conferirClassificada(ok, real, true)).toEqual([]);
+  });
+
+  it("leitura NOVA no arquivo (a chamada admin acrescentada depois) reprova até ser classificada", () => {
+    const novo = [...real, { forma: "admin", tabela: "conversations" }];
+    expect(conferirClassificada(ok, novo, true).join("|")).toContain("NÃO classificada");
+  });
+
+  it("a MESMA tabela lida uma segunda vez também reprova: a contagem entra", () => {
+    expect(conferirClassificada(ok, [...real, ...real], true).join("|")).toContain("no arquivo (1x)");
+  });
+
+  it("leitura declarada que o analisador já não acusa reprova (a classificação não envelhece em silêncio)", () => {
+    expect(conferirClassificada(ok, [], true).join("|")).toContain("já não acusa");
+  });
+
+  it("papel-minimo com agent ou viewer não dispensa a função; sem papelMinimo também não", () => {
+    expect(conferirClassificada({ ...ok, papelMinimo: "agent" }, real, true).join("|")).toContain("agent e viewer não dispensam");
+    expect(conferirClassificada({ ...ok, papelMinimo: undefined }, real, true).join("|")).toContain("papel-minimo exige");
+  });
+
+  it("sem motivo, sem teste que exista, propriedade inventada ou sem leituras: reprova", () => {
+    expect(conferirClassificada({ ...ok, motivo: " " }, real, true).join("|")).toContain("sem motivo");
+    expect(conferirClassificada(ok, real, false).join("|")).toContain("teste que prova a propriedade não existe");
+    expect(conferirClassificada({ ...ok, propriedade: "confia-em-mim" }, real, true).join("|")).toContain("propriedade inválida");
+    expect(conferirClassificada({ ...ok, leituras: [] }, [], true).join("|")).toContain("sem leituras declaradas");
+  });
+
+  it("sessao-primeiro não leva papelMinimo", () => {
+    expect(conferirClassificada({ ...ok, propriedade: "sessao-primeiro" }, real, true).join("|")).toContain("papelMinimo só vale");
+  });
+
+  it("a lista real: por arquivo, sem duplicata, sem estar também na dívida, e cada entrada CONFERE contra os achados da árvore", () => {
+    const naDivida = new Set(POR_ARQUIVO.map((x) => x.arquivo));
+    expect(new Set(CLASSIFICADAS.map((x) => x.arquivo)).size).toBe(CLASSIFICADAS.length);
+    for (const c of CLASSIFICADAS) {
+      expect(naDivida.has(c.arquivo), `${c.arquivo} está na dívida E classificado: escolha uma`).toBe(false);
+      expect(existsSync(join(RAIZ, c.arquivo)), `${c.arquivo} não existe mais`).toBe(true);
+      const problemas = conferirClassificada(c, achados.filter((a) => a.arquivo === c.arquivo), existsSync(join(RAIZ, c.teste)));
+      expect(problemas, `${c.arquivo}: ${problemas.join("; ")}`).toEqual([]);
+    }
   });
 });
 
