@@ -94,9 +94,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // `admin` passam para qualquer um e nem chegam a ler os setores. FALHA FECHADA: se o `agent` não consegue ser decidido
   // (conversa, interruptor ou setores ilegíveis), a conversa NÃO é transferida. A leitura da conversa é inline, com o
   // client de sessão criado aqui (`tests/unit/visibilidade-varredura.test.ts` só aceita esse); a trava no banco é da T4b.
-  // Destino `manager`/`admin` recebe de qualquer setor (dono, 2026-12-02). Sem a chave de serviço o papel do destino é
-  // desconhecido: a regra segue valendo, e conversa com setor dá 500 em vez de passar.
-  if (!roleAtLeast(authz.org.role, "manager") && !(papelDoDestino && roleAtLeast(papelDoDestino, "manager"))) {
+  // Sem a chave de serviço o papel do destino é desconhecido: a regra segue valendo, e conversa com setor dá 500.
+  if (!roleAtLeast(authz.org.role, "manager")) {
+    // Vale para QUALQUER destino: o `agent` só transfere conversa que ele enxerga.
     const { data: conv, error: convErr } = await supabase
       .from("conversations")
       .select("department_id")
@@ -109,34 +109,37 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (!conv) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
     const setorDaConversa = (conv as { department_id: string | null }).department_id;
 
-    let setorLigado = false;
-    let setoresDoDestino: readonly string[] = [];
-    try {
-      // Sem setor na conversa não há "fora do setor": nada mais a ler.
-      if (setorDaConversa !== null) {
-        // Falha fechada também sem a chave de serviço: não há como ler o interruptor nem os setores do destino.
-        if (!admin || !papelDoDestino) return erroDoSetor("sem SUPABASE_SERVICE_ROLE_KEY");
-        setorLigado = (await carregarContexto(admin, orgId)).setorLigado;
-        if (setorLigado) {
-          const ator = (await carregarAtores(admin, orgId, [input.to_user_id])).get(input.to_user_id);
-          setoresDoDestino = ator?.tipo === "usuario" ? ator.setores : [];
+    // Destino `manager`/`admin` recebe de qualquer setor (dono, 2026-12-02): não há setores a ler.
+    if (!(papelDoDestino && roleAtLeast(papelDoDestino, "manager"))) {
+      let setorLigado = false;
+      let setoresDoDestino: readonly string[] = [];
+      try {
+        // Sem setor na conversa não há "fora do setor": nada mais a ler.
+        if (setorDaConversa !== null) {
+          // Falha fechada também sem a chave de serviço: não há como ler o interruptor nem os setores do destino.
+          if (!admin || !papelDoDestino) return erroDoSetor("sem SUPABASE_SERVICE_ROLE_KEY");
+          setorLigado = (await carregarContexto(admin, orgId)).setorLigado;
+          if (setorLigado) {
+            const ator = (await carregarAtores(admin, orgId, [input.to_user_id])).get(input.to_user_id);
+            setoresDoDestino = ator?.tipo === "usuario" ? ator.setores : [];
+          }
         }
+      } catch (err) {
+        return erroDoSetor(err instanceof Error ? err.message : String(err));
       }
-    } catch (err) {
-      return erroDoSetor(err instanceof Error ? err.message : String(err));
-    }
 
-    const decisao = decidirTransferenciaEntreSetores({
-      papel: authz.org.role,
-      setorLigado,
-      setorDaConversa,
-      setoresDoDestino,
-      papelDoDestino: papelDoDestino ?? "viewer",
-    });
-    if (!decisao.permitida) {
-      return fail("forbidden_role", t("Só gerente ou administrador passa a conversa para fora do setor."), 403, {
-        requestId,
+      const decisao = decidirTransferenciaEntreSetores({
+        papel: authz.org.role,
+        setorLigado,
+        setorDaConversa,
+        setoresDoDestino,
+        papelDoDestino: papelDoDestino ?? "viewer",
       });
+      if (!decisao.permitida) {
+        return fail("forbidden_role", t("Só gerente ou administrador passa a conversa para fora do setor."), 403, {
+          requestId,
+        });
+      }
     }
   }
 
