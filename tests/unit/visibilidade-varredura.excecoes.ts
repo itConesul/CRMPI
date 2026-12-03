@@ -103,7 +103,6 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     "app/api/v1/ai/inbox/[id]/route.ts",
     "app/api/v1/ai/inbox/resolve-all/route.ts",
     "app/api/v1/ai/inbox/route.ts",
-    "app/api/v1/ai/operator-metrics/route.ts",
     "app/api/v1/ai/usage/route.ts",
     "app/api/v1/automation-rules/runs/[runId]/resend/route.ts",
     "app/api/v1/conversations/[id]/draft-reply/route.ts",
@@ -170,10 +169,20 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
  * PERMANENTES, por arquivo, SEM teto. Nasce vazia: a T3.5 (PR 2) a preenche, uma rota por commit, cada uma com o teste da
  * propriedade. O que a faz entrar aqui não é conveniência: ver o cabeçalho deste arquivo e `conferirClassificada`.
  */
-export const CLASSIFICADAS: readonly EntradaClassificada[] = [];
+export const CLASSIFICADAS: readonly EntradaClassificada[] = [
+  {
+    arquivo: "app/api/v1/ai/operator-metrics/route.ts",
+    categoria: "classificada",
+    motivo: "só manager+: o requireRole(manager) vem antes de o client admin ser criado; lê event_log (só do servidor) para contar turnos do Operador",
+    propriedade: "papel-minimo",
+    papelMinimo: "manager",
+    teste: "app/api/v1/ai/operator-metrics/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "event_log" }],
+  },
+];
 
 /**
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 14, mcp: 6, indeterminado: 25 } as const;
+export const TETO = { pessoa: 13, mcp: 6, indeterminado: 25 } as const;
