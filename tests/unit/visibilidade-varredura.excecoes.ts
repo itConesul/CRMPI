@@ -96,7 +96,6 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
   // ── pessoa: rota que serve uma pessoa com client admin. A T3.5 classifica por CHAMADA e migra o que lê.
   ...[
     "app/api/v1/agenda/agendamentos/[id]/route.ts",
-    "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts",
     "app/api/v1/ai/cases/[id]/reply/route.ts",
     "app/api/v1/ai/inbox/[id]/route.ts",
     "app/api/v1/ai/inbox/resolve-all/route.ts",
@@ -211,10 +210,19 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
     teste: "app/api/v1/ai/budget/route.test.ts",
     leituras: [{ forma: "admin", tabela: "agent_inbox_items" }],
   },
+  {
+    arquivo: "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts",
+    categoria: "classificada",
+    motivo: "só admin: o requireRole(admin) vem antes de o client admin ser criado; o admin insere o run de teste (dry run) em ai_agent_runs, que nao tem conversa",
+    propriedade: "papel-minimo",
+    papelMinimo: "admin",
+    teste: "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "ai_agent_runs" }],
+  },
 ];
 
 /**
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 9, mcp: 6, indeterminado: 25 } as const;
+export const TETO = { pessoa: 8, mcp: 6, indeterminado: 25 } as const;
