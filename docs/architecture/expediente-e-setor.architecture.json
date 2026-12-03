@@ -261,7 +261,7 @@
       "col": 12,
       "type": "service",
       "label": "lib/visibilidade: regra.ts e filtros.ts",
-      "sublabel": "T3.4: podeVerConversa, podeVerLead e regraEfetiva (puras) e as traduções para filtro PostgREST e fragmento SQL; NENHUMA rota as chama ainda (T3.5)"
+      "sublabel": "T3.4: podeVerConversa, podeVerLead e regraEfetiva (puras) e as traduções para filtro PostgREST e fragmento SQL; chamadas em produção: o push (#120), o transfer (T5c-2) e, desde a T3.5, a rota de resposta de caso (reply); as demais rotas de pessoa seguem na lista de exceções da varredura"
     },
     {
       "id": "viscarregar",
@@ -286,6 +286,14 @@
       "type": "service",
       "label": "varredura de AST (visibilidade-varredura)",
       "sublabel": "reprova arquivo que lê tabela protegida com client admin ou pg sem passar pela função; lista de exceções por categoria: a dívida (pessoa, mcp, indeterminado) tem teto que só desce; a categoria classificada (T3.5) é permanente, por arquivo, e exige a propriedade, o teste que a prova e as leituras fixas"
+    },
+    {
+      "id": "rotareply",
+      "lane": "servidor",
+      "col": 16,
+      "type": "service",
+      "label": "POST /ai/cases/[id]/reply (T3.5)",
+      "sublabel": "lê o caso com pg, que ignora a RLS, e a resposta envia mensagem ao lead; o filtro de visibilidade entra na própria consulta, o caso escondido é 404 sem efeito, e falha ao carregar o ator é 500 (nunca consulta sem filtro)"
     },
     {
       "id": "pushhandler",
@@ -383,6 +391,8 @@
     { "id": "p7", "from": "pushdest", "to": "visregra", "label": "podeVerConversa: a MESMA decisão de fn_can_view_conversation; o push não inventa regra" },
     { "id": "p3", "from": "pushdest", "to": "pushsubs", "label": "lê as inscrições da organização, uma consulta por evento" },
     { "id": "p4", "from": "pushrevogar", "to": "pushsubs", "label": "apaga as do membro revogado; o filtro de membro ativo continua sendo a fonte da verdade" },
+    { "id": "r1", "from": "rotareply", "to": "viscarregar", "label": "carregarAtor e carregarContexto com o client de sessão; a leitura lança e a rota responde 500" },
+    { "id": "r2", "from": "rotareply", "to": "visregra", "label": "regraEfetiva + fragmentoSql: o filtro vai dentro da consulta do caso, a mesma regra de fn_can_view_conversation" },
     { "id": "p5", "from": "pushrevogar", "to": "membros", "label": "grava revoked_at, que é o que o destinatário lê" },
     { "id": "t1", "from": "emissoresconversa", "to": "atividades", "label": "toda linha nova dos oito tipos grava a conversa (o caminho do CRM não tem uma)" },
     { "id": "t2", "from": "atividades", "to": "convsetor", "label": "FK composta com organization_id, on delete set null: é por aqui que a T4b chega ao setor (hoje nada lê)" },
@@ -443,7 +453,7 @@
       "dot": "rose",
       "title": "O que NÃO está ligado, e é decisão ou entrega futura, não esquecimento",
       "items": [
-        "lib/visibilidade/ não tem chamador de produção ainda, de propósito: a T3.4 entrega a função e a varredura, e nenhuma rota é migrada aqui. O consumidor hoje é o invariante de paridade com o banco e a varredura de AST; o primeiro chamador de produção é o push (#120) e depois a T3.5, que muda o que um agent em visibility_mode own vê nas rotas admin. As rotas que ainda leem sem a função estão na lista de exceções da varredura (pessoa, mcp, indeterminado), com um teto que só desce",
+        "lib/visibilidade/ ganhou chamadores de produção em partes: o push (#120), o transfer (T5c-2) e a rota de resposta de caso (T3.5, PR 1); a T3.4 entregou a função e a varredura, e não migrou rota. O consumidor hoje é o invariante de paridade com o banco e a varredura de AST; o primeiro chamador de produção é o push (#120) e depois a T3.5, que muda o que um agent em visibility_mode own vê nas rotas admin. As rotas que ainda leem sem a função estão na lista de exceções da varredura (pessoa, mcp, indeterminado), com um teto que só desce",
         "crm_lead_activities.conversation_id é gravada e ninguém a lê em produção, de propósito: o consumidor declarado é a policy da T4b (atividade de conversa exige a visibilidade do lead E da conversa; sem origem, só manager ou acima). followup_scheduled tem duas populações, separadas por source_id, e a regra não pode decidir só pelo tipo",
         "o push (#120) decide pela visibilidade da conversa, e o viewer RECEBE o de mensagem porque a regra de hoje o deixa ver (RF-6: não é decisão do push). Ainda não há prova de entrega a aparelho nem o e2e com receiver HTTPS (CA-6)",
         "departments e department_members não têm consumidor ainda, de propósito: a T4a entrega só a estrutura. As rotas de cadastro /departments existem (T5a) e não leem a coluna para decidir visibilidade; o vínculo de operador e a tela vêm nas T5b e T6, e a regra B do transfer já existe (T5c-2), só na rota; quem lê conversations.department_id para decidir visibilidade é a T4b, só depois da T3. Até lá a coluna é nula em toda conversa e nenhuma policy a lê",
