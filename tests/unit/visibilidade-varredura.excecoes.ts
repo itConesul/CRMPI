@@ -103,7 +103,6 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     "app/api/v1/ai/inbox/[id]/route.ts",
     "app/api/v1/ai/inbox/resolve-all/route.ts",
     "app/api/v1/ai/inbox/route.ts",
-    "app/api/v1/automation-rules/runs/[runId]/resend/route.ts",
     "app/api/v1/conversations/[id]/draft-reply/route.ts",
     "app/api/v1/channel-sessions/[id]/route.ts",
     "app/api/v1/demandas/[id]/route.ts",
@@ -187,10 +186,19 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
     teste: "app/api/v1/ai/usage/route.test.ts",
     leituras: [{ forma: "admin", tabela: "event_log" }],
   },
+  {
+    arquivo: "app/api/v1/automation-rules/runs/[runId]/resend/route.ts",
+    categoria: "classificada",
+    motivo: "só manager+: o requireRole(manager) vem antes de qualquer client admin; lê event_log com select(*) (o payload guarda trecho de mensagem) para reenviar o webhook",
+    propriedade: "papel-minimo",
+    papelMinimo: "manager",
+    teste: "app/api/v1/automation-rules/runs/[runId]/resend/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "event_log" }],
+  },
 ];
 
 /**
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 12, mcp: 6, indeterminado: 25 } as const;
+export const TETO = { pessoa: 11, mcp: 6, indeterminado: 25 } as const;
