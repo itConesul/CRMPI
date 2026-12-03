@@ -8,6 +8,8 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as CheckBudget from "@/lib/ai/budget/check";
+
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ORDEM = ["viewer", "agent", "manager", "admin"];
 let papel = "agent";
@@ -26,7 +28,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   }),
 }));
 vi.mock("@/lib/ai/budget/check", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/ai/budget/check")>()),
+  ...(await importOriginal<typeof CheckBudget>()),
   getBudgetStatus: (...a: unknown[]) => getBudgetStatus(...(a as [])),
 }));
 vi.mock("@/lib/supabase/admin", () => ({

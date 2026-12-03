@@ -61,7 +61,7 @@ describe("conversations/[id]/draft-reply GET — a sessão prova a conversa ANTE
     conversaDaSessao = null;
     const res = await chamar();
 
-    expect(res.status).toBe(404);
+    expect(res?.status).toBe(404);
     expect(tabelasDaSessao).toEqual(["conversations"]);
     expect(consultasPg).toEqual([]);
   });
@@ -70,7 +70,7 @@ describe("conversations/[id]/draft-reply GET — a sessão prova a conversa ANTE
     conversaDaSessao = { id: PROVADA, contact_id: "c", channel_session_id: "s" };
     const res = await chamar();
 
-    expect(res.status).toBe(200);
+    expect(res?.status).toBe(200);
     expect(tabelasDaSessao).toEqual(["conversations"]);
     expect(consultasPg).toHaveLength(1);
     expect(consultasPg[0]?.sql).toContain("from ai_reply_drafts");
