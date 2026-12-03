@@ -65,5 +65,5 @@ A Q-1 da primeira versão ("especificar agora?") **caiu**: os pré-requisitos fo
 | **Q-6** | O preflight `GET /channel-sessions/[id]?impact=1`: **exigir `manager`+** (ou `admin`) para pedir o impacto, ou **contar só o visível**? | **Exigir `admin`**, o mesmo papel do `DELETE` que ele antecede: o preflight existe para a tela de exclusão, e a contagem "do que o agent vê" não responde à pergunta "posso excluir". Vira classificação B com teste do papel mínimo, e **muda o resultado** para quem não é admin | Decide se o PR 2 classifica 6 ou 7 rotas, e se a T3.5 muda mais um resultado (fragmento) |
 
 ## Aprovação
-- [ ] **Spec aprovada por:** (revisor), em (data)
+- [x] **Spec aprovada por:** cMoreiraSul, em 2026-12-03 (as decisões Q-1 a Q-5 já estavam confirmadas pelo dono, Sciuba, em 2026-12-02). Implementação iniciada: PR 1 (grupo D) no #213
 - [x] **Q-1 a Q-5** respondidas e registradas acima (as cinco confirmadas pelo dono, Sciuba, em 2026-12-02)

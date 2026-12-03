@@ -1,7 +1,7 @@
 # Aplicar o filtro de setor nas rotas que servem uma pessoa (T3.5 da #67)
 
 **Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T3.5** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`; não há issue própria, como as outras T3.x)
-**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `implementando`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** cMoreiraSul (com Claude)
 **Medido em:** `f38dc38` (develop, 2026-12-02); reescrita da versão de `a28f695` (2026-11-30)
 
