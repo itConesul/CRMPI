@@ -53,5 +53,5 @@ A Q-1 da primeira versão ("especificar agora?") **caiu**: os pré-requisitos fo
   a classificação de cada rota como A, B, C ou D segue sendo leitura (papel e ordem sessão→admin lidos em 2026-12-02).
 
 ## Aprovação
-- [ ] **Spec aprovada por:** (revisor), em (data)
+- [x] **Spec aprovada por:** cMoreiraSul, em 2026-12-03 (as decisões Q-1 a Q-5 já estavam confirmadas pelo dono, Sciuba, em 2026-12-02). Implementação iniciada: PR 1 (grupo D) no #213
 - [x] **Q-1 a Q-5** respondidas e registradas acima (as cinco confirmadas pelo dono, Sciuba, em 2026-12-02)
