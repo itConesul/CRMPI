@@ -105,4 +105,4 @@ create table if not exists public.api_token_departments (
 | R-1 | Integração externa passa a ver menos ao ligar o isolamento | aviso na T6b, fragmento, contrato 14 atualizado |
 | R-2 | Ferramenta nova esquece o filtro | varredura de AST + teste que exige classificação de toda tool |
 | R-3 | O inventário do §2.4 está incompleto | T0 antes do código |
-| R-4 | `lead` visível com atividade de conversa alheia | depende da composição lead E conversa (Pergunta 5 da #67) |
+| R-4 | `lead` visível com atividade de conversa alheia | a atividade conversacional exige a visibilidade do lead **e** da conversa (Pergunta 5 da #67, respondida) |
