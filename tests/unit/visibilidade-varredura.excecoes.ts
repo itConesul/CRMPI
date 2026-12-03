@@ -99,7 +99,6 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     "app/api/v1/ai/inbox/[id]/route.ts",
     "app/api/v1/ai/inbox/resolve-all/route.ts",
     "app/api/v1/ai/inbox/route.ts",
-    "app/api/v1/conversations/[id]/draft-reply/route.ts",
     "app/api/v1/channel-sessions/[id]/route.ts",
     "app/api/v1/demandas/[id]/route.ts",
   ].map((arquivo): EntradaPorArquivo => ({
@@ -226,10 +225,18 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
     teste: "app/api/v1/agenda/agendamentos/[id]/route.test.ts",
     leituras: [{ forma: "admin", tabela: "followup_enrollments" }],
   },
+  {
+    arquivo: "app/api/v1/conversations/[id]/draft-reply/route.ts",
+    categoria: "classificada",
+    motivo: "le a conversa pela SESSAO (a RLS vale) e responde 404 se ela a esconde; so depois le ai_reply_drafts por pg, com o id da linha provada",
+    propriedade: "sessao-primeiro",
+    teste: "app/api/v1/conversations/[id]/draft-reply/route.test.ts",
+    leituras: [{ forma: "pg", tabela: "ai_reply_drafts" }],
+  },
 ];
 
 /**
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 7, mcp: 6, indeterminado: 25 } as const;
+export const TETO = { pessoa: 6, mcp: 6, indeterminado: 25 } as const;
