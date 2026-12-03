@@ -12,6 +12,6 @@
 | CA-8 Criação sem alcance nasce restrita; departamento de outra organização → 422 | unit da rota |
 | CA-9 Constraints, cascade e RLS; install e update do baseline | `tests/invariants/`, `pnpm test:db` |
 | CA-10 Toda tool do catálogo está classificada | teste que compara `allTools` com a lista |
-| CA-11 Criar token pela tela exige escolher o alcance | e2e |
+| CA-11 Criar token pela tela exige escolher o alcance | e2e, **na T7** (depois da T4b); não condiciona ligar o isolamento |
 
 Cada filtro é sabotado uma vez (removido) para ver o teste ficar vermelho.
