@@ -250,6 +250,34 @@ describe("destino gerente ou administrador (dono, 2026-12-02)", () => {
   });
 });
 
+describe("o destino não dispensa o agent de enxergar a conversa", () => {
+  it.each(["manager", "admin"])("destino %s e conversa que o agent não enxerga: 404, nada atribuído nem auditado", async (p) => {
+    papelDoDestino = p;
+    conversaExiste = false;
+    const { POST } = await import("./route");
+    const r = await POST(transferir(), ctx());
+    expect(r.status).toBe(404);
+    expect(atribuiu()).toBe(false);
+    expect(auditadas).toHaveLength(0);
+  });
+
+  it("destino manager e a leitura da conversa falha: 500 e nada atribuído", async () => {
+    papelDoDestino = "manager";
+    falhaNaConversa = true;
+    const { POST } = await import("./route");
+    expect((await POST(transferir(), ctx())).status).toBe(500);
+    expect(atribuiu()).toBe(false);
+  });
+
+  it("sem a chave de serviço, conversa que o agent não enxerga: 404", async () => {
+    semChave = true;
+    conversaExiste = false;
+    const { POST } = await import("./route");
+    expect((await POST(transferir(), ctx())).status).toBe(404);
+    expect(atribuiu()).toBe(false);
+  });
+});
+
 describe("sem a chave de serviço não dá para ler os setores do destino", () => {
   it("agent e conversa COM setor: 500 e nada atribuído (antes, transferia)", async () => {
     semChave = true;
