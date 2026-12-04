@@ -25,6 +25,7 @@ import { selectRoundRobin } from "@/lib/routing/decide";
 import { getQueuePosition } from "@/lib/routing/queue";
 import { logger } from "@/lib/logger";
 import type { McpToolDefinition } from "../types";
+import { carregarVisao, COLUNAS_DO_ALCANCE, type ConversaDoAlcance } from "../visibilidade-das-ferramentas";
 
 const inputShape = {
   conversation_id: z.string().uuid(),
@@ -48,15 +49,18 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
+    // Alcance do token (T3.6): lido ANTES de qualquer leitura de conversa, e falha fechada se a organização não puder ser lida.
+    const visao = await carregarVisao(ctx);
     // Conversation must belong to org (defense in depth — service role bypassa RLS).
     const { data: conv, error: convErr } = await ctx.supabase
       .from("conversations")
-      .select("id, organization_id, contact_id, channel_session_id, last_inbound_at")
+      .select(`id, organization_id, contact_id, channel_session_id, last_inbound_at, ${COLUNAS_DO_ALCANCE}`)
       .eq("organization_id", ctx.organizationId)
       .eq("id", input.conversation_id)
       .maybeSingle();
     if (convErr) throw new Error(convErr.message);
-    if (!conv || conv.organization_id !== ctx.organizationId) {
+    // Fora do alcance é o MESMO erro da conversa que não existe (RF-5), antes de qualquer efeito do handoff.
+    if (!conv || conv.organization_id !== ctx.organizationId || !visao.alcanca(conv as ConversaDoAlcance)) {
       throw new Error("conversation_not_found");
     }
 
