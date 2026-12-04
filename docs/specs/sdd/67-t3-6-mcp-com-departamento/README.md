@@ -1,7 +1,7 @@
 # MCP com departamento no token (T3.6 da #67)
 
 **Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T3.6** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`)
-**Estado:** `em-revisao`
+**Estado:** `aprovada` (spec e proposta de schema, 2026-12-04, dono do produto)
 **Autor:** Sciuba (com Claude)
 **Medido em:** `f38dc38a4`/develop de 2026-12-02, por leitura de código. Nada foi executado.
 
