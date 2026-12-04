@@ -13,10 +13,14 @@
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
+import { roleAtLeast } from "@/lib/auth/types";
+import { decidirTransferenciaEntreSetores } from "@/lib/departamentos/transferencia-entre-setores";
+import { carregarAtores, carregarContexto } from "@/lib/visibilidade/carregar";
 import { conversationTagSchema, conversationTagsSchema } from "@/lib/schemas/messaging";
 import { getQueueStatus } from "@/lib/routing/queue";
 import type { McpContext } from "../types";
 import type { McpToolDefinition } from "../types";
+import { carregarVisao, COLUNAS_DO_ALCANCE, type ConversaDoAlcance } from "../visibilidade-das-ferramentas";
 
 /** Payload de auditoria a partir do ator do ctx (user humano ou ai_agent). */
 function actorAudit(ctx: McpContext): {
@@ -65,15 +69,38 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
   handler: async (input, ctx) => {
     const parsed = assignObject.parse(input);
 
+    // Alcance do token (T3.6): lido ANTES de qualquer leitura da conversa; falha fechada se a organização não puder ser lida.
+    const visao = await carregarVisao(ctx);
+
     // Defesa em profundidade — service role bypassa RLS: a conversa TEM que ser da org.
     const { data: conv, error: convErr } = await ctx.supabase
       .from("conversations")
-      .select("id, organization_id, assigned_to_user_id")
+      .select(`id, organization_id, ${COLUNAS_DO_ALCANCE}`)
       .eq("id", parsed.conversation_id)
       .eq("organization_id", ctx.organizationId)
       .maybeSingle();
     if (convErr) throw new Error(convErr.message);
-    if (!conv) throw new Error("conversation_not_found");
+    // Fora do alcance é o MESMO erro da conversa que não existe (RF-5), antes de qualquer efeito.
+    if (!conv || !visao.alcanca(conv as ConversaDoAlcance)) throw new Error("conversation_not_found");
+
+    // REGRA B (RF-15; Q-4 da T3.6): token de papel abaixo de manager não passa a conversa para fora do setor, como o agent
+    // na rota de transferência. Vale para o token (o runtime nativo é `sistema`) e só para quem recebe a conversa:
+    // liberar (to_user_id nulo) devolve à fila e não escolhe ninguém. Falha fechada: qualquer leitura que falhe recusa.
+    if (ctx.visibilidade.tipo === "token" && parsed.to_user_id !== null && !roleAtLeast(ctx.role, "manager")) {
+      const organizacao = await carregarContexto(ctx.supabase, ctx.organizationId);
+      const destino = (await carregarAtores(ctx.supabase, ctx.organizationId, [parsed.to_user_id])).get(parsed.to_user_id);
+      const decisao = decidirTransferenciaEntreSetores({
+        papel: ctx.role,
+        setorLigado: organizacao.setorLigado,
+        setorDaConversa: (conv as ConversaDoAlcance).department_id,
+        // Quem não é membro ativo cai em "viewer": a regra o trata como de fora; a função de atribuição o recusa depois.
+        papelDoDestino: destino?.tipo === "usuario" && destino.papel ? destino.papel : "viewer",
+        setoresDoDestino: destino?.tipo === "usuario" ? destino.setores : [],
+      });
+      if (!decisao.permitida) {
+        throw new Error("forbidden_role: só gerente ou administrador passa a conversa para fora do setor.");
+      }
+    }
 
     const currentOwner = conv.assigned_to_user_id ?? null;
 
