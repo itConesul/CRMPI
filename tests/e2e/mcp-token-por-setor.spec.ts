@@ -64,7 +64,12 @@ async function criarUsuario(nome: string): Promise<string> {
   return data.user.id;
 }
 
-async function emitirToken(nome: string, escopo: "organization" | "departments", setores: string[]): Promise<string> {
+async function emitirToken(
+  nome: string,
+  escopo: "organization" | "departments",
+  setores: string[],
+  papel: "agent" | "ai_operator" = "agent",
+): Promise<string> {
   const prefixo = `dsk_e2es_${randomBytes(3).toString("hex")}`;
   const texto = `${prefixo}_${randomBytes(32).toString("base64url")}`;
   const hash = createHash("sha256").update(texto).digest();
@@ -75,7 +80,7 @@ async function emitirToken(nome: string, escopo: "organization" | "departments",
     p_name: `e2e-mcp-setor-${nome}`,
     p_prefix: prefixo,
     p_token_hash: `\\x${hash.toString("hex")}`,
-    p_scopes: ["mcp:read", "mcp:write", "role:agent"],
+    p_scopes: ["mcp:read", "mcp:write", `role:${papel}`],
     p_expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
     p_department_scope: escopo,
     p_department_ids: setores,
@@ -353,5 +358,220 @@ test.describe("o token do MCP só alcança o seu setor", () => {
     } finally {
       await ligarIsolamento(true);
     }
+  });
+
+  /**
+   * T4: o que está LIGADO a uma conversa segue a conversa. Fica no mesmo `describe` serial porque reusa a organização, os
+   * setores e as conversas, e roda depois do RF-6, que devolve o isolamento ligado.
+   */
+  test.describe("T4 · o que está ligado à conversa", () => {
+    const contatos = { a: "", b: "", s: "" };
+    const compromissos = { a: "", b: "", s: "" };
+    const casos = { a: "", b: "" };
+    const retornos = { fora: "", a: "", semConversa: "", doContatoB: "" };
+    const negocios = { a: "", b: "" };
+    const horario = { fora: "", a: "", semConversa: "", doContatoB: "" };
+    let operadorA = "";
+
+    const daqui = (horas: number) => new Date(Date.now() + horas * 60 * 60 * 1000).toISOString();
+
+    async function inserir(tabela: string, linha: Record<string, unknown>): Promise<string> {
+      const { data, error } = await admin.from(tabela).insert(linha as never).select("id").single();
+      if (error || !data) throw new Error(`criar em ${tabela}: ${error?.message}`);
+      return (data as { id: string }).id;
+    }
+
+    const ids = (c: Chamada, campo: string): string[] => ((c.dados[campo] as Array<{ id: string }>) ?? []).map((x) => x.id);
+
+    test.beforeAll(async () => {
+      operadorA = await emitirToken("operador-a", "departments", [setorA], "ai_operator");
+
+      for (const chave of ["a", "b", "s"] as const) {
+        const { data, error } = await admin.from("conversations").select("contact_id").eq("id", conversas[chave]).single();
+        if (error) throw new Error(`contato da conversa ${chave}: ${error.message}`);
+        contatos[chave] = (data as { contact_id: string }).contact_id;
+      }
+
+      // O do B é o MAIS CEDO: se a lista cortasse antes de filtrar, o `limit` pequeno devolveria página curta.
+      for (const [chave, horas] of [["b", 24], ["a", 48], ["s", 72]] as const) {
+        compromissos[chave] = await inserir("calendar_appointments", {
+          organization_id: orgId,
+          title: `Compromisso ${chave}`,
+          starts_at: daqui(horas),
+          ends_at: daqui(horas + 1),
+          contact_id: contatos[chave],
+          conversation_id: chave === "s" ? null : conversas[chave],
+          owner_user_id: adminDaOrg,
+        });
+      }
+
+      for (const chave of ["a", "b"] as const) {
+        casos[chave] = await inserir("agent_cases", {
+          organization_id: orgId,
+          conversation_id: conversas[chave],
+          title: `Caso ${chave}`,
+          summary: "resumo de teste",
+          blocker: "bloqueio de teste",
+        });
+        const { error } = await admin.from("conversations").update({ tags: [`so-${chave}`] } as never).eq("id", conversas[chave]);
+        if (error) throw new Error(`etiquetar ${chave}: ${error.message}`);
+      }
+
+      for (const [chave, contato, conversa, horas] of [
+        ["fora", "a", "b", 24],
+        ["a", "a", "a", 48],
+        ["semConversa", "a", null, 72],
+        ["doContatoB", "b", "b", 24],
+      ] as const) {
+        horario[chave] = daqui(horas);
+        retornos[chave] = await inserir("cron_jobs", {
+          organization_id: orgId,
+          contact_id: contatos[contato],
+          kind: "at",
+          job_kind: "followup_turn",
+          next_run_at: horario[chave],
+          payload: { reason: `retorno ${chave}`, promise: "voltar", ...(conversa ? { conversation_id: conversas[conversa] } : {}) },
+        });
+      }
+
+      const { data: funil, error: eFunil } = await admin
+        .from("crm_pipelines")
+        .select("id")
+        .eq("organization_id", orgId)
+        .eq("is_default", true)
+        .single();
+      if (eFunil || !funil) throw new Error(`funil padrão: ${eFunil?.message}`);
+      const funilId = (funil as { id: string }).id;
+      const { data: etapas, error: eEtapas } = await admin
+        .from("crm_stages")
+        .select("id")
+        .eq("organization_id", orgId)
+        .eq("pipeline_id", funilId)
+        .eq("is_won", false)
+        .eq("is_lost", false)
+        .order("position")
+        .limit(1);
+      const etapaId = (etapas as Array<{ id: string }> | null)?.[0]?.id;
+      if (eEtapas || !etapaId) throw new Error(`etapa aberta: ${eEtapas?.message}`);
+      for (const chave of ["a", "b"] as const) {
+        negocios[chave] = await inserir("crm_leads", {
+          organization_id: orgId,
+          pipeline_id: funilId,
+          stage_id: etapaId,
+          contact_id: contatos[chave],
+          title: `Negócio ${chave}`,
+          last_activity_at: daqui(-24 * 30),
+        });
+      }
+    });
+
+    test("compromissos: as duas consultas juntas trazem o do setor e o sem conversa, sem página curta", async () => {
+      const a = await chama(tokens.a, "crm_list_appointments", { owner_user_id: adminDaOrg, limite: 2 });
+      expect(a.ok, a.erro).toBe(true);
+      expect(ids(a, "compromissos")).toEqual([compromissos.a, compromissos.s]);
+
+      const vazio = await chama(tokens.vazio, "crm_list_appointments", { owner_user_id: adminDaOrg, limite: 2 });
+      expect(ids(vazio, "compromissos")).toEqual([compromissos.s]);
+
+      const todas = await chama(tokens.org, "crm_list_appointments", { owner_user_id: adminDaOrg });
+      expect(ids(todas, "compromissos")).toEqual([compromissos.b, compromissos.a, compromissos.s]);
+    });
+
+    test("compromissos: escrever no de outro setor responde como inexistente e nada muda", async () => {
+      const ler = async () => {
+        const { data } = await admin.from("calendar_appointments").select("status, starts_at, revision").eq("id", compromissos.b).single();
+        return JSON.stringify(data);
+      };
+      const antes = await ler();
+      for (const [ferramenta, extra] of [
+        ["crm_cancel_appointment", { reason: "teste de alcance" }],
+        ["crm_reschedule_appointment", { new_starts_at: daqui(96) }],
+        ["crm_confirm_appointment", {}],
+      ] as const) {
+        const fora = await chama(operadorA, ferramenta, { appointment_id: compromissos.b, ...extra });
+        const inexistente = await chama(operadorA, ferramenta, { appointment_id: INEXISTENTE, ...extra });
+        expect(fora.ok, fora.erro).toBe(true);
+        expect(fora.dados, ferramenta).toEqual(inexistente.dados);
+        expect(fora.dados.motivo, ferramenta).toBe("not_found");
+      }
+      expect(await ler()).toBe(antes);
+    });
+
+    test("retornos: o `or` sobre `payload->>conversation_id` filtra de verdade", async () => {
+      const lista = async (bearer: string) => {
+        const r = await chama(bearer, "crm_list_followups", { contact_id: contatos.a });
+        expect(r.ok, r.erro).toBe(true);
+        return ids(r, "retornos").sort();
+      };
+      expect(await lista(tokens.a)).toEqual([retornos.a, retornos.semConversa].sort());
+      expect(await lista(tokens.vazio)).toEqual([retornos.semConversa]);
+      expect(await lista(tokens.org)).toEqual([retornos.fora, retornos.a, retornos.semConversa].sort());
+    });
+
+    test("retornos: cancelar o de outro setor responde como inexistente e ele segue agendado", async () => {
+      const fora = await chama(operadorA, "crm_cancel_followup", { followup_id: retornos.fora, reason: "teste" });
+      const inexistente = await chama(operadorA, "crm_cancel_followup", { followup_id: INEXISTENTE, reason: "teste" });
+      expect(fora.ok, fora.erro).toBe(true);
+      expect(fora.dados).toEqual(inexistente.dados);
+      const { data } = await admin.from("cron_jobs").select("enabled, cancelled_at").eq("id", retornos.fora).single();
+      expect(data).toEqual({ enabled: true, cancelled_at: null });
+    });
+
+    test("casos: lista, contagem, leitura e nota respeitam o setor da conversa", async () => {
+      const lista = await chama(tokens.a, "crm_list_human_cases", {});
+      expect(lista.ok, lista.erro).toBe(true);
+      expect(ids(lista, "cases")).toEqual([casos.a]);
+      expect(lista.dados.open_count).toBe(1);
+      expect((await chama(tokens.org, "crm_list_human_cases", {})).dados.open_count).toBe(2);
+
+      expect((await chama(tokens.a, "crm_get_human_case", { case_id: casos.a })).ok).toBe(true);
+      for (const [ferramenta, extra] of [
+        ["crm_get_human_case", {}],
+        ["crm_add_case_note", { note: "não deveria entrar" }],
+      ] as const) {
+        const fora = await chama(tokens.a, ferramenta, { case_id: casos.b, ...extra });
+        const inexistente = await chama(tokens.a, ferramenta, { case_id: INEXISTENTE, ...extra });
+        expect(fora.ok, ferramenta).toBe(false);
+        expect(fora.erro, ferramenta).toBe(inexistente.erro);
+      }
+      const { count } = await admin.from("agent_case_events").select("id", { count: "exact", head: true }).eq("case_id", casos.b);
+      expect(count).toBe(0);
+    });
+
+    test("marcadores: o que só existe em conversa de outro setor não aparece", async () => {
+      const nomes = async (bearer: string) => {
+        const r = await chama(bearer, "crm_list_tags", {});
+        expect(r.ok, r.erro).toBe(true);
+        return (r.dados.marcadores as Array<{ marcador: string; conversas: number }>).filter((m) => m.conversas > 0).map((m) => m.marcador);
+      };
+      expect(await nomes(tokens.a)).toContain("so-a");
+      expect(await nomes(tokens.a)).not.toContain("so-b");
+      expect(await nomes(tokens.org)).toContain("so-b");
+    });
+
+    test("radar: o negócio aparece, mas conversa, retorno e compromisso de outro setor não saem", async () => {
+      type Item = { id: string; conversation_id: string | null; next_followup_at: string | null; agenda?: { appointment_id: string | null } };
+      const radar = async (bearer: string) => {
+        const r = await chama(bearer, "crm_list_at_risk_leads", {});
+        expect(r.ok, r.erro).toBe(true);
+        const itens = r.dados.items as Item[];
+        return { a: itens.find((i) => i.id === negocios.a)!, b: itens.find((i) => i.id === negocios.b)! };
+      };
+      const instante = (v: string | null) => (v === null ? null : new Date(v).getTime());
+
+      const restrito = await radar(tokens.a);
+      // Controle positivo: no seu setor sai tudo, e o retorno devolvido é o visível mais próximo, não o mais próximo de todos.
+      expect(restrito.a.conversation_id).toBe(conversas.a);
+      expect(instante(restrito.a.next_followup_at)).toBe(instante(horario.a));
+      expect(restrito.a.agenda?.appointment_id).toBe(compromissos.a);
+      expect(restrito.b.conversation_id).toBeNull();
+      expect(restrito.b.next_followup_at).toBeNull();
+      expect(restrito.b.agenda?.appointment_id).toBeNull();
+
+      const todas = await radar(tokens.org);
+      expect(instante(todas.a.next_followup_at)).toBe(instante(horario.fora));
+      expect(instante(todas.b.next_followup_at)).toBe(instante(horario.doContatoB));
+      expect(todas.b.agenda?.appointment_id).toBe(compromissos.b);
+    });
   });
 });
