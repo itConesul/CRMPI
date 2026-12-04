@@ -33,12 +33,19 @@ export type ModoDeVisibilidade = "all" | "own_and_unassigned" | "own";
  * nunca recalculado aqui. `papel: null` é "sem papel na organização" e NEGA tudo, como a função SQL.
  *
  * `sistema` é processo sem pessoa (cron, webhook, worker, motor do agente) e **exige o motivo**: é a
- * isenção declarada, no mesmo espírito de `expediente: { isenta: "<motivo>" }`. O ator `token` (MCP) é
- * da T3.6 e NÃO existe aqui: o token não tem usuário nem setor.
+ * isenção declarada, no mesmo espírito de `expediente: { isenta: "<motivo>" }`.
+ *
+ * `token` é o MCP por HTTP (T3.6, `docs/specs/sdd/67-t3-6-mcp-com-departamento/02-design.md` §2.2): não tem usuário, então
+ * `visibility_mode` NÃO se aplica e o papel do token não amplia o que ele VÊ. O `alcance` vem da LINHA do token
+ * (`api_tokens.department_scope` e `api_token_departments`), nunca dos `scopes` — que são texto livre de quem cria o token.
  */
 export type AtorDeVisibilidade =
   | { tipo: "usuario"; userId: string; organizationId: string; papel: Role | null; setores: readonly string[] }
-  | { tipo: "sistema"; motivo: string };
+  | { tipo: "sistema"; motivo: string }
+  | { tipo: "token"; tokenId: string; organizationId: string; alcance: AlcanceDoToken };
+
+/** `organizacao`: a empresa inteira (só por escolha explícita). `{ setores }`: só os setores escolhidos; lista vazia = só o sem setor. */
+export type AlcanceDoToken = "organizacao" | { setores: readonly string[] };
 
 export interface ContextoDaOrganizacao {
   modo: ModoDeVisibilidade;
@@ -99,6 +106,12 @@ export function regraEfetiva(
 ): RegraEfetiva {
   exigeMotivo(ator);
   if (ator.tipo === "sistema") return { tipo: "tudo" };
+  if (ator.tipo === "token") {
+    // Isolamento desligado, empresa inteira ou dimensão sem setor (lead): vê como hoje. Ligado e restrito: a conversa sem setor
+    // ou de um dos setores do token, em qualquer modo e de qualquer dono (o token não tem dono).
+    if (!ctx.setorLigado || dimensao !== "conversa" || ator.alcance === "organizacao") return { tipo: "tudo" };
+    return { tipo: "filtrada", donoId: null, modo: "tudo", setores: ator.alcance.setores };
+  }
 
   const { papel } = ator;
   if (papel === null) return { tipo: "nada" };

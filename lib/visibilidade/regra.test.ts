@@ -6,6 +6,7 @@ import {
   podeVerConversa,
   podeVerLead,
   regraEfetiva,
+  type AlcanceDoToken,
   type AtorDeVisibilidade,
   type ContextoDaOrganizacao,
   type ModoDeVisibilidade,
@@ -181,5 +182,64 @@ describe("regraEfetiva — a regra normalizada que os renderizadores traduzem", 
   });
   it("agent ligado, dimensão lead: o setor é ignorado", () => {
     expect(regraEfetiva(usuario("agent", [SETOR_A]), ctx("all", true), "lead")).toEqual({ tipo: "tudo" });
+  });
+});
+
+/**
+ * T3.6 / T2 / CA-4 (`docs/specs/sdd/67-t3-6-mcp-com-departamento/03-testes.md`): o ator `token` (MCP por HTTP).
+ * Tabela escrita à mão a partir de `02-design.md` §2.2. O token não tem usuário: `visibility_mode` NÃO se aplica,
+ * e o papel do token não amplia o que ele VÊ.
+ */
+describe("ator `token` (T3.6, CA-4)", () => {
+  const TOKEN = "44444444-4444-4444-8444-444444444444";
+  const token = (alcance: AlcanceDoToken): AtorDeVisibilidade => ({
+    tipo: "token",
+    tokenId: TOKEN,
+    organizationId: ORG,
+    alcance,
+  });
+  const conversa = (departmentId: string | null, dono: string | null = null) => ({ assignedToUserId: dono, departmentId });
+
+  it("isolamento DESLIGADO: qualquer alcance vê tudo (RF-6, como hoje)", () => {
+    for (const alcance of ["organizacao", { setores: [SETOR_A] }, { setores: [] }] as const) {
+      expect(regraEfetiva(token(alcance), ctx("own", false))).toEqual({ tipo: "tudo" });
+      expect(podeVerConversa(token(alcance), ctx("own", false), conversa(SETOR_B, OUTRO))).toBe(true);
+    }
+  });
+
+  it("isolamento LIGADO, empresa inteira: vê tudo", () => {
+    expect(regraEfetiva(token("organizacao"), ctx("own", true))).toEqual({ tipo: "tudo" });
+    expect(podeVerConversa(token("organizacao"), ctx("own", true), conversa(SETOR_B, OUTRO))).toBe(true);
+  });
+
+  it("isolamento LIGADO, setores: vê a conversa sem setor e a de um dos seus, e NÃO a de outro setor", () => {
+    const t = token({ setores: [SETOR_A] });
+    expect(podeVerConversa(t, ctx("own", true), conversa(null))).toBe(true);
+    expect(podeVerConversa(t, ctx("own", true), conversa(SETOR_A))).toBe(true);
+    expect(podeVerConversa(t, ctx("own", true), conversa(SETOR_B))).toBe(false);
+  });
+
+  it("isolamento LIGADO, lista vazia: só a conversa sem setor", () => {
+    const t = token({ setores: [] });
+    expect(podeVerConversa(t, ctx("own", true), conversa(null))).toBe(true);
+    expect(podeVerConversa(t, ctx("own", true), conversa(SETOR_A))).toBe(false);
+  });
+
+  it("`visibility_mode` não se aplica ao token: em `own`, a conversa de OUTRA pessoa no setor dele é visível", () => {
+    const t = token({ setores: [SETOR_A] });
+    for (const modo of ["all", "own_and_unassigned", "own"] as const) {
+      expect(podeVerConversa(t, ctx(modo, true), conversa(SETOR_A, OUTRO))).toBe(true);
+    }
+  });
+
+  it("dimensão lead: o token vê como hoje, sem setor (T3.6 §2.2)", () => {
+    expect(regraEfetiva(token({ setores: [SETOR_A] }), ctx("own", true), "lead")).toEqual({ tipo: "tudo" });
+    expect(podeVerLead(token({ setores: [] }), ctx("own", true), { ownerUserId: OUTRO })).toBe(true);
+  });
+
+  it("a regra entregue ao filtro é dados puros: setores do token, sem dono", () => {
+    expect(regraEfetiva(token({ setores: [SETOR_A, SETOR_B] }), ctx("own", true))).toEqual({
+      tipo: "filtrada", donoId: null, modo: "tudo", setores: [SETOR_A, SETOR_B],
+    });
   });
 });

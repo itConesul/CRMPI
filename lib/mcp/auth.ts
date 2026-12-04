@@ -19,6 +19,9 @@ import type { Actor } from "@/lib/api/handlers/types";
 import type { Role } from "@/lib/auth/types";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { AtorDeVisibilidade } from "@/lib/visibilidade/regra";
+
+import { carregarAtorDoToken } from "./alcance-do-token";
 
 export interface McpAuthResult {
   organizationId: string;
@@ -26,6 +29,8 @@ export interface McpAuthResult {
   actor: Actor;
   apiTokenId: string;
   scopes: string[];
+  /** Quem pergunta, para o filtro de setor (T3.6). Obrigatório: quem monta o resultado declara o ator ou não compila. */
+  visibilidade: AtorDeVisibilidade;
 }
 
 export class McpAuthError extends Error {
@@ -91,7 +96,7 @@ export async function validateBearerToken(
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("api_tokens")
-    .select("id, organization_id, scopes, revoked_at, expires_at")
+    .select("id, organization_id, scopes, revoked_at, expires_at, department_scope")
     .eq("token_hash", hashLiteral)
     .maybeSingle();
 
@@ -106,6 +111,19 @@ export async function validateBearerToken(
   }
   if (data.expires_at && new Date(data.expires_at) < new Date()) {
     throw new McpAuthError(-32001, 401, "Token expired.");
+  }
+
+  // O ator sai da LINHA do token, nunca dos `scopes` (texto livre de quem o criou): digitar `actor:ai_agent` não isenta (CA-5).
+  // Falha FECHADA: sem ler o alcance a chamada é recusada, e nunca vira "empresa inteira" (RF-8, CA-7).
+  let visibilidade: AtorDeVisibilidade;
+  try {
+    visibilidade = await carregarAtorDoToken(supabase, {
+      tokenId: data.id,
+      organizationId: data.organization_id,
+      escopo: (data as { department_scope?: unknown }).department_scope,
+    });
+  } catch (err) {
+    throw new McpAuthError(-32603, 500, `Token scope lookup failed: ${err instanceof Error ? err.message : "unknown"}`);
   }
 
   const scopes = parseScopes(data.scopes);
@@ -126,6 +144,7 @@ export async function validateBearerToken(
     actor,
     apiTokenId: data.id,
     scopes,
+    visibilidade,
   };
 }
 
