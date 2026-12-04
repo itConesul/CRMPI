@@ -88,6 +88,12 @@ const PROVA_PROPRIA: readonly Excecao[] = [
       "tests/invariants/departamentos-estrutura.test.ts — vínculo não vaza entre organizações, " +
       "só o admin escreve, e a FK composta recusa setor e operador de outra organização.",
   },
+  {
+    tabela: "api_token_departments",
+    razao:
+      "tests/invariants/token-do-mcp-com-departamento.test.ts — o admin da org A lê o vínculo (controle positivo), o admin da org B lê " +
+      "zero, o agent lê zero, e a sessão não escreve nem apaga vínculo (só o servidor); a FK composta recusa setor de outra organização.",
+  },
   { tabela: "channel_routing_policies", razao: "tests/invariants/channel-routing.test.ts — dois tenants reais, leitura positiva local e negativa cruzada por JWT; FK composta rejeita canal de outra org" },
   { tabela: "channel_routing_responsibles", razao: "tests/invariants/channel-routing.test.ts — JWT do tenant B não lê responsáveis de A; revogação remove vínculo e claim revalida membro ativo" },
   { tabela: "channel_connection_requests", razao: "tests/invariants/channel-routing.test.ts — recibo privado sem SELECT authenticated; reserva admin com MFA e finalização service-only cercada por org e lease" },

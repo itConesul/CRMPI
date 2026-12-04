@@ -117,6 +117,8 @@ export async function mintEphemeralToken(input: MintEphemeralTokenInput): Promis
         "role:ai_operator",
       ],
       expires_at: expiresAt,
+      // Explícito, e não herdado do padrão da coluna: o token do runtime nunca é "empresa inteira" por acidente (T3.6, T1).
+      department_scope: "departments",
     })
     .select("id, expires_at")
     .single();
