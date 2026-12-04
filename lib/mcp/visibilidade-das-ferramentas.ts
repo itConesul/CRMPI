@@ -14,6 +14,8 @@
  * Conversa fora do alcance responde como INEXISTENTE (RF-5): quem usa `alcanca` lança o mesmo erro de "não encontrada" que
  * a ferramenta já lançava, para o token não descobrir pelo texto do erro que a conversa existe em outro setor.
  */
+import { ApiError } from "@/lib/api/types";
+import { traduzir } from "@/lib/i18n/dicionario";
 import { carregarContexto } from "@/lib/visibilidade/carregar";
 import { filtroPostgrest, type AlvoDeColunas } from "@/lib/visibilidade/filtros";
 import {
@@ -92,6 +94,10 @@ export async function conversaNoAlcance(
   const linha = data as ConversaDoAlcance;
   return visao.alcanca(linha) ? linha : null;
 }
+
+/** O MESMO erro que os handlers dão à conversa que não existe: fora do alcance é inexistente (RF-5). */
+export const conversaNaoEncontrada = (requestId: string): ApiError =>
+  new ApiError(404, "not_found", undefined, requestId, traduzir("Conversa não encontrada.", "pt-BR"));
 
 /**
  * A guarda por id: lança `erroDeInexistente()` se a conversa não existe **ou** está fora do alcance, e roda ANTES de qualquer

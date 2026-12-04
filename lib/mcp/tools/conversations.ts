@@ -13,9 +13,7 @@ import {
 } from "@/app/api/v1/conversations/_handler";
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { getQueuePositions } from "@/lib/routing/queue";
-import { ApiError } from "@/lib/api/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { carregarVisao, garantirConversaNoAlcance } from "../visibilidade-das-ferramentas";
+import { carregarVisao, conversaNaoEncontrada, garantirConversaNoAlcance } from "../visibilidade-das-ferramentas";
 import { resolveUserNames } from "./_users";
 import type { McpToolDefinition } from "../types";
 
@@ -48,10 +46,6 @@ const listInputShape = {
   limit: z.number().int().min(1).max(50).default(10),
   cursor: z.string().optional(),
 };
-
-/** O MESMO erro que o handler dá à conversa que não existe: fora do alcance é inexistente (RF-5). */
-const conversaNaoEncontrada = (requestId: string) =>
-  new ApiError(404, "not_found", undefined, requestId, traduzir("Conversa não encontrada.", "pt-BR"));
 
 export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
   name: "crm_list_conversations",
