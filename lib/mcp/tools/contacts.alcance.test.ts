@@ -45,7 +45,7 @@ const ctx = {
 describe("contatos no MCP: a prévia da conversa não sai", () => {
   it("`crm_search_contacts` devolve o contato, mas nem a conversa nem a prévia dela", async () => {
     const { crmSearchContacts } = await import("./contacts");
-    const r = await crmSearchContacts.handler({ query: "ana", limit: 10 }, ctx);
+    const r = (await crmSearchContacts.handler({ query: "ana", limit: 10 }, ctx)) as { contacts: Array<Record<string, unknown>> };
     expect(r.contacts[0]).toMatchObject({ id: contato.id, name: "Ana Souza" });
     const texto = JSON.stringify(r);
     expect(texto).not.toContain(SEGREDO);
@@ -55,7 +55,7 @@ describe("contatos no MCP: a prévia da conversa não sai", () => {
 
   it("`crm_get_contact` devolve o contato, mas nem a conversa nem a prévia dela", async () => {
     const { crmGetContact } = await import("./contacts");
-    const r = await crmGetContact.handler({ contact_id: contato.id }, ctx);
+    const r = (await crmGetContact.handler({ contact_id: contato.id }, ctx)) as Record<string, unknown>;
     expect(r).toMatchObject({ id: contato.id, display_name: "Ana Souza" });
     const texto = JSON.stringify(r);
     expect(texto).not.toContain(SEGREDO);

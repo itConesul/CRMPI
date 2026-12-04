@@ -101,15 +101,21 @@ beforeEach(() => {
 });
 
 type Chamada = (id: string, ctx: never) => Promise<Record<string, unknown>>;
-async function ferramentas(): Promise<Array<{ nome: string; chave: string; chama: Chamada; handler: ReturnType<typeof vi.fn> }>> {
+interface Ferramenta {
+  nome: string;
+  chave: string;
+  chama: Chamada;
+  handler: ReturnType<typeof vi.fn>;
+}
+async function ferramentas(): Promise<Ferramenta[]> {
   const m = await import("./agendamento");
-  const user = { type: "user", id: "u1" };
-  return [
+  const lista: Ferramenta[] = [
     { nome: "crm_reschedule_appointment", chave: "remarcado", handler: alterarAgendamentoHandler, chama: (id, ctx) => m.crmRescheduleAppointment.handler({ appointment_id: id, new_starts_at: "2026-12-10T12:00:00Z" }, ctx) as never },
     { nome: "crm_cancel_appointment", chave: "cancelado", handler: cancelarAgendamentoHandler, chama: (id, ctx) => m.crmCancelAppointment.handler({ appointment_id: id, reason: "o cliente avisou" }, ctx) as never },
     { nome: "crm_confirm_appointment", chave: "confirmado", handler: alterarAgendamentoHandler, chama: (id, ctx) => m.crmConfirmAppointment.handler({ appointment_id: id }, ctx) as never },
     { nome: "crm_set_appointment_outcome", chave: "registrado", handler: alterarAgendamentoHandler, chama: (id, ctx) => m.crmSetAppointmentOutcome.handler({ appointment_id: id, outcome: "completed" }, ctx) as never },
-  ].map((f) => ({ ...f, user }) as never);
+  ];
+  return lista;
 }
 
 describe("compromissos por id: o alcance", () => {
