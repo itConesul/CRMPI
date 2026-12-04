@@ -1,7 +1,7 @@
 # Filtro de setor para o que roda com client admin (T3.4 da #67)
 
 **Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T3.4** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`; não há issue própria — ver "Perguntas em aberto", Q-7)
-**Estado:** `aprovada`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `concluida`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** cMoreiraSul (com Claude)
 **Medido em:** `ddc5b2b` (develop, 2026-11-27)
 
