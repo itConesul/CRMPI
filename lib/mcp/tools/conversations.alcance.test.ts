@@ -177,8 +177,12 @@ describe("crm_get_conversation", () => {
   it("o erro de fora do alcance é IDÊNTICO ao da conversa que não existe: o token não descobre que ela existe", async () => {
     const { crmGetConversation } = await import("./conversations");
     const ctx = ctxCom(restrito([SETOR_A]));
-    const fora = await crmGetConversation.handler({ conversation_id: CONV_B }, ctx).catch((e) => e);
-    const inexistente = await crmGetConversation.handler({ conversation_id: "c0000000-0000-4000-8000-0000000000ff" }, ctx).catch((e) => e);
+    // `.catch((e) => e)` devolve `unknown`: o erro da ferramenta é um `ApiError`, e é o seu formato que se compara.
+    type ErroDaFerramenta = { status: number; code: string; message: string };
+    const fora = (await crmGetConversation.handler({ conversation_id: CONV_B }, ctx).catch((e) => e)) as ErroDaFerramenta;
+    const inexistente = (await crmGetConversation
+      .handler({ conversation_id: "c0000000-0000-4000-8000-0000000000ff" }, ctx)
+      .catch((e) => e)) as ErroDaFerramenta;
     expect({ status: fora.status, code: fora.code, message: fora.message }).toEqual({
       status: inexistente.status,
       code: inexistente.code,

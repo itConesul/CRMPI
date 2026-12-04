@@ -35,9 +35,9 @@ describe("getQueueStatus: o alcance entra na consulta da fila", () => {
   });
 
   it("sem filtro (`null` ou ausente), NADA é acrescentado: a fila é a de hoje", async () => {
-    for (const args of [[], [null]] as const) {
+    for (const args of [[], [null]] as Array<[null?]>) {
       const { supabase, chamadas } = supabaseFalso([]);
-      await getQueueStatus(supabase, ORG, AGORA, ...(args as [null?]));
+      await getQueueStatus(supabase, ORG, AGORA, ...args);
       expect(chamadas.filter(([m]) => m === "or")).toEqual([]);
     }
   });
