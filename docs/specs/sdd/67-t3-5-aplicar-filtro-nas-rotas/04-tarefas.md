@@ -9,15 +9,17 @@
 
 | # | Tarefa | Cobre | Prova | Feito |
 |---|---|---|---|---|
-| T0 | **Classificar por chamada**: rodar o analisador da T3.4 sobre a árvore real e colar a lista das rotas `pessoa` que **leem** com admin. Confirmar ou corrigir o quadro de `02-design.md` §2 (os NÃO VERIFICADOS (a), (b), (c) e (e)). Resultado em `05-revisao.md` | RF-1, RF-7 | lista colada | [ ] |
-| T1 | Registrar "já protegida pela sessão" / "só manager+": **categoria nova e permanente** em `excecoes.ts`, com motivo obrigatório, sem teto e com as chamadas admin do arquivo fixas (a T0 mediu que não existe hoje). **Depende da Q-1** | RF-7 | teste da varredura | [ ] |
-| T2 | Testes **vermelhos pelo motivo certo** para o grupo D (CA-1, CA-3, CA-5), um por rota | CA-1, CA-3, CA-5 | os testes | [ ] |
-| T3 | `ai/cases/[id]/reply`: visibilidade da conversa do caso, antes de ler e antes de enviar. Um commit, com a sabotagem do CA-1 | RF-1, RF-2, RF-5 | CA-1, CA-5 | [ ] |
-| T4 | ~~`ai/inbox` (GET)~~ **Não se aplica (Q-2 decidida: espera a T4b)**; fica na lista com destino T4b | RF-1, RF-2 | CA-1, CA-3 | [ ] |
-| T5 | Grupos A e B: classificar e provar a propriedade (CA-7), **um commit por rota** | RF-7 | CA-4, CA-7 | [ ] |
-| T6 | Baixar o **teto** no commit de cada rota que sai (a soma é conferida pela varredura) | RF-4 | CA-4 | [ ] |
-| T7 | Mapa vivo: aresta rota de pessoa → visibilidade (`docs/architecture/expediente-e-setor.architecture.json`); fragmento `.changes/` (Q-5); afirmação de estado sobre "o `agent` vê tudo nessas rotas" (DoD 16) | DoD 13, 16, 17 | `tests/unit/mapas-de-arquitetura.test.ts`, `pnpm release:conferir` | [ ] |
+| T0 | **Classificar por chamada**: rodar o analisador da T3.4 sobre a árvore real e colar a lista das rotas `pessoa` que **leem** com admin. Confirmar ou corrigir o quadro de `02-design.md` §2 (os NÃO VERIFICADOS (a), (b), (c) e (e)). Resultado em `05-revisao.md` | RF-1, RF-7 | lista colada | [x] |
+| T1 | Registrar "já protegida pela sessão" / "só manager+": **categoria nova e permanente** em `excecoes.ts`, com motivo obrigatório, sem teto e com as chamadas admin do arquivo fixas (a T0 mediu que não existe hoje). **Depende da Q-1** | RF-7 | teste da varredura | [x] |
+| T2 | Testes **vermelhos pelo motivo certo** para o grupo D (CA-1, CA-3, CA-5), um por rota | CA-1, CA-3, CA-5 | os testes | [x] |
+| T3 | `ai/cases/[id]/reply`: visibilidade da conversa do caso, antes de ler e antes de enviar. Um commit, com a sabotagem do CA-1 | RF-1, RF-2, RF-5 | CA-1, CA-5 | [x] |
+| T4 | ~~`ai/inbox` (GET)~~ **Não se aplica (Q-2 decidida: espera a T4b)**; fica na lista com destino T4b | RF-1, RF-2 | CA-1, CA-3 | [x] não se aplica (Q-2) |
+| T5 | Grupos A e B: classificar e provar a propriedade (CA-7), **um commit por rota** | RF-7 | CA-4, CA-7 | [x] |
+| T6 | Baixar o **teto** no commit de cada rota que sai (a soma é conferida pela varredura) | RF-4 | CA-4 | [x] |
+| T7 | Mapa vivo: aresta rota de pessoa → visibilidade (`docs/architecture/expediente-e-setor.architecture.json`); fragmento `.changes/` (Q-5); afirmação de estado sobre "o `agent` vê tudo nessas rotas" (DoD 16) | DoD 13, 16, 17 | `tests/unit/mapas-de-arquitetura.test.ts`, `pnpm release:conferir` | [x] |
 | T8 | Bookkeeping da spec e da linha T3.5 de `67-expediente-e-setor/04-tarefas.md`, em PR próprio **depois do merge** | — | — | [ ] |
+
+**Feito em 2026-12-04** (#213, #216, #217, #222; ver `05-revisao.md`, "Entregas"). T8 é este PR e só passa a `[x]` no merge dele.
 
 **Ordem:** T0 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8. **Um PR ou vários?** Sugestão (Q-3): **um PR para o
 grupo D** (poucas linhas, mudança de resultado) e **outro para as classificações A e B** (sem mudança de resultado), para
