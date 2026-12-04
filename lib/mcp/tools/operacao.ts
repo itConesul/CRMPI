@@ -52,6 +52,7 @@ import {
   listarRegrasAutomaticas,
 } from "@/lib/operacao/regras-automaticas";
 import type { McpContext, McpToolDefinition } from "../types";
+import { carregarVisao } from "../visibilidade-das-ferramentas";
 
 /** O contexto MCP traduzido para o que as operações pedem. */
 function deps(ctx: McpContext): DepsDaOperacao {
@@ -205,7 +206,9 @@ export const crmListTags: McpToolDefinition<typeof listTagsShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    return { marcadores: await listarMarcadores(deps(ctx), { limite: input.limit }) };
+    // Alcance do token (T3.6, T4): a contagem sai só das conversas que ele enxerga. Falha fechada.
+    const visao = await carregarVisao(ctx);
+    return { marcadores: await listarMarcadores(deps(ctx), { limite: input.limit, filtroDeAlcance: visao.filtroDeConversas() }) };
   },
 };
 

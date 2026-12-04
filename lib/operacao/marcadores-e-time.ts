@@ -43,7 +43,14 @@ export interface MarcadorEmUso {
  */
 export async function listarMarcadores(
   deps: DepsDaOperacao,
-  opts: { limite?: number } = {},
+  opts: {
+    limite?: number;
+    /**
+     * Filtro PostgREST (`.or(...)`) do ALCANCE de quem pergunta sobre as conversas (#67, T3.6, T4): a contagem sai só do que ele
+     * enxerga, e um marcador que só existe em conversa de outro setor NÃO aparece (nem o nome vaza). `null`/ausente = sem filtro.
+     */
+    filtroDeAlcance?: string | null;
+  } = {},
 ): Promise<MarcadorEmUso[]> {
   const limite = opts.limite ?? 60;
 
@@ -65,11 +72,12 @@ export async function listarMarcadores(
   // clone atualizar; a leitura é limitada e a org tem conversas na casa dos
   // milhares, não dos milhões. Se um dia doer, vira índice GIN + RPC — e o
   // contrato desta função não muda.
-  const { data: conversas, error: convErr } = await deps.supabase
+  let leitura = deps.supabase
     .from("conversations")
     .select("tags")
-    .eq("organization_id", deps.organizationId)
-    .limit(2000);
+    .eq("organization_id", deps.organizationId);
+  if (opts.filtroDeAlcance) leitura = leitura.or(opts.filtroDeAlcance);
+  const { data: conversas, error: convErr } = await leitura.limit(2000);
   if (convErr) {
     throw new ApiError(500, "internal_error", undefined, deps.requestId, convErr.message);
   }
