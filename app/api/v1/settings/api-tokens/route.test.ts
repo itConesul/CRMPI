@@ -312,7 +312,7 @@ describe("POST: audit e falhas", () => {
     });
   });
 
-  it("erro do banco na função, na conferência dos setores ou na leitura do token: 500 genérico e sem audit", async () => {
+  it("erro do banco na função ou na conferência dos setores: 500 genérico e SEM audit (nada foi criado)", async () => {
     const { POST } = await import("./route");
     erroDaRpc = { code: "XX000", message: "detalhe interno do banco" };
     let r = await POST(post(BASE));
@@ -323,12 +323,17 @@ describe("POST: audit e falhas", () => {
     r = await POST(post({ ...BASE, department_ids: [SETOR_A] }));
     expect(r.status).toBe(500);
     expect(await r.text()).not.toContain("detalhe interno");
-    erroDeSetores = false;
+    expect(auditadas).toHaveLength(0);
+  });
+
+  it("se a RELEITURA do token falha, o token JÁ foi criado: a resposta é 500 genérico, mas o audit `token.created` existe", async () => {
+    const { POST } = await import("./route");
     erroDeLeituraDoToken = true;
-    r = await POST(post(BASE));
+    const r = await POST(post(BASE));
     expect(r.status).toBe(500);
     expect(await r.text()).not.toContain("detalhe interno");
-    expect(auditadas).toHaveLength(0);
+    expect(auditadas).toHaveLength(1);
+    expect(auditadas[0]).toMatchObject({ action: "token.created", organizationId: ORG, resourceId: TOKEN_ID });
   });
 });
 

@@ -148,22 +148,14 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", t("Não foi possível criar o token."), 500, { requestId });
   }
 
-  const { data: created, error: leituraErr } = await admin
-    .from("api_tokens")
-    .select(SELECT_COLS)
-    .eq("id", novoId)
-    .eq("organization_id", activeOrg.orgId)
-    .single();
-  if (leituraErr || !created) {
-    return fail("internal_error", t("Não foi possível criar o token."), 500, { requestId });
-  }
-
+  // O audit vem LOGO DEPOIS de a função criar o token e ANTES da releitura: se a releitura falhar (500), o token já foi gravado,
+  // e um token sem rastro no audit aparece na lista sem ninguém saber quem o criou (revisão do #234).
   await audit({
     action: "token.created",
     actorUserId: authUser.id,
     organizationId: activeOrg.orgId,
     resourceType: "api_token",
-    resourceId: created.id,
+    resourceId: novoId,
     requestId,
     metadata: {
       name: input.name,
@@ -174,6 +166,16 @@ export async function POST(req: NextRequest): Promise<Response> {
       department_ids: departmentIds,
     },
   });
+
+  const { data: created, error: leituraErr } = await admin
+    .from("api_tokens")
+    .select(SELECT_COLS)
+    .eq("id", novoId)
+    .eq("organization_id", activeOrg.orgId)
+    .single();
+  if (leituraErr || !created) {
+    return fail("internal_error", t("Não foi possível criar o token."), 500, { requestId });
+  }
 
   return ok(
     {
