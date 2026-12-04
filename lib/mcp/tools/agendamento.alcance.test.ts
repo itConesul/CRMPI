@@ -1,0 +1,163 @@
+/**
+ * Os compromissos por ID no MCP respeitam o alcance do token (#67, T3.6, T4): `crm_reschedule_appointment`,
+ * `crm_cancel_appointment`, `crm_confirm_appointment` e `crm_set_appointment_outcome`. A visibilidade do compromisso é a da
+ * CONVERSA dele; compromisso criado à mão, sem conversa, é visível (Q-5). O handler compartilhado com o REST é simulado.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { AtorDeVisibilidade } from "@/lib/visibilidade/regra";
+
+const ORG = "22222222-2222-4222-8222-222222222222";
+const SETOR_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const SETOR_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const AG_A = "a9000000-0000-4000-8000-00000000000a";
+const AG_B = "a9000000-0000-4000-8000-00000000000b";
+const AG_MANUAL = "a9000000-0000-4000-8000-00000000000c";
+const AG_CONVERSA_SUMIDA = "a9000000-0000-4000-8000-00000000000d";
+
+const alterarAgendamentoHandler = vi.fn(async (..._a: unknown[]) => ({ id: "x" }));
+const cancelarAgendamentoHandler = vi.fn(async (..._a: unknown[]) => ({ id: "x" }));
+vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
+  alterarAgendamentoHandler: (...a: unknown[]) => alterarAgendamentoHandler(...a),
+  cancelarAgendamentoHandler: (...a: unknown[]) => cancelarAgendamentoHandler(...a),
+  marcarAgendamentoHandler: vi.fn(),
+}));
+
+const LINHAS: Record<string, Record<string, unknown>> = {
+  [AG_A]: { id: AG_A, conversation_id: "k-a", conversations: { assigned_to_user_id: null, department_id: SETOR_A } },
+  [AG_B]: { id: AG_B, conversation_id: "k-b", conversations: { assigned_to_user_id: null, department_id: SETOR_B } },
+  [AG_MANUAL]: { id: AG_MANUAL, conversation_id: null, conversations: null },
+  [AG_CONVERSA_SUMIDA]: { id: AG_CONVERSA_SUMIDA, conversation_id: "k-x", conversations: null },
+};
+let isolamentoLigado = true;
+let falhaNaOrganizacao = false;
+let linhasLidas = 0;
+
+function supabaseFalso() {
+  return {
+    from(tabela: string) {
+      if (tabela === "organizations") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () =>
+                falhaNaOrganizacao
+                  ? { data: null, error: { message: "detalhe interno do banco" } }
+                  : { data: { settings: { department_isolation: { enabled: isolamentoLigado } } }, error: null },
+            }),
+          }),
+        };
+      }
+      if (tabela === "calendar_appointments") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: (_c: string, id: string) => ({
+                maybeSingle: async () => {
+                  linhasLidas += 1;
+                  return { data: LINHAS[id] ?? null, error: null };
+                },
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`tabela inesperada: ${tabela}`);
+    },
+  };
+}
+
+const ctxCom = (visibilidade: AtorDeVisibilidade, actor: Record<string, unknown> = { type: "ai_agent", id: "run-1", agent_id: "a1" }) =>
+  ({
+    organizationId: ORG,
+    role: "ai_operator",
+    actor,
+    apiTokenId: "33333333-3333-4333-8333-333333333333",
+    requestId: "44444444-4444-4444-8444-444444444444",
+    visibilidade,
+    supabase: supabaseFalso(),
+  }) as never;
+
+const restrito = (setores: string[]): AtorDeVisibilidade => ({ tipo: "token", tokenId: "t1", organizationId: ORG, alcance: { setores } });
+const empresaInteira: AtorDeVisibilidade = { tipo: "token", tokenId: "t1", organizationId: ORG, alcance: "organizacao" };
+const nativo: AtorDeVisibilidade = { tipo: "sistema", motivo: "runtime nativo em processo" };
+
+beforeEach(() => {
+  alterarAgendamentoHandler.mockClear();
+  cancelarAgendamentoHandler.mockClear();
+  isolamentoLigado = true;
+  falhaNaOrganizacao = false;
+  linhasLidas = 0;
+});
+
+type Chamada = (id: string, ctx: never) => Promise<Record<string, unknown>>;
+async function ferramentas(): Promise<Array<{ nome: string; chave: string; chama: Chamada; handler: ReturnType<typeof vi.fn> }>> {
+  const m = await import("./agendamento");
+  const user = { type: "user", id: "u1" };
+  return [
+    { nome: "crm_reschedule_appointment", chave: "remarcado", handler: alterarAgendamentoHandler, chama: (id, ctx) => m.crmRescheduleAppointment.handler({ appointment_id: id, new_starts_at: "2026-12-10T12:00:00Z" }, ctx) as never },
+    { nome: "crm_cancel_appointment", chave: "cancelado", handler: cancelarAgendamentoHandler, chama: (id, ctx) => m.crmCancelAppointment.handler({ appointment_id: id, reason: "o cliente avisou" }, ctx) as never },
+    { nome: "crm_confirm_appointment", chave: "confirmado", handler: alterarAgendamentoHandler, chama: (id, ctx) => m.crmConfirmAppointment.handler({ appointment_id: id }, ctx) as never },
+    { nome: "crm_set_appointment_outcome", chave: "registrado", handler: alterarAgendamentoHandler, chama: (id, ctx) => m.crmSetAppointmentOutcome.handler({ appointment_id: id, outcome: "completed" }, ctx) as never },
+  ].map((f) => ({ ...f, user }) as never);
+}
+
+describe("compromissos por id: o alcance", () => {
+  it("compromisso da conversa do setor do token, e o criado à mão (sem conversa): o handler roda (Q-5)", async () => {
+    for (const f of await ferramentas()) {
+      for (const id of [AG_A, AG_MANUAL]) {
+        f.handler.mockClear();
+        // `set_outcome` só chama o handler para ator humano; as outras, para qualquer um.
+        const ator = f.nome === "crm_set_appointment_outcome" ? { type: "user", id: "u1" } : undefined;
+        await f.chama(id, ctxCom(restrito([SETOR_A]), ator));
+        expect(f.handler, `${f.nome} ${id}`).toHaveBeenCalledTimes(1);
+      }
+    }
+  });
+
+  it("compromisso de conversa de OUTRO setor: o MESMO `not_found` do inexistente, e o handler NÃO roda (RF-4, RF-5)", async () => {
+    for (const f of await ferramentas()) {
+      f.handler.mockClear();
+      const ctx = ctxCom(restrito([SETOR_A]));
+      const fora = await f.chama(AG_B, ctx);
+      const inexistente = await f.chama("a9000000-0000-4000-8000-0000000000ff", ctx);
+      expect(fora[f.chave], f.nome).toBe(false);
+      expect(fora.motivo, f.nome).toBe("not_found");
+      expect(fora, `${f.nome}: fora do alcance deve ser idêntico ao inexistente`).toEqual(inexistente);
+      expect(f.handler, f.nome).not.toHaveBeenCalled();
+    }
+  });
+
+  it("`set_outcome` com ator de IA não ecoa o href de um compromisso que o token não alcança (a recusa de ator vem DEPOIS da guarda)", async () => {
+    const m = await import("./agendamento");
+    const r = (await m.crmSetAppointmentOutcome.handler({ appointment_id: AG_B, outcome: "no_show" }, ctxCom(restrito([SETOR_A])))) as Record<string, unknown>;
+    expect(r.motivo).toBe("not_found");
+    expect(JSON.stringify(r)).not.toContain(AG_B);
+  });
+
+  it("conversa do compromisso sumida: não é do token (não vira \"pode ver\")", async () => {
+    for (const f of await ferramentas()) {
+      const r = await f.chama(AG_CONVERSA_SUMIDA, ctxCom(restrito([SETOR_A])));
+      expect(r.motivo, f.nome).toBe("not_found");
+    }
+  });
+
+  it("isolamento desligado, empresa inteira e runtime nativo: sem leitura extra, o handler roda como hoje", async () => {
+    const f = (await ferramentas())[1]!;
+    isolamentoLigado = false;
+    await f.chama(AG_B, ctxCom(restrito([SETOR_A])));
+    linhasLidas = 0;
+    for (const ator of [empresaInteira, nativo]) await f.chama(AG_B, ctxCom(ator));
+    expect(linhasLidas).toBe(0);
+    expect(f.handler).toHaveBeenCalledTimes(3);
+  });
+
+  it("FALHA FECHADA: organização ilegível recusa (a exceção SOBE; não vira recusa de negócio nem libera)", async () => {
+    falhaNaOrganizacao = true;
+    for (const f of await ferramentas()) {
+      f.handler.mockClear();
+      await expect(f.chama(AG_A, ctxCom(restrito([SETOR_A])))).rejects.toThrow();
+      expect(f.handler, f.nome).not.toHaveBeenCalled();
+    }
+  });
+});

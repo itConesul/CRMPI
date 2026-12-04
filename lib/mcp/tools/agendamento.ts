@@ -36,7 +36,8 @@ import {
 } from "@/app/api/v1/agenda/agendamentos/_handler";
 import { ApiError } from "@/lib/api/types";
 import { SITUACOES_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
-import type { McpToolDefinition } from "@/lib/mcp/types";
+import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
+import { garantirLinhaNoAlcance } from "@/lib/mcp/visibilidade-das-ferramentas";
 
 /** Teto do horizonte pedido — espelha o da rota, e o excesso é erro de chamada. */
 const DIAS_PADRAO = 14;
@@ -405,6 +406,20 @@ const ENSINO_POR_CODIGO: Record<string, string> = {
   internal_error: "não consegui completar agora. Avise que alguém da equipe confirma, e não repita a tentativa.",
 };
 
+/**
+ * ALCANCE do token (#67, T3.6, T4): o compromisso é visível pela CONVERSA dele. Agendamento criado à mão, sem conversa, vale
+ * como "sem setor" e o token restrito o vê (Q-5). Fora do alcance é o MESMO `not_found` que o handler dá ao compromisso que
+ * não existe, antes de qualquer efeito.
+ */
+async function garantirAgendamentoNoAlcance(ctx: McpContext, appointmentId: string): Promise<void> {
+  await garantirLinhaNoAlcance(ctx, {
+    tabela: "calendar_appointments",
+    id: appointmentId,
+    semConversa: "visivel",
+    erroDeInexistente: () => new ApiError(404, "not_found", undefined, ctx.requestId, "Agendamento não encontrado."),
+  });
+}
+
 /** Captura o `ApiError` do handler e devolve recusa de NEGÓCIO, nunca exceção. */
 async function semDerrubarOTurno<T>(
   chave: string,
@@ -496,6 +511,7 @@ export const crmRescheduleAppointment: McpToolDefinition<typeof remarcarShape> =
   requiresScope: "mcp:write",
   handler: async (input, ctx) =>
     semDerrubarOTurno("remarcado", async () => {
+      await garantirAgendamentoNoAlcance(ctx, input.appointment_id);
       const r = await alterarAgendamentoHandler(
         ctx.supabase,
         { organization_id: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
@@ -535,6 +551,7 @@ export const crmCancelAppointment: McpToolDefinition<typeof cancelarShape> = {
   requiresScope: "mcp:write",
   handler: async (input, ctx) =>
     semDerrubarOTurno("cancelado", async () => {
+      await garantirAgendamentoNoAlcance(ctx, input.appointment_id);
       const r = await cancelarAgendamentoHandler(
         ctx.supabase,
         { organization_id: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
@@ -565,6 +582,7 @@ export const crmConfirmAppointment: McpToolDefinition<typeof confirmarShape> = {
   requiresScope: "mcp:write",
   handler: async (input, ctx) =>
     semDerrubarOTurno("confirmado", async () => {
+      await garantirAgendamentoNoAlcance(ctx, input.appointment_id);
       const r = await alterarAgendamentoHandler(
         ctx.supabase,
         { organization_id: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
@@ -598,6 +616,8 @@ export const crmSetAppointmentOutcome: McpToolDefinition<typeof desfechoShape> =
   requiresScope: "mcp:write",
   handler: async (input, ctx) =>
     semDerrubarOTurno("registrado", async () => {
+      // ANTES da recusa por ator: o href devolvido leva o id do compromisso, que não pode ser ecoado a quem não o alcança.
+      await garantirAgendamentoNoAlcance(ctx, input.appointment_id);
       if (ctx.actor.type !== "user") return { registrado: false, requer_confirmacao_humana: true,
         orientacao: "Peça à equipe para abrir o compromisso na Agenda e confirmar a presença.",
         href: `/app/agenda?compromisso=${input.appointment_id}` };
