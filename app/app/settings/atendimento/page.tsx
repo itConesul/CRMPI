@@ -26,6 +26,7 @@ import { routingConfigSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { ChannelRoutingForm } from "./_channels-form";
+import { DepartamentosSecao } from "./_departamentos";
 import { AtendimentoForm } from "./_form";
 import { ExpedienteSecao } from "./_expediente";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -69,6 +70,20 @@ export default async function AtendimentoSettingsPage() {
     settings.business_hours !== null &&
     lerExpediente(settings.business_hours) === null;
   const channels = await loadChannelRoutingSettings(supabase, activeOrg.orgId);
+  // Conversas por setor (#67, T6), com o client de SESSÃO: quem chega aqui é manager+, que a RLS deixa ver todas.
+  // Contagem que falhar fica de fora, e a seção mostra "—".
+  const { data: setores } = await supabase.from("departments").select("id").eq("organization_id", activeOrg.orgId);
+  const conversasPorSetor: Record<string, number> = {};
+  await Promise.all(
+    (setores ?? []).map(async ({ id }: { id: string }) => {
+      const { count, error } = await supabase
+        .from("conversations")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", activeOrg.orgId)
+        .eq("department_id", id);
+      if (!error && count !== null) conversasPorSetor[id] = count;
+    }),
+  );
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
@@ -90,6 +105,7 @@ export default async function AtendimentoSettingsPage() {
       {/* O expediente vem ANTES dos responsáveis por número: a lista de canais cresce com a instalação, e
           uma configuração que fica depois dela some para quem não rola até o fim. */}
       <ExpedienteSecao initial={expediente} podeEditar={podeEditarExpediente} gravadoIlegivel={ilegivel} />
+      <DepartamentosSecao podeAdministrar={activeOrg.role === "admin"} conversasPorSetor={conversasPorSetor} />
       <ChannelRoutingForm initial={channels} />
     </div>
   );
