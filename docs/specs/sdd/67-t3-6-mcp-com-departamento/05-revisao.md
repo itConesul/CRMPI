@@ -19,6 +19,14 @@ Sugestões aceitas pelo dono em 2026-12-02:
 3. Pergunta 5 da #67: atividade conversacional exige a visibilidade do lead **e** da conversa. Confirma a resposta
    de 2026-11-30 (`67-t3-3-atividade-diz-a-conversa/05-revisao.md`, Q-4).
 
+## Ajustes de 2026-12-04 (pedidos pelo dono, antes da aprovação)
+1. A proposta de schema passa a trazer a função de criação, o `enable row level security` e os `revoke`/`grant`.
+2. O alcance do token deixa de ser escrevível pela sessão: vínculos só de leitura e `department_scope` fora do grant.
+3. CA-1 e CA-2 passam a ser provados no job `e2e`; o `test:db` não tem PostgREST.
+
+A proposta de schema postada na #67 em 2026-12-02 é **anterior** a estes ajustes: a nova precisa ser postada lá antes de ser
+aprovada.
+
 ## Aprovação
 | Data | Quem | Decisão |
 |---|---|---|
