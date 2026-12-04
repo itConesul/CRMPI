@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as ConsultaDaAgenda from "@/lib/agenda/consulta";
 import type { AtorDeVisibilidade } from "@/lib/visibilidade/regra";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -17,6 +18,11 @@ const AG_CONVERSA_SUMIDA = "a9000000-0000-4000-8000-00000000000d";
 
 const alterarAgendamentoHandler = vi.fn(async (..._a: unknown[]) => ({ id: "x" }));
 const cancelarAgendamentoHandler = vi.fn(async (..._a: unknown[]) => ({ id: "x" }));
+const listaAgendamentos = vi.fn(async (..._a: unknown[]) => ({ ok: true as const, agendamentos: [] }));
+vi.mock("@/lib/agenda/consulta", async (original) => ({
+  ...(await original<typeof ConsultaDaAgenda>()),
+  listaAgendamentos: (...a: unknown[]) => listaAgendamentos(...a),
+}));
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
   alterarAgendamentoHandler: (...a: unknown[]) => alterarAgendamentoHandler(...a),
   cancelarAgendamentoHandler: (...a: unknown[]) => cancelarAgendamentoHandler(...a),
@@ -83,6 +89,7 @@ const empresaInteira: AtorDeVisibilidade = { tipo: "token", tokenId: "t1", organ
 const nativo: AtorDeVisibilidade = { tipo: "sistema", motivo: "runtime nativo em processo" };
 
 beforeEach(() => {
+  listaAgendamentos.mockClear();
   alterarAgendamentoHandler.mockClear();
   cancelarAgendamentoHandler.mockClear();
   isolamentoLigado = true;
@@ -159,5 +166,39 @@ describe("compromissos por id: o alcance", () => {
       await expect(f.chama(AG_A, ctxCom(restrito([SETOR_A])))).rejects.toThrow();
       expect(f.handler, f.nome).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("crm_list_appointments: o alcance", () => {
+  const filtroDe = () => (listaAgendamentos.mock.calls.at(-1)![2] as { filtroDeAlcance: string | null }).filtroDeAlcance;
+
+  it("token restrito: o filtro do alcance vai para a CONSULTA de listaAgendamentos", async () => {
+    const m = await import("./agendamento");
+    await m.crmListAppointments.handler({ contact_id: "c0000000-0000-4000-8000-000000000001" } as never, ctxCom(restrito([SETOR_A])));
+    expect(filtroDe()).toBe(`department_id.is.null,department_id.in.(${SETOR_A})`);
+  });
+
+  it("lista de setores vazia: só as conversas sem setor (e as sem conversa, que a consulta mantém), nunca a agenda inteira", async () => {
+    const m = await import("./agendamento");
+    await m.crmListAppointments.handler({ contact_id: "c0000000-0000-4000-8000-000000000001" } as never, ctxCom(restrito([])));
+    expect(filtroDe()).toBe("department_id.is.null");
+  });
+
+  it("isolamento desligado, empresa inteira e runtime nativo: sem filtro (a consulta é a de hoje)", async () => {
+    const m = await import("./agendamento");
+    isolamentoLigado = false;
+    await m.crmListAppointments.handler({ contact_id: "c0000000-0000-4000-8000-000000000001" } as never, ctxCom(restrito([SETOR_A])));
+    await m.crmListAppointments.handler({ contact_id: "c0000000-0000-4000-8000-000000000001" } as never, ctxCom(empresaInteira));
+    await m.crmListAppointments.handler({ contact_id: "c0000000-0000-4000-8000-000000000001" } as never, ctxCom(nativo));
+    expect(listaAgendamentos.mock.calls.map((c) => (c[2] as { filtroDeAlcance: string | null }).filtroDeAlcance)).toEqual([null, null, null]);
+  });
+
+  it("FALHA FECHADA: organização ilegível recusa, e a consulta nem roda", async () => {
+    const m = await import("./agendamento");
+    falhaNaOrganizacao = true;
+    await expect(
+      m.crmListAppointments.handler({ contact_id: "c0000000-0000-4000-8000-000000000001" } as never, ctxCom(restrito([SETOR_A]))),
+    ).rejects.toThrow();
+    expect(listaAgendamentos).not.toHaveBeenCalled();
   });
 });

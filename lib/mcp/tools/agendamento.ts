@@ -37,7 +37,7 @@ import {
 import { ApiError } from "@/lib/api/types";
 import { SITUACOES_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
-import { garantirLinhaNoAlcance } from "@/lib/mcp/visibilidade-das-ferramentas";
+import { carregarVisao, garantirLinhaNoAlcance } from "@/lib/mcp/visibilidade-das-ferramentas";
 
 /** Teto do horizonte pedido — espelha o da rota, e o excesso é erro de chamada. */
 const DIAS_PADRAO = 14;
@@ -340,7 +340,10 @@ export const crmListAppointments: McpToolDefinition<typeof listarShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // Alcance do token (T3.6, T4): o filtro entra na CONSULTA, e o compromisso sem conversa continua visível (Q-5). Falha fechada.
+    const visao = await carregarVisao(ctx);
     const r = await listaAgendamentos(ctx.supabase, ctx.organizationId, {
+      filtroDeAlcance: visao.filtroDeConversas(),
       contactId: input.contact_id ?? null,
       leadId: input.lead_id ?? null,
       dia: input.dia ?? null,
