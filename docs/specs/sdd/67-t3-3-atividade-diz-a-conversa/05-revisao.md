@@ -129,7 +129,7 @@ https://github.com/itConesul/CRMPI/pull/158#issuecomment-7282705379 (2026-11-30,
 
 ### Pendência trazida do review do PR do banco (#170), para antes da T4b
 A união do nono dígito (bloco da 0198) não reaponta `crm_lead_activities.conversation_id`: apagar a conversa perdedora anula a
-coluna. **Não está neste PR.**
+coluna. **Não está neste PR.** **Resolvida em 2026-12-04** (PR `fix/67-nono-digito-reaponta-conversa`): reproduzida num Postgres pg15 real (as colunas viravam NULL, com 0 erros na reaplicação do baseline) e corrigida no bloco da 0198 do `baseline.sql`, com teste em `tests/invariants/nono-digito-reaponta-conversa.test.ts`. **A mesma perda atingia `agent_inbox_items.conversation_id` (T3.3b), que esta pendência não citava.**
 
 ## Aprovação
 - [x] **Spec aprovada por:** Sciuba, em 2026-11-30 ([review `APPROVED` do PR #158](https://github.com/itConesul/CRMPI/pull/158#pullrequestreview-6117653724), sobre `5942a2e`) — implementação liberada, em PR novo para a `develop`, seguindo `04-tarefas.md`

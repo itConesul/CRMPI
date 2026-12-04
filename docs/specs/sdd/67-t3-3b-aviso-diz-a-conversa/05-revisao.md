@@ -57,5 +57,11 @@ Nenhuma pergunta desta spec resta aberta para a **T3.3b**. A **P-C** (`demandas`
 2. **Lista de kinds por constante, em arquivo novo** (`lib/inbox/aviso-de-conversa.ts`), e não dentro de `inbox-destino.ts`, para não colidir com o #198 (Sciuba), que mexe naquele arquivo.
 3. **`job_dead` ganhou um emissor com conversa** (ver a correção da T0 acima); continua fora do gate de compilação.
 
+### Achado posterior (2026-12-04): a fusão do nono dígito (0198) também anulava esta coluna
+`agent_inbox_items.conversation_id` tem `on delete set null (conversation_id)`, e o `delete from public.conversations` do bloco da 0198
+a anulava quando o contato de 12 dígitos era fundido no de 13. O CA-6 prova que a linha sobrevive ao apagar a conversa, não que a ligação
+sobrevive à fusão. Corrigido no bloco da 0198 do `baseline.sql` (o mesmo PR da pendência da T3.3), com o teste
+`tests/invariants/nono-digito-reaponta-conversa.test.ts`.
+
 ## Aprovação
 - [ ] Revisor registrou a aprovação (data, review, SHA).

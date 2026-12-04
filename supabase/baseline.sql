@@ -13917,6 +13917,59 @@ with pares as (
 update public.demanda_conversas t set conversation_id = cp.winner_conv
   from conv_pares cp where t.conversation_id = cp.loser_conv;
 
+-- Duas colunas nasceram DEPOIS deste bloco e também apontam para `conversations` com `on delete set null (conversation_id)`:
+-- `crm_lead_activities.conversation_id` (migration 0245) e `agent_inbox_items.conversation_id` (migration 0250). Sem reapontá-las
+-- aqui, o `delete from public.conversations` logo abaixo as anula em silêncio (pendência da T3.3 da #67, medida em Postgres real).
+--
+-- Este bloco vem ANTES de as duas colunas existirem neste arquivo, então não pode citá-las direto: num install fresco o bloco
+-- rodaria sem elas e o `ON_ERROR_STOP=1` o derrubaria. Daí o `do` com `execute`, que só age quando a coluna existe. A migration
+-- `0198` em si NÃO foi editada (migration aplicada não se edita); só esta cópia dela, que é a que o update.sh reaplica.
+do $nono_reaponta$
+declare
+  v_tabela text;
+begin
+  foreach v_tabela in array array['crm_lead_activities', 'agent_inbox_items'] loop
+    if exists (
+      select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = v_tabela and column_name = 'conversation_id'
+    ) then
+      execute format($q$
+        with pares as (
+          select sem.id as loser_id, com.id as winner_id
+            from public.contacts sem
+            join public.contacts com
+              on com.organization_id = sem.organization_id
+             and com.is_merged_into is null
+             and sem.is_merged_into is null
+             and sem.id <> com.id
+             and sem.is_anonymized = false
+             and com.is_anonymized = false
+             and regexp_replace(coalesce(sem.phone_number, ''), '\D', '', 'g') ~ '^55[1-9][0-9][6-9][0-9]{7}$'
+             and com.phone_number = '+55'
+               || substring(regexp_replace(sem.phone_number, '\D', '', 'g') from 3 for 2)
+               || '9'
+               || substring(regexp_replace(sem.phone_number, '\D', '', 'g') from 5)
+        )
+        , conv_pares as (
+          select loser.id as loser_conv, winner.id as winner_conv
+            from pares p
+            join public.conversations loser
+              on loser.contact_id = p.loser_id and loser.is_group = false
+            join public.conversations winner
+              on winner.contact_id = p.winner_id
+             and winner.channel_session_id = loser.channel_session_id
+             and winner.organization_id = loser.organization_id
+             and winner.is_group = false
+             and winner.id <> loser.id
+        )
+        update public.%I t set conversation_id = cp.winner_conv
+          from conv_pares cp where t.conversation_id = cp.loser_conv
+      $q$, v_tabela);
+    end if;
+  end loop;
+end
+$nono_reaponta$;
+
 with pares as (
   select sem.id as loser_id, com.id as winner_id
     from public.contacts sem
