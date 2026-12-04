@@ -95,17 +95,9 @@ const CHAMADOR = "classificar o chamador: quem passa o client decide se é pesso
 export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
   // ── pessoa: rota que serve uma pessoa com client admin. A T3.5 classifica por CHAMADA e migra o que lê.
   ...[
-    "app/api/v1/agenda/agendamentos/[id]/route.ts",
-    "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts",
-    "app/api/v1/ai/budget/route.ts",
-    "app/api/v1/ai/evolution/route.ts",
     "app/api/v1/ai/inbox/[id]/route.ts",
     "app/api/v1/ai/inbox/resolve-all/route.ts",
     "app/api/v1/ai/inbox/route.ts",
-    "app/api/v1/ai/operator-metrics/route.ts",
-    "app/api/v1/ai/usage/route.ts",
-    "app/api/v1/automation-rules/runs/[runId]/resend/route.ts",
-    "app/api/v1/conversations/[id]/draft-reply/route.ts",
     "app/api/v1/channel-sessions/[id]/route.ts",
     "app/api/v1/demandas/[id]/route.ts",
   ].map((arquivo): EntradaPorArquivo => ({
@@ -169,10 +161,81 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
  * PERMANENTES, por arquivo, SEM teto. Nasce vazia: a T3.5 (PR 2) a preenche, uma rota por commit, cada uma com o teste da
  * propriedade. O que a faz entrar aqui não é conveniência: ver o cabeçalho deste arquivo e `conferirClassificada`.
  */
-export const CLASSIFICADAS: readonly EntradaClassificada[] = [];
+export const CLASSIFICADAS: readonly EntradaClassificada[] = [
+  {
+    arquivo: "app/api/v1/ai/operator-metrics/route.ts",
+    categoria: "classificada",
+    motivo: "só manager+: o requireRole(manager) vem antes de o client admin ser criado; lê event_log (só do servidor) para contar turnos do Operador",
+    propriedade: "papel-minimo",
+    papelMinimo: "manager",
+    teste: "app/api/v1/ai/operator-metrics/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "event_log" }],
+  },
+  {
+    arquivo: "app/api/v1/ai/usage/route.ts",
+    categoria: "classificada",
+    motivo: "só manager+: o requireRole(manager) vem antes de o client admin ser criado; o admin lê event_log só para contar handoffs por dia (select created_at, agregado, sem conteúdo); messages é lida pela sessão",
+    propriedade: "papel-minimo",
+    papelMinimo: "manager",
+    teste: "app/api/v1/ai/usage/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "event_log" }],
+  },
+  {
+    arquivo: "app/api/v1/automation-rules/runs/[runId]/resend/route.ts",
+    categoria: "classificada",
+    motivo: "só manager+: o requireRole(manager) vem antes de qualquer client admin; lê event_log com select(*) (o payload guarda trecho de mensagem) para reenviar o webhook",
+    propriedade: "papel-minimo",
+    papelMinimo: "manager",
+    teste: "app/api/v1/automation-rules/runs/[runId]/resend/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "event_log" }],
+  },
+  {
+    arquivo: "app/api/v1/ai/evolution/route.ts",
+    categoria: "classificada",
+    motivo: "só manager+: o requireRole(manager) vem antes de o client admin ser criado; o admin lê as três tabelas só-do-servidor (event_log, ai_router_decisions, lead_state_transitions), por tabela em variável, e nenhuma é conversa",
+    propriedade: "papel-minimo",
+    papelMinimo: "manager",
+    teste: "app/api/v1/ai/evolution/route.test.ts",
+    leituras: [{ forma: "indeterminado-tabela", tabela: null }],
+  },
+  {
+    arquivo: "app/api/v1/ai/budget/route.ts",
+    categoria: "classificada",
+    motivo: "a única leitura acusada é a do PATCH (retratarAvisos, agent_inbox_items por admin), que exige admin: o requireRole(admin) vem antes de o client admin ser criado; o GET é manager e não cria client admin",
+    propriedade: "papel-minimo",
+    papelMinimo: "admin",
+    teste: "app/api/v1/ai/budget/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "agent_inbox_items" }],
+  },
+  {
+    arquivo: "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts",
+    categoria: "classificada",
+    motivo: "só admin: o requireRole(admin) vem antes de o client admin ser criado; o admin insere o run de teste (dry run) em ai_agent_runs, que nao tem conversa",
+    propriedade: "papel-minimo",
+    papelMinimo: "admin",
+    teste: "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "ai_agent_runs" }],
+  },
+  {
+    arquivo: "app/api/v1/agenda/agendamentos/[id]/route.ts",
+    categoria: "classificada",
+    motivo: "le calendar_appointments pela SESSAO (a RLS vale) e so depois usa admin para o recibo e o followup, por id de uma linha que a pessoa provou ver",
+    propriedade: "sessao-primeiro",
+    teste: "app/api/v1/agenda/agendamentos/[id]/route.test.ts",
+    leituras: [{ forma: "admin", tabela: "followup_enrollments" }],
+  },
+  {
+    arquivo: "app/api/v1/conversations/[id]/draft-reply/route.ts",
+    categoria: "classificada",
+    motivo: "le a conversa pela SESSAO (a RLS vale) e responde 404 se ela a esconde; so depois le ai_reply_drafts por pg, com o id da linha provada",
+    propriedade: "sessao-primeiro",
+    teste: "app/api/v1/conversations/[id]/draft-reply/route.test.ts",
+    leituras: [{ forma: "pg", tabela: "ai_reply_drafts" }],
+  },
+];
 
 /**
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 13, mcp: 6, indeterminado: 25 } as const;
+export const TETO = { pessoa: 5, mcp: 6, indeterminado: 25 } as const;
