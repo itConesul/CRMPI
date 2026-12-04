@@ -18,6 +18,9 @@
  * acusa no arquivo, fixas por forma e tabela. Classificar por arquivo esconderia a chamada admin acrescentada depois; com as
  * leituras fixas, uma leitura nova muda o conjunto e reprova até ser classificada de novo. Ver `conferirClassificada`.
  *
+ * **`alcance-do-token` (T3.6, T6):** os arquivos que o MCP chama saíram da dívida `mcp` (teto 0) por esta propriedade. O
+ * analisador não segue o client recebido por parâmetro, então as leituras seguem acusadas e ficam FIXAS aqui, com o teste.
+ *
  * Medido em `55991ea` (develop, 2026-11-30). A contagem de chamadas está em `05-revisao.md`.
  *
  * **O teto SUBIU de 41 para 45 no review do #160.** Três linhas são dívida REVELADA, não nova, e a quarta veio do #163
@@ -56,8 +59,8 @@ export interface EntradaClassificada {
   categoria: "classificada";
   /** Por que o arquivo dispensa a função. Obrigatório. */
   motivo: string;
-  /** `sessao-primeiro`: lê pela sessão a entidade que dá acesso, e só depois usa admin/`pg`. `papel-minimo`: só `papelMinimo`+ chega à leitura. */
-  propriedade: "sessao-primeiro" | "papel-minimo";
+  /** `sessao-primeiro`: lê pela sessão a entidade que dá acesso, e só depois usa admin/`pg`. `papel-minimo`: só `papelMinimo`+ chega à leitura. `alcance-do-token` (T3.6, T6): no caminho do MCP o alcance é aplicado antes ou na própria consulta, ou nada de conversa sai. */
+  propriedade: "sessao-primeiro" | "papel-minimo" | "alcance-do-token";
   /** Obrigatório em `papel-minimo`: o papel mínimo da rota. `viewer` e `agent` não dispensam a função. */
   papelMinimo?: "manager" | "admin";
   /** O teste que PROVA a propriedade (ordem sessão→admin; papel mínimo). Caminho a partir da raiz; tem de existir. */
@@ -88,7 +91,6 @@ export const GLOBS: readonly EntradaPorGlob[] = [
 ];
 
 const T35 = "T3.5 (aplicar a função na rota de pessoa)";
-const T36 = "T3.6 (MCP, com spec própria)";
 const CHAMADOR = "classificar o chamador: quem passa o client decide se é pessoa, sistema ou MCP";
 
 /** DÍVIDA. Por arquivo. Só diminui. */
@@ -104,21 +106,6 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     categoria: "pessoa",
     motivo: "rota que serve uma pessoa e lê tabela protegida com client admin (ou com tabela em variável)",
     destino: T35,
-  })),
-
-  // ── mcp: handlers e ferramentas que o MCP chama. O token não tem usuário nem setor (F1).
-  ...[
-    "app/api/v1/contacts/_handler.ts",
-    "app/api/v1/conversations/_handler.ts",
-    "app/api/v1/leads/_handler.ts",
-    "app/api/v1/messages/_handler.ts",
-    "lib/mcp/tools/governance.ts",
-    "lib/mcp/tools/handoff.ts",
-  ].map((arquivo): EntradaPorArquivo => ({
-    arquivo,
-    categoria: "mcp",
-    motivo: "compartilhado com o MCP, e o token não tem usuário nem setor (decisão F1 da #67)",
-    destino: T36,
   })),
 
   // ── indeterminado: o client chega por parâmetro (ou é criado no arquivo, sem se saber quem chama). NÃO é seguro.
@@ -240,10 +227,91 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
     teste: "app/api/v1/conversations/[id]/draft-reply/route.test.ts",
     leituras: [{ forma: "pg", tabela: "ai_reply_drafts" }],
   },
+  {
+    arquivo: "app/api/v1/contacts/_handler.ts",
+    categoria: "classificada",
+    motivo: "a leitura é a prévia da última conversa, anexada ao contato; o REST lê pela sessão e as duas ferramentas do MCP montam a resposta campo a campo, sem a prévia",
+    propriedade: "alcance-do-token",
+    teste: "lib/mcp/tools/contacts.alcance.test.ts",
+    leituras: [
+      { forma: "indeterminado", tabela: "conversations" },
+    ],
+  },
+  {
+    arquivo: "app/api/v1/conversations/_handler.ts",
+    categoria: "classificada",
+    motivo: "pelo MCP, a lista filtra o alcance na própria consulta (filtroDeAlcance) e a leitura por id vem depois da guarda da ferramenta; o PATCH só é chamado pelo REST, com a sessão",
+    propriedade: "alcance-do-token",
+    teste: "app/api/v1/conversations/_handler.alcance.test.ts",
+    leituras: [
+      { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado", tabela: "conversations" },
+    ],
+  },
+  {
+    arquivo: "app/api/v1/leads/_handler.ts",
+    categoria: "classificada",
+    motivo: "lê só atividade stage_changed, que não é conversacional, e não devolve o que leu (o lead segue a dimensão sem setor)",
+    propriedade: "alcance-do-token",
+    teste: "app/api/v1/leads/_handler.alcance.test.ts",
+    leituras: [
+      { forma: "indeterminado", tabela: "crm_lead_activities" },
+    ],
+  },
+  {
+    arquivo: "app/api/v1/messages/_handler.ts",
+    categoria: "classificada",
+    motivo: "pelo MCP, o histórico e o envio vêm depois da guarda da conversa na ferramenta; os outros chamadores são o REST (sessão) e processos do sistema",
+    propriedade: "alcance-do-token",
+    teste: "lib/mcp/tools/messages.alcance.test.ts",
+    leituras: [
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "messages" },
+      { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado", tabela: "conversations" },
+    ],
+  },
+  {
+    arquivo: "lib/mcp/tools/governance.ts",
+    categoria: "classificada",
+    motivo: "assign e manage_tags conferem a conversa contra o alcance antes de qualquer escrita",
+    propriedade: "alcance-do-token",
+    teste: "lib/mcp/tools/governance.alcance.test.ts",
+    leituras: [
+      { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado-tabela", tabela: null },
+    ],
+  },
+  {
+    arquivo: "lib/mcp/tools/handoff.ts",
+    categoria: "classificada",
+    motivo: "o handoff confere a conversa contra o alcance antes de qualquer efeito; as leituras seguintes são da mesma conversa",
+    propriedade: "alcance-do-token",
+    teste: "lib/mcp/tools/handoff.alcance.test.ts",
+    leituras: [
+      { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado", tabela: "conversations" },
+    ],
+  },
 ];
 
 /**
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 4, mcp: 6, indeterminado: 25 } as const;
+export const TETO = { pessoa: 4, mcp: 0, indeterminado: 25 } as const;

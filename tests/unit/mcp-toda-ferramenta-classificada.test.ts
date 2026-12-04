@@ -39,13 +39,14 @@ const COM_ALCANCE = {
   /** Escolhe a conversa pelo contato, e escolher já grava: a guarda vem antes (04-tarefas, T4). */
   escolhe_a_conversa: ["crm_schedule_followup"],
   agregado_de_conversas: ["crm_get_queue_status", "crm_list_tags", "crm_list_at_risk_leads"],
-  contato_com_previa_de_conversa: ["crm_search_contacts", "crm_get_contact"],
 } as const;
 
 /** Não precisam de filtro de departamento, e o motivo é o nome da lista. */
 const SEM_ALCANCE = {
   /** Para token externo o compromisso nasce sem conversa (Q-5; 04-tarefas, T4). */
   nasce_sem_conversa: ["crm_book_appointment"],
+  /** O handler anexa a prévia da conversa, mas a ferramenta monta a resposta sem ela (`contacts.alcance.test.ts`). */
+  nao_devolve_a_previa: ["crm_search_contacts", "crm_get_contact"],
   /** Texto da organização, não de um setor (Q-6 e Q-7, decisão do dono). */
   texto_da_organizacao: [
     "crm_search_knowledge",

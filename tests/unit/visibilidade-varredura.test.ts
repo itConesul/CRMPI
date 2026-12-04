@@ -483,6 +483,11 @@ describe("CA-7 · `classificada`: a categoria permanente que dispensa a função
     expect(conferirClassificada({ ...ok, leituras: [] }, [], true).join("|")).toContain("sem leituras declaradas");
   });
 
+  it("alcance-do-token confere sem papelMinimo, e reprova com ele", () => {
+    expect(conferirClassificada({ ...ok, propriedade: "alcance-do-token", papelMinimo: undefined }, real, true)).toEqual([]);
+    expect(conferirClassificada({ ...ok, propriedade: "alcance-do-token" }, real, true).join("|")).toContain("papelMinimo só vale");
+  });
+
   it("sessao-primeiro não leva papelMinimo", () => {
     expect(conferirClassificada({ ...ok, propriedade: "sessao-primeiro" }, real, true).join("|")).toContain("papelMinimo só vale");
   });

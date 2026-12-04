@@ -508,11 +508,11 @@ export function conferirClassificada(
 ): string[] {
   const problemas: string[] = [];
   if (e.motivo.trim() === "") problemas.push("sem motivo");
-  if (e.propriedade !== "sessao-primeiro" && e.propriedade !== "papel-minimo") problemas.push(`propriedade inválida: ${e.propriedade}`);
+  if (!["sessao-primeiro", "papel-minimo", "alcance-do-token"].includes(e.propriedade)) problemas.push(`propriedade inválida: ${e.propriedade}`);
   if (e.propriedade === "papel-minimo" && e.papelMinimo !== "manager" && e.papelMinimo !== "admin") {
     problemas.push("papel-minimo exige papelMinimo manager ou admin: agent e viewer não dispensam a função");
   }
-  if (e.propriedade === "sessao-primeiro" && e.papelMinimo !== undefined) problemas.push("papelMinimo só vale em papel-minimo");
+  if (e.propriedade !== "papel-minimo" && e.papelMinimo !== undefined) problemas.push("papelMinimo só vale em papel-minimo");
   if (e.teste.trim() === "" || !testeExiste) problemas.push(`o teste que prova a propriedade não existe: ${e.teste}`);
   if (e.leituras.length === 0) problemas.push("sem leituras declaradas: o que se classifica é a leitura, e a lista fixa é a trava");
 
