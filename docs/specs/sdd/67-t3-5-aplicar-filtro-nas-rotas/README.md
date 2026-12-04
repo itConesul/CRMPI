@@ -1,7 +1,7 @@
 # Aplicar o filtro de setor nas rotas que servem uma pessoa (T3.5 da #67)
 
 **Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T3.5** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`; não há issue própria, como as outras T3.x)
-**Estado:** `implementando`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `concluida`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** cMoreiraSul (com Claude)
 **Medido em:** `f38dc38` (develop, 2026-12-02); reescrita da versão de `a28f695` (2026-11-30)
 
@@ -27,13 +27,13 @@ fragmento de `.changes/`.
 | [`05-revisao.md`](05-revisao.md) | Review e aprovação |
 
 ## Checklist de aprovação
-- [ ] Cada requisito rastreia para a decisão F6/Q-4 ou para a spec da T3.4
-- [ ] Toda afirmação sobre o código existente cita arquivo e foi verificada (ou está em "NÃO VERIFICADO")
-- [ ] Todo critério de aceite tem dono de prova em `03-testes.md`
-- [ ] Fora de escopo está explícito
-- [ ] Impacto em schema, RLS, API e `.changes/` declarado
-- [ ] Living System Checklist respondido em `02-design.md`
-- [ ] As perguntas Q-1 a Q-5 respondidas e registradas em `05-revisao.md`
-- [ ] Revisor registrou a aprovação em `05-revisao.md`
+- [x] Cada requisito rastreia para a decisão F6/Q-4 ou para a spec da T3.4
+- [x] Toda afirmação sobre o código existente cita arquivo e foi verificada (ou está em "NÃO VERIFICADO")
+- [x] Todo critério de aceite tem dono de prova em `03-testes.md`
+- [x] Fora de escopo está explícito
+- [x] Impacto em schema, RLS, API e `.changes/` declarado
+- [x] Living System Checklist respondido em `02-design.md`
+- [x] As perguntas Q-1 a Q-6 respondidas e registradas em `05-revisao.md`
+- [x] Revisor registrou a aprovação em `05-revisao.md`
 
 **Nenhum código é escrito antes da aprovação.** O PR de código cita esta spec e segue `04-tarefas.md`.
