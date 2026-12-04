@@ -56,6 +56,12 @@ const PARES: Array<{
     simbolo: "ActivityActorKind",
   },
   {
+    tabela: "api_tokens",
+    coluna: "department_scope",
+    arquivo: "lib/mcp/alcance-do-token.ts",
+    simbolo: "EscopoDeDepartamento",
+  },
+  {
     tabela: "crm_leads",
     coluna: "owner_kind",
     // lib/types/leads.ts → OwnerKind (o `null` do tipo é a ausência de dono, e
