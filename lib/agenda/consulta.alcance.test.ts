@@ -112,6 +112,15 @@ describe("listaAgendamentos: o alcance em duas consultas", () => {
     expect(idsDe(await listaAgendamentos(supabase, ORG, { ...base, filtroDeAlcance: FILTRO }))).toEqual(["a", "z"]);
   });
 
+  it("o BANCO também desempata pelo id: com horários iguais na borda do limite, o corte não é arbitrário", async () => {
+    const { supabase, consultas } = supabaseFalso({});
+    await listaAgendamentos(supabase, "org-1", { ...base, filtroDeAlcance: "department_id.is.null" });
+    expect(consultas).toHaveLength(2);
+    for (const c of consultas) {
+      expect(metodos(c, "order").map((a) => a[0])).toEqual(["starts_at", "id"]);
+    }
+  });
+
   it("FALHA FECHADA: erro em QUALQUER das duas consultas responde `erro_interno`, sem devolver a metade que veio", async () => {
     for (const erroEm of ["semConversa", "daConversa"] as const) {
       const { supabase } = supabaseFalso({

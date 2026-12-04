@@ -502,6 +502,8 @@ export async function listaAgendamentos(
     .select(comConversa ? `${COLUNAS_DO_COMPROMISSO}, conversations:conversation_id!inner(id)` : COLUNAS_DO_COMPROMISSO)
     .eq("organization_id", organizationId)
     .order("starts_at", { ascending: true })
+    // Desempate no BANCO: com horários iguais na borda do `limit`, sem ele o corte é arbitrário.
+    .order("id", { ascending: true })
     .limit(params.limite);
 
   if (idsPorLead) q = q.in("id", idsPorLead);
