@@ -13,6 +13,7 @@ import {
 } from "@/app/api/v1/conversations/_handler";
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { getQueuePositions } from "@/lib/routing/queue";
+import { carregarVisao } from "../visibilidade-das-ferramentas";
 import { resolveUserNames } from "./_users";
 import type { McpToolDefinition } from "../types";
 
@@ -56,6 +57,8 @@ export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // O alcance do token entra na CONSULTA (T3.6): a página e o cursor contam só o que ele enxerga. Falha fechada.
+    const visao = await carregarVisao(ctx);
     const result = await listConversationsHandler(
       ctx.supabase,
       {
@@ -74,6 +77,7 @@ export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
         limit: input.limit,
         cursor: input.cursor,
       },
+      { filtroDeAlcance: visao.filtroDeConversas() },
     );
     let conversations = result.conversations;
     if (input.contact_id) {
