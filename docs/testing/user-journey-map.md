@@ -2000,10 +2000,10 @@ e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento q
 
 | Caso | O que se prova | Resultado |
 |---|---|---|
-| J22b.1 | O admin cria um setor, define quem atende, renomeia e apaga, pela tela | spec `departamentos-tela`: **ainda não executada** |
-| J22b.2 | O manager vê os setores e define pessoas; não cria nem apaga | spec `departamentos-tela`: **ainda não executada** |
+| J22b.1 | O admin cria um setor, define quem atende, renomeia e apaga, pela tela | spec `departamentos-tela`: **passou** no CI do PR #218 |
+| J22b.2 | O manager vê o setor e o botão de pessoas; não vê o de criar nem o de apagar | spec `departamentos-tela`: **passou** no CI do PR #218 |
 
-**Não provado pela tela:** mover conversas entre setores e a tela em espanhol.
+**Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.
 
 ## J23 — Mencionar um colega numa nota interna, escolhendo-o numa lista `[P1]` (2026-11-25)
 
