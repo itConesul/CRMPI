@@ -8351,6 +8351,9 @@ export const DICIONARIO: Traducoes = {
   "Não foi possível ler as pessoas do setor agora.": { es: "No fue posible leer las personas del sector ahora." },
   "Salvar pessoas": { es: "Guardar personas" },
   "Pessoas do setor salvas.": { es: "Personas del sector guardadas." },
+  "Departamento não encontrado nesta organização.": { es: "Departamento no encontrado en esta organización." },
+  "Não foi possível criar o token.": { es: "No fue posible crear el token." },
+  "Não foi possível ler os departamentos dos tokens.": { es: "No fue posible leer los departamentos de los tokens." },
 };
 
 /**

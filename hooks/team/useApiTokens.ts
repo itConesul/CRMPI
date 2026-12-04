@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
+import type { EscopoDeDepartamento } from "@/lib/mcp/alcance-do-token";
 import type { CreateApiTokenInput } from "@/lib/schemas/team";
 
 export interface ApiTokenRow {
@@ -13,6 +14,9 @@ export interface ApiTokenRow {
   expires_at: string | null;
   revoked_at: string | null;
   created_at: string;
+  /** Alcance sobre departamentos (#67, T3.6). `departments` com lista vazia = só a conversa sem setor. */
+  department_scope: EscopoDeDepartamento;
+  department_ids: string[];
 }
 
 export interface CreatedApiToken extends ApiTokenRow {
