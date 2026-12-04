@@ -17,16 +17,18 @@ const AG_MANUAL = "a9000000-0000-4000-8000-00000000000c";
 const AG_CONVERSA_SUMIDA = "a9000000-0000-4000-8000-00000000000d";
 
 const alterarAgendamentoHandler = vi.fn(async (..._a: unknown[]) => ({ id: "x" }));
+const marcarAgendamentoHandler = vi.fn(async (..._a: unknown[]) => ({ id: "novo", meeting_state: null }));
 const cancelarAgendamentoHandler = vi.fn(async (..._a: unknown[]) => ({ id: "x" }));
 const listaAgendamentos = vi.fn(async (..._a: unknown[]) => ({ ok: true as const, agendamentos: [] }));
 vi.mock("@/lib/agenda/consulta", async (original) => ({
   ...(await original<typeof ConsultaDaAgenda>()),
   listaAgendamentos: (...a: unknown[]) => listaAgendamentos(...a),
+  idDoTipoPorSlug: async () => ({ id: "tipo-1", nome: "Consulta" }),
 }));
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
   alterarAgendamentoHandler: (...a: unknown[]) => alterarAgendamentoHandler(...a),
   cancelarAgendamentoHandler: (...a: unknown[]) => cancelarAgendamentoHandler(...a),
-  marcarAgendamentoHandler: vi.fn(),
+  marcarAgendamentoHandler: (...a: unknown[]) => marcarAgendamentoHandler(...a),
 }));
 
 const LINHAS: Record<string, Record<string, unknown>> = {
@@ -89,6 +91,7 @@ const empresaInteira: AtorDeVisibilidade = { tipo: "token", tokenId: "t1", organ
 const nativo: AtorDeVisibilidade = { tipo: "sistema", motivo: "runtime nativo em processo" };
 
 beforeEach(() => {
+  marcarAgendamentoHandler.mockClear();
   listaAgendamentos.mockClear();
   alterarAgendamentoHandler.mockClear();
   cancelarAgendamentoHandler.mockClear();
@@ -200,5 +203,32 @@ describe("crm_list_appointments: o alcance", () => {
       m.crmListAppointments.handler({ contact_id: "c0000000-0000-4000-8000-000000000001" } as never, ctxCom(restrito([SETOR_A]))),
     ).rejects.toThrow();
     expect(listaAgendamentos).not.toHaveBeenCalled();
+  });
+});
+
+describe("crm_book_appointment: não escolhe a conversa (grupo C do inventário, #229)", () => {
+  const marcar = async (ctx: never) => {
+    const m = await import("./agendamento");
+    return m.crmBookAppointment.handler(
+      { event_type_slug: "consulta", starts_at: "2026-12-10T12:00:00-03:00", contact_id: "c0000000-0000-4000-8000-000000000001" },
+      ctx,
+    );
+  };
+
+  it("NUNCA passa `conversation_id` ao handler: o compromisso de um token HTTP nasce SEM conversa, então não pode ser amarrado a uma de outro setor", async () => {
+    for (const ator of [restrito([SETOR_A]), restrito([]), empresaInteira]) {
+      marcarAgendamentoHandler.mockClear();
+      await marcar(ctxCom(ator));
+      const [, ctxDoHandler, entrada] = marcarAgendamentoHandler.mock.calls[0] as [unknown, Record<string, unknown>, Record<string, unknown>];
+      expect(entrada).not.toHaveProperty("conversation_id");
+      // E o único caminho que traz uma conversa (a fronteira do runtime, para o Google Meet) NÃO existe para o cliente MCP.
+      expect(ctxDoHandler.meetingBooking).toBeUndefined();
+    }
+  });
+
+  it("não lê conversa nem a organização para marcar: não há o que guardar (Q-5: sem conversa vale como sem setor)", async () => {
+    await marcar(ctxCom(restrito([SETOR_A])));
+    expect(linhasLidas).toBe(0);
+    expect(marcarAgendamentoHandler).toHaveBeenCalledTimes(1);
   });
 });
