@@ -22,5 +22,6 @@ antes de qualquer migration.
 | [`03-testes.md`](03-testes.md) | Critério → prova |
 | [`04-tarefas.md`](04-tarefas.md) | Ordem de implementação |
 | [`05-revisao.md`](05-revisao.md) | Perguntas ao dono e aprovação |
+| [`06-inventario-t0.md`](06-inventario-t0.md) | Medição da T0, ferramenta por ferramenta, e as perguntas que ela abriu |
 
 **Nenhum código é escrito antes da aprovação.**
