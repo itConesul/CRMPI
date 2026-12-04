@@ -124,7 +124,6 @@ export async function garantirConversaNoAlcance(
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw erroDeInexistente();
-  const linha = data as ConversaDoAlcance;
   // O predicado é chamado AQUI, sobre o que a leitura devolveu (ver conversaNoAlcance).
   const visivel = podeVerConversa(ctx.visibilidade, visao.organizacao, {
     assignedToUserId: (data as ConversaDoAlcance).assigned_to_user_id,
