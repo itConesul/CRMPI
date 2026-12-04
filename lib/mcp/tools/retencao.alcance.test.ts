@@ -20,6 +20,8 @@ const resolveAlvoDoRetorno = vi.fn(async (..._a: unknown[]): Promise<Record<stri
 const retornoNoAlcance = vi.fn(async (..._a: unknown[]) => true);
 const atendimentoDoContatoNoAlcance = vi.fn(async (..._a: unknown[]) => true);
 const audit = vi.fn(async (..._a: unknown[]) => undefined);
+const carregaRadarDeRisco = vi.fn(async (..._a: unknown[]) => ({ items: [], counts: {}, total: 0, sem_proximo_passo: [], total_sem_proximo_passo: 0 }));
+vi.mock("@/lib/leads/radar-de-risco", () => ({ carregaRadarDeRisco: (...a: unknown[]) => carregaRadarDeRisco(...a) }));
 
 vi.mock("@/lib/followup/retorno-crm", () => ({
   agendaRetornoNoCrm: (...a: unknown[]) => agendaRetornoNoCrm(...a),
@@ -70,7 +72,7 @@ const empresaInteira: AtorDeVisibilidade = { tipo: "token", tokenId: "t1", organ
 const nativo: AtorDeVisibilidade = { tipo: "sistema", motivo: "runtime nativo em processo" };
 
 beforeEach(() => {
-  for (const f of [agendaRetornoNoCrm, cancelaRetornoNoCrm, listaRetornosNoCrm, resolveAlvoDoRetorno, retornoNoAlcance, atendimentoDoContatoNoAlcance, audit]) f.mockClear();
+  for (const f of [carregaRadarDeRisco, agendaRetornoNoCrm, cancelaRetornoNoCrm, listaRetornosNoCrm, resolveAlvoDoRetorno, retornoNoAlcance, atendimentoDoContatoNoAlcance, audit]) f.mockClear();
   retornoNoAlcance.mockResolvedValue(true);
   atendimentoDoContatoNoAlcance.mockResolvedValue(true);
   isolamentoLigado = true;
@@ -195,5 +197,33 @@ describe("crm_schedule_followup", () => {
     expect(escondido.motivo).toBe("ja_existe_retorno");
     expect(escondido.retorno_existente).toBeUndefined();
     expect(JSON.stringify(escondido)).not.toContain(RETORNO);
+  });
+});
+
+describe("crm_list_at_risk_leads", () => {
+  const filtroDe = () => (carregaRadarDeRisco.mock.calls.at(-1)![1] as { filtroDeAlcance: string | null }).filtroDeAlcance;
+
+  it("token restrito: o filtro do alcance vai para o radar; lista de setores vazia: só as conversas sem setor", async () => {
+    const { crmListAtRiskLeads } = await import("./retencao");
+    await crmListAtRiskLeads.handler({ limit: 50 }, ctxCom(restrito([SETOR_A])));
+    expect(filtroDe()).toBe(`department_id.is.null,department_id.in.(${SETOR_A})`);
+    await crmListAtRiskLeads.handler({ limit: 50 }, ctxCom(restrito([])));
+    expect(filtroDe()).toBe("department_id.is.null");
+  });
+
+  it("isolamento desligado, empresa inteira e runtime nativo: sem filtro", async () => {
+    const { crmListAtRiskLeads } = await import("./retencao");
+    isolamentoLigado = false;
+    await crmListAtRiskLeads.handler({ limit: 50 }, ctxCom(restrito([SETOR_A])));
+    await crmListAtRiskLeads.handler({ limit: 50 }, ctxCom(empresaInteira));
+    await crmListAtRiskLeads.handler({ limit: 50 }, ctxCom(nativo));
+    expect(carregaRadarDeRisco.mock.calls.map((c) => (c[1] as { filtroDeAlcance: string | null }).filtroDeAlcance)).toEqual([null, null, null]);
+  });
+
+  it("FALHA FECHADA: organização ilegível recusa, e o radar nem é lido", async () => {
+    const { crmListAtRiskLeads } = await import("./retencao");
+    falhaNaOrganizacao = true;
+    await expect(crmListAtRiskLeads.handler({ limit: 50 }, ctxCom(restrito([SETOR_A])))).rejects.toThrow();
+    expect(carregaRadarDeRisco).not.toHaveBeenCalled();
   });
 });

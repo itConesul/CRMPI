@@ -428,8 +428,11 @@ export const crmListAtRiskLeads: McpToolDefinition<typeof radarShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // Alcance do token (T3.6, T4): o ponteiro de conversa e a demanda sem próximo passo respeitam o alcance. Falha fechada.
+    const visao = await carregarVisao(ctx);
     const radar = await carregaRadarDeRisco(ctx.supabase, {
       organizationId: ctx.organizationId,
+      filtroDeAlcance: visao.filtroDeConversas(),
       limit: input.limit,
       ...(input.min_hours !== undefined ? { minHours: input.min_hours } : {}),
     });

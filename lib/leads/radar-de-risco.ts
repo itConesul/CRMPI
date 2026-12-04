@@ -93,6 +93,20 @@ export interface OpcoesDoRadar {
   now?: Date;
   /** Apenas a rota humana passa o papel efetivo; as consultas usam seu client RLS. */
   humanRole?: Role;
+  /**
+   * Filtro PostgREST (`.or(...)`) do ALCANCE de quem pergunta sobre as CONVERSAS (#67, T3.6, T4). O lead é da dimensão SEM setor e
+   * o ator o vê como hoje; o que muda é o que vem DE conversa: o ponteiro `conversation_id` e o `assignee_kind` saem só de
+   * conversa do alcance, e a demanda sem próximo passo só aparece se TODAS as conversas ligadas a ela estão no alcance (Q-3 da
+   * T4b; demanda sem conversa, como hoje). `null`/ausente = sem filtro.
+   */
+  filtroDeAlcance?: string | null;
+}
+
+/** Lotes de ids para `.in()`: o gateway devolve 414 a partir de ~187 ids numa URL. */
+function emLotes<T>(itens: readonly T[], tamanho = 100): T[][] {
+  const lotes: T[][] = [];
+  for (let i = 0; i < itens.length; i += tamanho) lotes.push(itens.slice(i, i + tamanho));
+  return lotes;
 }
 
 export async function carregaRadarDeRisco(
@@ -167,6 +181,14 @@ export async function carregaRadarDeRisco(
   const nameByContact = new Map<string, string | null>();
 
   if (contactIds.length > 0) {
+    let consultaDeConversas = admin
+      .from("conversations")
+      .select("id, contact_id, assignee_kind")
+      .eq("organization_id", organizationId)
+      .in("contact_id", contactIds);
+    // O ponteiro para a conversa e o `assignee_kind` saem só de conversa do alcance (filtrado NA consulta).
+    if (opts.filtroDeAlcance) consultaDeConversas = consultaDeConversas.or(opts.filtroDeAlcance);
+
     const [followups, convs, contacts] = await Promise.all([
       admin
         .from("cron_jobs")
@@ -176,11 +198,7 @@ export async function carregaRadarDeRisco(
         .eq("enabled", true)
         .gt("next_run_at", nowIso)
         .in("contact_id", contactIds),
-      admin
-        .from("conversations")
-        .select("id, contact_id, assignee_kind")
-        .eq("organization_id", organizationId)
-        .in("contact_id", contactIds),
+      consultaDeConversas,
       admin
         .from("contacts")
         .select("id, name, display_name")
@@ -289,6 +307,38 @@ export async function carregaRadarDeRisco(
       }
     }
     demandasVisiveis = demandasVisiveis.filter(d => d.lead_id ? visibleLeads.has(d.lead_id) : visibleLeadless.has(d.id));
+  }
+
+  if (opts.filtroDeAlcance && demandasVisiveis.length > 0) {
+    // Q-3 da T4b: vê a demanda quem enxerga TODAS as conversas ligadas a ela; sem conversa, como hoje. Tudo em lotes e com falha
+    // FECHADA: erro de leitura SOBE, nunca vira "sem conversa ligada".
+    const ligadas = new Map<string, Set<string>>();
+    for (const lote of emLotes(demandasVisiveis.map((d) => d.id as string))) {
+      const { data, error } = await admin
+        .from("demanda_conversas")
+        .select("demanda_id, conversation_id")
+        .eq("organization_id", organizationId)
+        .in("demanda_id", lote);
+      if (error) throw new Error(`radar_alcance_links_failed: ${error.message}`);
+      for (const l of (data ?? []) as Array<{ demanda_id: string; conversation_id: string }>) {
+        ligadas.set(l.demanda_id, (ligadas.get(l.demanda_id) ?? new Set()).add(l.conversation_id));
+      }
+    }
+    const noAlcance = new Set<string>();
+    for (const lote of emLotes([...new Set([...ligadas.values()].flatMap((c) => [...c]))])) {
+      const { data, error } = await admin
+        .from("conversations")
+        .select("id")
+        .eq("organization_id", organizationId)
+        .in("id", lote)
+        .or(opts.filtroDeAlcance);
+      if (error) throw new Error(`radar_alcance_conversas_failed: ${error.message}`);
+      for (const c of (data ?? []) as Array<{ id: string }>) noAlcance.add(c.id);
+    }
+    demandasVisiveis = demandasVisiveis.filter((d) => {
+      const conversas = ligadas.get(d.id as string);
+      return !conversas || [...conversas].every((id) => noAlcance.has(id));
+    });
   }
 
   const semProximoPasso: DemandaSemProximoPasso[] = demandasVisiveis.map((d) => {
