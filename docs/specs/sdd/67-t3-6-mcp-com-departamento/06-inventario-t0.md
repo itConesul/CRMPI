@@ -3,7 +3,7 @@
 **Medido em 2026-12-04, por leitura de código** (rastreio das chamadas `from`/`rpc`/SQL por AST, depois leitura dos pontos
 que devolvem dado). Nada foi executado contra banco. O rastreio não segue método de classe nem tabela montada em variável.
 
-São 60 ferramentas: **30 precisam de ação ou decisão, 30 não**. Onde este arquivo diverge do `02-design.md` §2.4, vale este.
+São 60 ferramentas: **26 precisam de filtro ou guarda; 34 não** (30 pela leitura, 4 por decisão do dono, Q-6 e Q-7). Onde este arquivo diverge do `02-design.md` §2.4, vale este.
 
 ## Precisam de ação
 
@@ -15,7 +15,7 @@ São 60 ferramentas: **30 precisam de ação ou decisão, 30 não**. Onde este a
 | D. Agregado ou derivado de conversas (3) | `crm_get_queue_status`, `crm_list_tags`, `crm_list_at_risk_leads` | contar e listar só o alcance |
 | E. Contato com resumo de conversa (2) | `crm_search_contacts`, `crm_get_contact` | os dois devolvem prévia da última mensagem (`withConversas`): escolher a última conversa **visível** |
 
-## Dependem de decisão do dono (4)
+## Texto da organização, sem filtro (4)
 
 | Ferramenta | O que foi lido |
 |---|---|
@@ -44,9 +44,11 @@ São 60 ferramentas: **30 precisam de ação ou decisão, 30 não**. Onde este a
 4. As "não medidas" de operação e privacidade não carregam conteúdo de conversa; memória, propostas e conhecimento viram
    as perguntas Q-6 e Q-7.
 
-## Perguntas ao dono (abertas)
+## Perguntas ao dono (respondidas)
 
-| # | Pergunta | Recomendação |
+Respondidas em 2026-12-04: o dono (Sciuba) aceitou as duas recomendações.
+
+| # | Pergunta | Decisão (recomendação aceita) |
 |---|---|---|
 | Q-6 | O token restrito busca no acervo "Conversas anteriores", que vem de qualquer setor? | **Sim.** É conhecimento da empresa: alguém marcou e o texto é anonimizado |
 | Q-7 | Memória da organização e propostas de melhoria ficam visíveis (e a memória, gravável) para token restrito? | **Sim.** São da organização, não de um setor |
