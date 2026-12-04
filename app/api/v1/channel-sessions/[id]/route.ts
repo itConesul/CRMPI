@@ -16,7 +16,8 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  * espera o QR, e o preflight custa seis contagens; quem precisa dele é o diálogo
  * de exclusão, uma vez, ao abrir. Contrato em `ChannelDeletionImpact`.
  *
- * Qualquer membro da org pode consultar. organization_id vem da sessão.
+ * Qualquer membro da org pode consultar o health check; o PREFLIGHT (`?impact=1`) exige `admin`, como o DELETE. organization_id
+ * vem da sessão.
  */
 import { assertWahaConnectionIdle, ChannelConnectionError } from "@/lib/channels/connect-waha";
 import { randomUUID } from "node:crypto";
@@ -136,6 +137,20 @@ export async function GET(
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) return fail("forbidden_tenant", "Nenhuma organização ativa.", 403, { requestId });
 
+  // Q-6 da T3.5 (#67, decisão do dono em 2026-12-03): o preflight conta conversas e mensagens do canal INTEIRO com client
+  // admin, inclusive as que o `agent` não vê. Exige o MESMO papel do DELETE que ele antecede. Vem ANTES da leitura do canal
+  // (quem não é admin não aprende nem se o canal existe) e antes de o client admin ser criado. O health check comum, sem
+  // `?impact=1`, segue aberto a qualquer membro: é pollado esperando o QR.
+  const pedeImpacto = req.nextUrl.searchParams.get("impact") === "1";
+  if (pedeImpacto) {
+    const authz = await requireRole("admin", {
+      requestId,
+      resource: "channel_sessions",
+      allowPlatformAdmin: true,
+    });
+    if (!authz.ok) return authz.response;
+  }
+
   const supabase = await createClient();
   const { data: session } = await supabase
     .from("channel_sessions")
@@ -145,10 +160,9 @@ export async function GET(
     .maybeSingle();
   if (!session) return fail("not_found", "Canal não encontrado.", 404, { requestId });
 
-  const impact =
-    req.nextUrl.searchParams.get("impact") === "1"
-      ? await loadDeletionImpact(activeOrg.orgId, id)
-      : null;
+  const impact = pedeImpacto
+    ? await loadDeletionImpact(activeOrg.orgId, id)
+    : null;
   const comImpacto = <T extends object>(corpo: T): T & { deletion_impact?: ChannelDeletionImpact } =>
     impact ? { ...corpo, deletion_impact: impact } : corpo;
 

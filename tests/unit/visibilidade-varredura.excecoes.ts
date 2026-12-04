@@ -98,7 +98,6 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     "app/api/v1/ai/inbox/[id]/route.ts",
     "app/api/v1/ai/inbox/resolve-all/route.ts",
     "app/api/v1/ai/inbox/route.ts",
-    "app/api/v1/channel-sessions/[id]/route.ts",
     "app/api/v1/demandas/[id]/route.ts",
   ].map((arquivo): EntradaPorArquivo => ({
     arquivo,
@@ -199,6 +198,15 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
     leituras: [{ forma: "indeterminado-tabela", tabela: null }],
   },
   {
+    arquivo: "app/api/v1/channel-sessions/[id]/route.ts",
+    categoria: "classificada",
+    motivo: "a leitura acusada é a contagem de loadDeletionImpact (conversations e messages do canal INTEIRO, com client admin), alcançável só por ?impact=1 e pelo DELETE, e os dois exigem admin: o requireRole(admin) vem antes de o client admin ser criado (Q-6, decisão do dono em 2026-12-03). O health check sem ?impact=1 não lê com admin",
+    propriedade: "papel-minimo",
+    papelMinimo: "admin",
+    teste: "app/api/v1/channel-sessions/[id]/route.test.ts",
+    leituras: [{ forma: "indeterminado-tabela", tabela: null }],
+  },
+  {
     arquivo: "app/api/v1/ai/budget/route.ts",
     categoria: "classificada",
     motivo: "a única leitura acusada é a do PATCH (retratarAvisos, agent_inbox_items por admin), que exige admin: o requireRole(admin) vem antes de o client admin ser criado; o GET é manager e não cria client admin",
@@ -238,4 +246,4 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 5, mcp: 6, indeterminado: 25 } as const;
+export const TETO = { pessoa: 4, mcp: 6, indeterminado: 25 } as const;
