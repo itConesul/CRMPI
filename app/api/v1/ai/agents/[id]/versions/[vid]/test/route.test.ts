@@ -148,3 +148,47 @@ vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   requireSupportWrite: vi.fn(async () => null),
   authenticatedSessionId: vi.fn(async () => "f2200000-0000-4000-8000-000000000099"),
 }));
+
+/**
+ * A PROPRIEDADE que classifica esta rota na varredura de visibilidade (#67, T3.5, `papel-minimo`): a rota escreve `ai_agent_runs`
+ * com client admin, e só `admin` chega lá — o `requireRole("admin")` vem antes de o client admin ser criado.
+ */
+describe("POST .../versions/:vid/test — só admin chega à escrita com client admin (classificada na varredura)", () => {
+  const chamar = async () => {
+    const { POST } = await import("./route");
+    return POST(
+      new NextRequest("http://localhost/x", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sample_message: "oi" }),
+      }),
+      { params: Promise.resolve({ id: AGENT, vid: VERSION }) },
+    );
+  };
+
+  beforeEach(() => {
+    vi.mocked(createAdminClient).mockClear();
+    vi.mocked(testAgentVersion).mockClear();
+    vi.mocked(requireRole).mockReset();
+  });
+
+  it.each(["viewer", "agent", "manager"] as Role[])("%s: 403 e o client admin NEM É CRIADO", async (papel) => {
+    vi.mocked(requireRole).mockImplementation(async (min: Role) =>
+      ROLE_RANK[papel] >= ROLE_RANK[min]
+        ? ({ ok: true, user: { id: USER, idioma: "pt-BR" }, org: { orgId: ORG, name: "Org", role: papel } } as never)
+        : ({ ok: false, response: new Response(null, { status: 403 }) } as never),
+    );
+    const res = await chamar();
+
+    expect(res.status).toBe(403);
+    expect(createAdminClient).not.toHaveBeenCalled();
+    expect(testAgentVersion).not.toHaveBeenCalled();
+  });
+
+  it("o papel mínimo que a rota PEDE é `admin` (é o que a classificação declara)", async () => {
+    vi.mocked(requireRole).mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) } as never);
+    await chamar();
+
+    expect(vi.mocked(requireRole).mock.calls.map(([min]) => min)).toEqual(["admin"]);
+  });
+});
