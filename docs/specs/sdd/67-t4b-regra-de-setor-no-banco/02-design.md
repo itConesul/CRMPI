@@ -1,0 +1,98 @@
+# 02 — Design
+
+**Verificado em:** `87ebcf7`. Base: `../67-expediente-e-setor/02-design.md` §1 (F5, F6) e §4.3, que seguem valendo no
+que esta spec não corrige.
+
+## 1. O que existe hoje (lido no `baseline.sql`)
+- `fn_can_view_conversation(org, assigned)`: sem setor; `viewer`, `manager` e `admin` veem tudo.
+- Dependentes: policies `conversations_select` e `tenant_isolation_ai_reply_drafts_all`; funções `fn_appointment_stamp`,
+  `fn_meet_action`, `fn_reply_action`. Reconferir: `grep -n fn_can_view_conversation supabase/baseline.sql`.
+- Estrutura de setor (T4a) e `lib/visibilidade` (T3.4, espelho com o interruptor) já estão na `develop`.
+- **Já fechado desde o desenho de 2026-11:** `delete` em `conversations` revogado; `messages_update/delete` e
+  `conversation_notes` já herdam a conversa; `event_log`, `outbound_copies`, `ai_invocations`, `ai_router_decisions` e
+  `lead_state_transitions` sem acesso de `authenticated`; escrita revogada nas tabelas do motor do agente.
+
+**NÃO VERIFICADO:** a policy efetiva de cada tabela num banco instalado (as linhas abaixo saem da leitura do arquivo,
+que tem dump e apêndices; vale o que a T0 ler em `pg_policies`); tabelas criadas depois de 2026-11-27 com texto de
+conversa; outras funções `security definer` executáveis por `authenticated` que leiam ou escrevam conversa.
+
+## 2. Função
+```
+fn_can_view_conversation(p_org uuid, p_assigned_to_user_id uuid, p_department_id uuid) returns boolean
+  -- sql, stable, security definer; revoke de public e anon; grant a authenticated e service_role
+```
+Ordem das decisões, igual à de `lib/visibilidade/regra.ts`:
+1. platform admin → vê; sem papel → não; `manager`/`admin` → vê.
+2. `viewer` → com o interruptor ligado, só sem setor ou dos seus; desligado, vê.
+3. dono → vê.
+4. interruptor ligado e conversa de setor alheio → não.
+5. `visibility_mode`, como hoje.
+
+O interruptor é lido **dentro** da função (só o booleano `true` liga): um único ponto liga e desliga tudo.
+A assinatura antiga é removida ao fim do apêndice, depois de os cinco dependentes migrarem. As três `plpgsql` são
+recriadas na mesma migration (o `drop function` não as acusa, F5).
+
+## 3. Conversas, mensagens e atribuição
+- SQL de `../67-expediente-e-setor/02-design.md` §4.3, com a função nova: `conversations_agent_insert/update`,
+  `messages_insert/update/delete` e o trigger `fn_guard_department_change`. `conversations_agent_delete` não volta.
+- `conversation_assignment_events`: `insert` passa a exigir a conversa visível.
+- `fn_conversation_assign`: quando há `auth.uid()`, confere a visibilidade antes de escrever; conversa invisível
+  responde como inexistente (devolve zero linhas). `service_role` não muda.
+
+## 4. Tabelas do F6
+"Herda" = `exists` em `conversations` sob a RLS de quem consulta, somado à organização, para ler e escrever.
+
+| Tabela | Hoje | T4b |
+|---|---|---|
+| `ai_reply_drafts` | função antiga | função nova |
+| `agent_cases` | só organização | herda |
+| `agent_case_events` | só organização | herda pelo caso |
+| `contact_field_proposals`, `followup_enrollments`, `calendar_appointments`, `lead_checkpoints`, `ai_agent_runs` | só organização (escrita com papel em parte delas) | herda. Linha sem conversa: compromisso e follow-up criados à mão, como hoje; checkpoint, execução de agente e proposta, `manager`+ (Q-2) |
+| `agent_inbox_items` | só organização | com conversa, herda; kind de conversa sem ela, `manager`+; aviso da organização, como hoje; `appointment_*` segue `calendar_appointments` (T3.3b, Q-1 e Q-2) |
+| `crm_lead_activities` | regra de lead | lead **e**, quando conversacional, conversa; sem origem, `manager`+. `followup_scheduled` separa pelo `source_id` (T3.3, RF-10) |
+| `demandas` | só organização | vê quem enxerga **todas** as conversas ligadas; sem conversa, como hoje (Q-3) |
+| `demanda_conversas` | só organização; só o servidor lê | revogar `authenticated` |
+| `ai_chunks` | só organização | trecho de origem "conversas", só `manager`+; os demais como hoje (Q-4) |
+| `crm_lead_reactivations` | só organização | regra de lead (Q-5) |
+| `lead_notes`, `lead_state` | só organização | vê quem enxerga **algum** lead do contato; contato sem lead, como hoje (Q-6) |
+| `job_queue` | leitura por organização; uma rota lê `status` com sessão | revogar `authenticated`; antes, `agenda/agendamentos/[id]` passa a ler com client admin e `organization_id` (Q-7) |
+
+As linhas da tabela valem **também com o interruptor desligado**, pelo `visibility_mode` de hoje (Q-1): é mudança de
+comportamento no dia da atualização e vai para o changelog.
+
+`before_send_traces` fica fora (a T3.2 não achou texto de conversa). Nenhuma coluna nova.
+
+## 5. Rotas com client admin
+`ai/inbox` (GET), `ai/inbox/[id]`, `ai/inbox/resolve-all` e `demandas/[id]` aplicam `lib/visibilidade` na consulta, antes
+de ler ou escrever. `resolve-all` passa a resolver só o que quem chama enxerga. Cada uma sai da lista `pessoa` da
+varredura, e o teto vai a zero.
+
+## 6. Alternativas recusadas
+| Alternativa | Por que não |
+|---|---|
+| Interruptor em cada policy | muitos pontos para esquecer; recusado no F6 |
+| Manter a assinatura antiga ao lado da nova | um chamador esquecido ignoraria o setor em silêncio |
+| Gravar `department_id` em cada tabela | a visibilidade tem de acompanhar a transferência (F6-2) |
+| Uma migration única para tudo | revisão e reversão impraticáveis |
+
+## 7. Living System Checklist
+| Pergunta | Resposta |
+|---|---|
+| Entrada e saída | `PATCH /settings/department-isolation` → função → policies e as quatro rotas |
+| Log | `department_isolation.changed`; a recusa de rota segue o audit existente |
+| Tela | inbox, Central e ficha do contato passam a mostrar menos; nenhuma tela nova |
+| Porta | nenhuma nova |
+| Anti-morte | invariante de catálogo contra a assinatura antiga; varredura com teto `pessoa` zero; paridade SQL × TypeScript |
+| Laço de retorno | se esconder demais, o `admin` desliga o interruptor (não desfaz a herança da conversa, Q-1) ou ajusta os setores da pessoa |
+| Mapa vivo | `expediente-e-setor.architecture.json`: função → tabelas e rotas |
+
+## 8. Riscos
+| Risco | Resposta |
+|---|---|
+| Mudança de visão no dia da atualização, com o interruptor desligado | aceita pelo dono (Q-1); fragmento `exige_acao` não é preciso, declara-se em `capacidade_nova` |
+| Função por linha lenta | `explain (analyze, buffers)` com ~100 mil conversas; se preciso, `exists` inline |
+| `update.sh` recria a função antiga a cada reaplicação | o `drop` vem no fim; teste de update duas vezes, com dados |
+| Realtime não avisa quem perdeu o acesso | provado na T8; a lista já refaz a busca ao voltar o foco |
+| `UPDATE` direto que deixa a linha invisível ao autor falha | teste por fluxo: assumir, soltar, transferir, encerrar |
+| União do nono dígito anula `conversation_id` em `calendar_appointments` e `lead_checkpoints` | a linha passa a seguir a regra de "sem conversa" (Q-2: o compromisso fica como hoje, o checkpoint vai a `manager`+); tratar em issue própria |
+| #103 ainda aberta | conferir antes da implementação se o #219 a resolveu |
