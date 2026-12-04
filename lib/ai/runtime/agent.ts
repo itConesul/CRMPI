@@ -38,6 +38,7 @@ import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidad
 import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
+import { ATOR_DO_RUNTIME_NATIVO } from "@/lib/mcp/alcance-do-token";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 import { computeCostCents } from "./cost";
@@ -459,12 +460,14 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         `agent_run:${run.id}`,
         "role:ai_operator",
       ],
+      visibilidade: ATOR_DO_RUNTIME_NATIVO,
     };
     const ctx: McpContext = {
       organizationId: run.organization_id,
       role: "ai_operator",
       actor: auth.actor,
       apiTokenId: ephemeral.id,
+      visibilidade: ATOR_DO_RUNTIME_NATIVO,
       requestId: run.id,
       supabase: admin,
     };

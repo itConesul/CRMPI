@@ -11,6 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
 import type { Role } from "@/lib/auth/types";
+import type { AtorDeVisibilidade } from "@/lib/visibilidade/regra";
 
 export interface McpContext {
   /** Somente o runtime in-process fornece o job original, nunca o cliente MCP. */
@@ -19,6 +20,11 @@ export interface McpContext {
   role: Role;
   actor: Actor;
   apiTokenId: string;
+  /**
+   * Quem pergunta, para o filtro de setor (T3.6). OBRIGATÓRIO: quem monta o contexto declara o ator ou não compila.
+   * HTTP `/api/mcp` → `token`, do banco; runtime nativo → `sistema`, com motivo.
+   */
+  visibilidade: AtorDeVisibilidade;
   requestId: string;
   /** Service-role admin client. Tools devem filtrar `organization_id` em toda query. */
   supabase: SupabaseClient;

@@ -56,6 +56,7 @@ const ctx: McpContext = {
   // desta constante, e cada um só apareceu depois de o anterior ser corrigido.
   actor: { type: "ai_agent", id: "ag-1", role: "ai_operator" },
   apiTokenId: "tok-1",
+  visibilidade: { tipo: "sistema", motivo: "fixture: este teste não exercita a visibilidade por setor" },
   requestId: "req-1",
   supabase: {} as unknown as SupabaseClient,
 };
