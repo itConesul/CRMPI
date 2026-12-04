@@ -13,7 +13,9 @@ import {
 } from "@/app/api/v1/conversations/_handler";
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { getQueuePositions } from "@/lib/routing/queue";
-import { carregarVisao } from "../visibilidade-das-ferramentas";
+import { ApiError } from "@/lib/api/types";
+import { traduzir } from "@/lib/i18n/dicionario";
+import { carregarVisao, garantirConversaNoAlcance } from "../visibilidade-das-ferramentas";
 import { resolveUserNames } from "./_users";
 import type { McpToolDefinition } from "../types";
 
@@ -46,6 +48,10 @@ const listInputShape = {
   limit: z.number().int().min(1).max(50).default(10),
   cursor: z.string().optional(),
 };
+
+/** O MESMO erro que o handler dá à conversa que não existe: fora do alcance é inexistente (RF-5). */
+const conversaNaoEncontrada = (requestId: string) =>
+  new ApiError(404, "not_found", undefined, requestId, traduzir("Conversa não encontrada.", "pt-BR"));
 
 export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
   name: "crm_list_conversations",
@@ -129,6 +135,8 @@ export const crmGetConversation: McpToolDefinition<typeof getInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // Alcance do token (T3.6): conversa de outro setor responde como inexistente, antes de qualquer leitura de detalhe.
+    await garantirConversaNoAlcance(ctx, input.conversation_id, () => conversaNaoEncontrada(ctx.requestId));
     const conv = await getConversationHandler(
       ctx.supabase,
       {
@@ -182,6 +190,8 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // ANTES do handler: ele registra a visita do gestor (#70) quando o conteúdo sai, e isso é um efeito.
+    await garantirConversaNoAlcance(ctx, input.conversation_id, () => conversaNaoEncontrada(ctx.requestId));
     const result = await listMessagesHandler(
       ctx.supabase,
       {

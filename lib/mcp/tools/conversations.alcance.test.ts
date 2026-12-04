@@ -30,10 +30,34 @@ vi.mock("./_users", () => ({ resolveUserNames: async () => new Map() }));
 let isolamentoLigado = true;
 let falhaNaOrganizacao = false;
 let organizacoesLidas = 0;
+let conversasLidas = 0;
+
+const CONV_A = "c0000000-0000-4000-8000-00000000000a";
+const CONV_B = "c0000000-0000-4000-8000-00000000000b";
+const CONV_SEM_SETOR = "c0000000-0000-4000-8000-00000000000c";
+const CONVERSAS: Record<string, { id: string; assigned_to_user_id: string | null; department_id: string | null }> = {
+  [CONV_A]: { id: CONV_A, assigned_to_user_id: null, department_id: SETOR_A },
+  [CONV_B]: { id: CONV_B, assigned_to_user_id: null, department_id: SETOR_B },
+  [CONV_SEM_SETOR]: { id: CONV_SEM_SETOR, assigned_to_user_id: null, department_id: null },
+};
 
 function supabaseFalso() {
   return {
     from(tabela: string) {
+      if (tabela === "conversations") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: (_c: string, id: string) => ({
+                maybeSingle: async () => {
+                  conversasLidas += 1;
+                  return { data: CONVERSAS[id] ?? null, error: null };
+                },
+              }),
+            }),
+          }),
+        };
+      }
       if (tabela !== "organizations") throw new Error(`tabela inesperada: ${tabela}`);
       return {
         select: () => ({
@@ -74,6 +98,7 @@ beforeEach(() => {
   isolamentoLigado = true;
   falhaNaOrganizacao = false;
   organizacoesLidas = 0;
+  conversasLidas = 0;
 });
 
 describe("crm_list_conversations", () => {
@@ -111,5 +136,99 @@ describe("crm_list_conversations", () => {
     falhaNaOrganizacao = true;
     await expect(crmListConversations.handler({ limit: 10 }, ctxCom(restrito([SETOR_A])))).rejects.toThrow();
     expect(listConversationsHandler).not.toHaveBeenCalled();
+  });
+});
+
+const detalhe = (id: string) => ({
+  id,
+  contact_id: null,
+  channel_session_id: null,
+  channel: "whatsapp",
+  status: "open",
+  assigned_to_user_id: null,
+  assignee_kind: null,
+  tags: [],
+  is_group: false,
+});
+
+describe("crm_get_conversation", () => {
+  it("conversa do setor do token: devolve o detalhe", async () => {
+    const { crmGetConversation } = await import("./conversations");
+    getConversationHandler.mockResolvedValue(detalhe(CONV_A));
+    const r = (await crmGetConversation.handler({ conversation_id: CONV_A }, ctxCom(restrito([SETOR_A])))) as { id: string };
+    expect(r.id).toBe(CONV_A);
+  });
+
+  it("conversa SEM setor: o token restrito a vê", async () => {
+    const { crmGetConversation } = await import("./conversations");
+    getConversationHandler.mockResolvedValue(detalhe(CONV_SEM_SETOR));
+    await expect(crmGetConversation.handler({ conversation_id: CONV_SEM_SETOR }, ctxCom(restrito([SETOR_A])))).resolves.toBeDefined();
+  });
+
+  it("conversa de OUTRO setor responde como inexistente (404 not_found), e o handler nem é chamado (RF-5)", async () => {
+    const { crmGetConversation } = await import("./conversations");
+    await expect(crmGetConversation.handler({ conversation_id: CONV_B }, ctxCom(restrito([SETOR_A])))).rejects.toMatchObject({
+      status: 404,
+      code: "not_found",
+    });
+    expect(getConversationHandler).not.toHaveBeenCalled();
+  });
+
+  it("o erro de fora do alcance é IDÊNTICO ao da conversa que não existe: o token não descobre que ela existe", async () => {
+    const { crmGetConversation } = await import("./conversations");
+    const ctx = ctxCom(restrito([SETOR_A]));
+    const fora = await crmGetConversation.handler({ conversation_id: CONV_B }, ctx).catch((e) => e);
+    const inexistente = await crmGetConversation.handler({ conversation_id: "c0000000-0000-4000-8000-0000000000ff" }, ctx).catch((e) => e);
+    expect({ status: fora.status, code: fora.code, message: fora.message }).toEqual({
+      status: inexistente.status,
+      code: inexistente.code,
+      message: inexistente.message,
+    });
+  });
+
+  it("isolamento desligado, empresa inteira e runtime nativo: sem leitura extra, o handler responde como hoje (RF-6, RF-7)", async () => {
+    const { crmGetConversation } = await import("./conversations");
+    getConversationHandler.mockResolvedValue(detalhe(CONV_B));
+    isolamentoLigado = false;
+    await crmGetConversation.handler({ conversation_id: CONV_B }, ctxCom(restrito([SETOR_A])));
+    for (const ator of [empresaInteira, nativo]) await crmGetConversation.handler({ conversation_id: CONV_B }, ctxCom(ator));
+    expect(conversasLidas).toBe(0);
+    expect(getConversationHandler).toHaveBeenCalledTimes(3);
+  });
+
+  it("FALHA FECHADA: organização ilegível recusa a chamada antes do handler (RF-8)", async () => {
+    const { crmGetConversation } = await import("./conversations");
+    falhaNaOrganizacao = true;
+    await expect(crmGetConversation.handler({ conversation_id: CONV_A }, ctxCom(restrito([SETOR_A])))).rejects.toThrow();
+    expect(getConversationHandler).not.toHaveBeenCalled();
+  });
+});
+
+describe("crm_get_conversation_history", () => {
+  const resultado = { messages: [], cursor: null, has_more: false };
+
+  it("conversa do alcance: devolve o histórico", async () => {
+    const { crmGetConversationHistory } = await import("./conversations");
+    listMessagesHandler.mockResolvedValue(resultado);
+    await expect(
+      crmGetConversationHistory.handler({ conversation_id: CONV_A, limit: 20 }, ctxCom(restrito([SETOR_A]))),
+    ).resolves.toMatchObject({ messages: [] });
+  });
+
+  it("conversa de outro setor: 404, e o handler NÃO roda — ele registra a visita do gestor (#70), que é um efeito", async () => {
+    const { crmGetConversationHistory } = await import("./conversations");
+    await expect(
+      crmGetConversationHistory.handler({ conversation_id: CONV_B, limit: 20 }, ctxCom(restrito([SETOR_A]))),
+    ).rejects.toMatchObject({ status: 404, code: "not_found" });
+    expect(listMessagesHandler).not.toHaveBeenCalled();
+  });
+
+  it("empresa inteira e runtime nativo: sem leitura extra", async () => {
+    const { crmGetConversationHistory } = await import("./conversations");
+    listMessagesHandler.mockResolvedValue(resultado);
+    for (const ator of [empresaInteira, nativo]) {
+      await crmGetConversationHistory.handler({ conversation_id: CONV_B, limit: 20 }, ctxCom(ator));
+    }
+    expect(conversasLidas).toBe(0);
   });
 });

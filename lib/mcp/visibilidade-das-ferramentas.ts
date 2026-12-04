@@ -92,3 +92,25 @@ export async function conversaNoAlcance(
   const linha = data as ConversaDoAlcance;
   return visao.alcanca(linha) ? linha : null;
 }
+
+/**
+ * A guarda por id: lança `erroDeInexistente()` se a conversa não existe **ou** está fora do alcance, e roda ANTES de qualquer
+ * efeito da ferramenta. Quando nada restringe (`sistema`, empresa inteira, isolamento desligado) não faz leitura nenhuma: a
+ * ferramenta segue como hoje, inclusive para a conversa que não existe, que ela já tratava do jeito dela.
+ */
+export async function garantirConversaNoAlcance(
+  ctx: McpContext,
+  conversationId: string,
+  erroDeInexistente: () => Error,
+): Promise<void> {
+  const visao = await carregarVisao(ctx);
+  if (visao.regra.tipo === "tudo") return;
+  const { data, error } = await ctx.supabase
+    .from("conversations")
+    .select(`id, ${COLUNAS_DO_ALCANCE}`)
+    .eq("organization_id", ctx.organizationId)
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data || !visao.alcanca(data as ConversaDoAlcance)) throw erroDeInexistente();
+}
