@@ -45,6 +45,7 @@ import {
   agendaRetornoNoCrm,
   cancelaRetornoNoCrm,
   listaRetornosNoCrm,
+  resolveAlvoDoRetorno,
 } from "@/lib/followup/retorno-crm";
 import { duracaoLegivel } from "@/lib/followup/retorno";
 import { ApiError } from "@/lib/api/types";
@@ -52,7 +53,9 @@ import { encerraDemanda } from "@/lib/leads/encerramento";
 import { carregaRadarDeRisco } from "@/lib/leads/radar-de-risco";
 import { propoeReativacao } from "@/lib/leads/reactivation";
 import { resolveStageWindow } from "@/lib/leads/risk-radar";
+import { atendimentoDoContatoNoAlcance, retornoNoAlcance } from "../alcance-dos-retornos";
 import type { McpContext, McpToolDefinition } from "../types";
+import { carregarVisao } from "../visibilidade-das-ferramentas";
 
 /** Payload de auditoria a partir do ator do ctx (user humano ou agente). */
 function actorAudit(ctx: McpContext): {
@@ -69,6 +72,13 @@ function actorAudit(ctx: McpContext): {
 }
 
 /** Texto de ENSINO para os alvos que não existem — o modelo corrige e segue. */
+/** A resposta de `crm_cancel_followup` para o retorno que não existe — e para o que o token não alcança. */
+const RETORNO_NAO_ENCONTRADO = {
+  cancelado: false,
+  motivo: "nao_encontrado",
+  mensagem: "não existe retorno com esse identificador nesta organização.",
+} as const;
+
 const ENSINO_DE_ALVO: Record<string, string> = {
   negocio_nao_encontrado:
     "não existe oportunidade com esse identificador nesta organização — confira com a capacidade de listar oportunidades antes de tentar de novo.",
@@ -157,6 +167,18 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
       };
     }
 
+    // Alcance do token (T3.6, T4): agendar GRAVA na conversa que o atendimento escolhe pelo contato (reabre, avança a revisão ou
+    // cria), então a guarda vem ANTES. Conversa fora do alcance responde IGUAL ao alvo que não existe.
+    const visao = await carregarVisao(ctx);
+    if (visao.regra.tipo !== "tudo") {
+      const ref = { leadId: input.lead_id ?? null, contactId: input.contact_id ?? null };
+      const alvo = await resolveAlvoDoRetorno(ctx.supabase, ctx.organizationId, ref);
+      if (alvo.ok && !(await atendimentoDoContatoNoAlcance(ctx, alvo.alvo.contactId))) {
+        const codigo = ref.leadId ? "negocio_nao_encontrado" : "cliente_nao_encontrado";
+        return { agendado: false, motivo: codigo, mensagem: ENSINO_DE_ALVO[codigo] };
+      }
+    }
+
     const resultado = await agendaRetornoNoCrm(
       {
         admin: ctx.supabase,
@@ -198,7 +220,8 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
           agendado: false,
           motivo: resultado.codigo,
           mensagem: ensino[resultado.codigo] ?? "não foi possível marcar o retorno.",
-          ...(resultado.existente
+          // O retorno vivo só é descrito a quem o alcança: a recusa de duplicar não pode ecoar o de outra conversa (#232, ponto 3).
+          ...(resultado.existente && (await retornoNoAlcance(ctx, resultado.existente.id))
             ? {
                 retorno_existente: {
                   id: resultado.existente.id,
@@ -268,6 +291,8 @@ export const crmCancelFollowup: McpToolDefinition<typeof cancelarShape> = {
   requiresRole: "ai_operator",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
+    // Alcance do token (T3.6, T4): retorno de conversa fora do alcance responde IGUAL ao que não existe, antes de cancelar.
+    if (!(await retornoNoAlcance(ctx, input.followup_id))) return RETORNO_NAO_ENCONTRADO;
     const resultado = await cancelaRetornoNoCrm(
       {
         admin: ctx.supabase,
@@ -285,7 +310,7 @@ export const crmCancelFollowup: McpToolDefinition<typeof cancelarShape> = {
         motivo: resultado.codigo,
         mensagem:
           resultado.codigo === "nao_encontrado"
-            ? "não existe retorno com esse identificador nesta organização."
+            ? RETORNO_NAO_ENCONTRADO.mensagem
             : "este retorno já aconteceu ou já tinha sido cancelado — não há o que desmarcar.",
         ...(resultado.existente ? { situacao: resultado.existente.situacao } : {}),
       };
@@ -344,7 +369,8 @@ export const crmListFollowups: McpToolDefinition<typeof listarShape> = {
     const resultado = await listaRetornosNoCrm(
       { admin: ctx.supabase, orgId: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
       { leadId: input.lead_id ?? null, contactId: input.contact_id ?? null },
-      { limite: input.limit },
+      // Alcance do token (T3.6, T4): os retornos da conversa que ele alcança, e os sem conversa (Q-5). Falha fechada.
+      { limite: input.limit, filtroDeAlcance: (await carregarVisao(ctx)).filtroDeConversas() },
     );
 
     if (!resultado.ok) {
