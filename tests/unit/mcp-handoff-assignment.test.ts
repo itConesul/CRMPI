@@ -112,6 +112,9 @@ function makeCtx(state: StubState): McpContext {
     role: "agent",
     actor: { type: "user", id: AGENT_ID },
     apiTokenId: "tok",
+    // Contexto de teste sem pessoa nem token HTTP: o ator é declarado (T3.6 tornou o campo obrigatório), e a ferramenta
+    // segue como antes. O alcance do token é provado em `lib/mcp/tools/*.alcance.test.ts`.
+    visibilidade: { tipo: "sistema", motivo: "teste unitário da ferramenta, sem pessoa" },
     requestId: "req",
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     supabase: makeSupabaseStub(state) as any,

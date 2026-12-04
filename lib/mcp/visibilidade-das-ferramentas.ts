@@ -92,7 +92,12 @@ export async function conversaNoAlcance(
   if (error) throw new Error(error.message);
   if (!data) return null;
   const linha = data as ConversaDoAlcance;
-  return visao.alcanca(linha) ? linha : null;
+  // O predicado é chamado AQUI, sobre o que a leitura devolveu: é o que a varredura de visibilidade reconhece como conferência.
+  const visivel = podeVerConversa(ctx.visibilidade, visao.organizacao, {
+    assignedToUserId: (data as ConversaDoAlcance).assigned_to_user_id,
+    departmentId: (data as ConversaDoAlcance).department_id,
+  });
+  return visivel ? linha : null;
 }
 
 /** O MESMO erro que os handlers dão à conversa que não existe: fora do alcance é inexistente (RF-5). */
@@ -118,5 +123,12 @@ export async function garantirConversaNoAlcance(
     .eq("id", conversationId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data || !visao.alcanca(data as ConversaDoAlcance)) throw erroDeInexistente();
+  if (!data) throw erroDeInexistente();
+  const linha = data as ConversaDoAlcance;
+  // O predicado é chamado AQUI, sobre o que a leitura devolveu (ver conversaNoAlcance).
+  const visivel = podeVerConversa(ctx.visibilidade, visao.organizacao, {
+    assignedToUserId: (data as ConversaDoAlcance).assigned_to_user_id,
+    departmentId: (data as ConversaDoAlcance).department_id,
+  });
+  if (!visivel) throw erroDeInexistente();
 }
