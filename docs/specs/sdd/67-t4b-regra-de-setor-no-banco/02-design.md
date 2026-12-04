@@ -67,6 +67,8 @@ comportamento no dia da atualização e vai para o changelog.
 de ler ou escrever. `resolve-all` passa a resolver só o que quem chama enxerga. Cada uma sai da lista `pessoa` da
 varredura, e o teto vai a zero.
 
+Em `ai/inbox` (GET) o filtro vale para a lista **e** para o `open_count`, dentro da consulta: o `limit` corta depois do filtro (CA-7).
+
 ## 6. Alternativas recusadas
 | Alternativa | Por que não |
 |---|---|

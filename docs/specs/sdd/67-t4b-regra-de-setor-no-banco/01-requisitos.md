@@ -27,6 +27,7 @@ Escopo congelado (dono, 2026-12-01): só o que o PRD-01 e as decisões registrad
 | CA-4 | Cada tabela do F6 respeita a conversa | RF-7, RF-8 |
 | CA-5 | Com o interruptor desligado, `conversations` e `messages` são lidas como hoje | RF-4 |
 | CA-6 | Install e update do baseline passam; nada referencia a assinatura antiga | RF-11, RNF-1 |
+| CA-7 | Em `ai/inbox` (GET), a lista cortada por `limit` e o `open_count` contam só o que quem chama enxerga; filtrar depois da consulta reprova o mesmo teste | RF-10; RF-3 e CA-4 da T3.4 |
 
 ## Fora de escopo
 - Isolamento no MCP (T3.6) e tela do interruptor com aviso (T6b).

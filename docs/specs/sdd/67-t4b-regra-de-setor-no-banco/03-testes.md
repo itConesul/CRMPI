@@ -12,6 +12,7 @@
 | CA-5 | matriz de leitura de `conversations` e `messages` igual antes e depois, interruptor desligado | invariante |
 | CA-6 | catálogo (`pg_depend` e `pg_proc.prosrc`) sem chamada de 2 argumentos; um caso por chamador; install + update duas vezes com dados | invariante |
 | RNF-2 | `explain` com volume, registrado em `02-design.md` | medição |
+| CA-7 | `ai/inbox` com avisos visíveis e invisíveis intercalados e `limit` menor que o total: a página vem cheia só de visíveis e o `open_count` não conta os outros; sabotagem com pós-filtro fica vermelha. Cumpre a pendência da CA-4 da T3.4 | unit com cliente falso (`lib/visibilidade/paginacao.test.ts`, a criar) + invariante |
 
 Cada policy nova é sabotada uma vez, para ver o teste ficar vermelho. Gates: `typecheck`, `lint`, `test:unit` inteiro,
 `test:db`, `release:conferir`.
