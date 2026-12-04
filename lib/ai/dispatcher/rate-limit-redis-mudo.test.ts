@@ -12,7 +12,7 @@
  */
 import net from "node:net";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const servidor = net.createServer((s) => {
   sockets.push(s); // aceita e fica mudo
@@ -43,14 +43,28 @@ afterAll(async () => {
   await new Promise<void>((r) => servidor.close(() => r()));
 });
 
+/**
+ * O limitador conta por JANELA (`<bucket>:<floor(Date.now() / (janela))>`, 300 s no login). Cada chamada ao Redis
+ * mudo espera o prazo inteiro, então um teste leva vários segundos; se o relógio cruzasse a fronteira da janela
+ * no meio dele, a leitura seguinte cairia numa janela nova e devolveria 0 (ou `count: 1`) em vez do que a
+ * memória acumulou (~1,5% das rodadas). Congelar só o `Date` no MEIO de uma janela tira o acaso: os timers e o
+ * `AbortSignal` do prazo seguem reais, que é o que o teste mede.
+ */
+const JANELA_MS = 300 * 1000;
+
 beforeEach(() => {
   vi.resetModules();
+  vi.useFakeTimers({ toFake: ["Date"], now: Math.floor(Date.now() / JANELA_MS) * JANELA_MS + JANELA_MS / 2 });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 async function medir<T>(fn: () => Promise<T>): Promise<{ valor: T; ms: number }> {
-  const t0 = Date.now();
+  const t0 = performance.now();
   const valor = await fn();
-  return { valor, ms: Date.now() - t0 };
+  return { valor, ms: performance.now() - t0 };
 }
 
 describe("Redis mudo: o limitador expira no prazo e cai para a memória", () => {
