@@ -1,7 +1,7 @@
 # A regra de setor no banco (T4b da #67)
 
 **Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T4b** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`)
-**Estado:** `em-revisao`
+**Estado:** `aprovada` (spec e proposta de schema, 2026-12-04, dono do produto)
 **Autor:** Sciuba (com Claude)
 **Medido em:** `87ebcf7` (develop, 2026-12-04), por leitura de código e do `baseline.sql`. Nada foi executado.
 
@@ -29,6 +29,6 @@ rotas com client admin que a RLS não alcança.
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido
 - [x] Perguntas Q-1 a Q-7 respondidas
-- [ ] Aprovação registrada em `05-revisao.md`
+- [x] Aprovação registrada em `05-revisao.md`
 
 **Nenhum código é escrito antes da aprovação.**
