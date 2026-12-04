@@ -30,4 +30,5 @@ aprovada.
 ## Aprovação
 | Data | Quem | Decisão |
 |---|---|---|
-| 2026-12-02 | Sciuba | Q-1 a Q-5 aceitas como recomendadas. **A spec e a proposta de schema ainda não estão aprovadas** |
+| 2026-12-02 | Sciuba | Q-1 a Q-5 aceitas como recomendadas. A spec e a proposta de schema ainda não estavam aprovadas |
+| 2026-12-04 | Sciuba | **Spec e proposta de schema aprovadas**, sobre o schema [postado na #67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7414899457) |
