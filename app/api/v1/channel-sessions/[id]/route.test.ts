@@ -516,6 +516,57 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
   });
 
   /**
+   * Q-6 da T3.5 (#67), decidida pelo dono em 2026-12-03: o preflight conta conversas e mensagens do canal INTEIRO com client
+   * admin, inclusive as que o `agent` não vê. Exige `admin`, o mesmo papel do DELETE que ele antecede. O health check comum
+   * (sem `?impact=1`) segue aberto a qualquer membro: é pollado esperando o QR.
+   */
+  describe("?impact=1 exige admin (Q-6)", () => {
+    it("quem não é admin toma 403 e o client admin NEM é criado", async () => {
+      authOk();
+      vi.mocked(requireRole).mockResolvedValue({
+        ok: false,
+        response: fail("forbidden_role", "Papel insuficiente.", 403, {}),
+      });
+      const db = makeDb();
+      wahaOk(db);
+      const { GET } = await import("./route");
+      const res = await GET(reqGet("?impact=1"), ctx());
+
+      expect(res.status).toBe(403);
+      expect((await res.json()).error.code).toBe("forbidden_role");
+      expect(vi.mocked(createAdminClient)).not.toHaveBeenCalled();
+    });
+
+    it("pede o papel admin, como o DELETE, e deixa o admin de plataforma passar", async () => {
+      authOk();
+      const db = makeDb();
+      wahaOk(db);
+      const { GET } = await import("./route");
+      await GET(reqGet("?impact=1"), ctx());
+
+      expect(vi.mocked(requireRole)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("admin");
+      expect(vi.mocked(requireRole).mock.calls[0]?.[1]).toMatchObject({ allowPlatformAdmin: true });
+    });
+
+    it("sem ?impact=1 NENHUM papel é exigido: o health check segue aberto a qualquer membro", async () => {
+      authOk();
+      vi.mocked(requireRole).mockResolvedValue({
+        ok: false,
+        response: fail("forbidden_role", "Papel insuficiente.", 403, {}),
+      });
+      const db = makeDb();
+      wahaOk(db);
+      const { GET } = await import("./route");
+      const res = await GET(reqGet(), ctx());
+
+      expect(res.status).toBe(200);
+      expect(vi.mocked(requireRole)).not.toHaveBeenCalled();
+      expect(vi.mocked(createAdminClient)).not.toHaveBeenCalled();
+    });
+  });
+
+  /**
    * ⭐ O update do health check tinha o `error` DESCARTADO: a linha nova ficava
    * sem telefone e nada na tela dizia por quê.
    */
