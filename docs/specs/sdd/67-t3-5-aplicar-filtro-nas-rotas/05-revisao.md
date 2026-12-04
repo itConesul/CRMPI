@@ -52,6 +52,18 @@ A Q-1 da primeira versão ("especificar agora?") **caiu**: os pré-requisitos fo
   (4) o `open_count` do `ai/inbox` também vaza. **Não medido:** o analisador foi rodado por arquivo, não pela suíte da varredura;
   a classificação de cada rota como A, B, C ou D segue sendo leitura (papel e ordem sessão→admin lidos em 2026-12-02).
 
+- **T0 do PR 2 (feita em 2026-12-03, sobre `42a30b6`):** `analisar()` sobre os 14 arquivos `pessoa`, por teste descartável (não commitado).
+  Os **16 achados e os 14 arquivos batem com a medição de 2026-12-02**, linha a linha (a rota `ai/cases/[id]/reply` ainda consta
+  porque o #213, que a migra, não está mergeado). Papel e ordem sessão→admin **lidos de novo** no código:
+  `agenda/agendamentos/[id]` (`viewer`, sessão L20 e admin só em L35/L44) e `conversations/[id]/draft-reply` (`agent`, sessão L19 e `pg` só depois) confirmam o grupo A;
+  `ai/usage`, `ai/operator-metrics`, `ai/evolution`, `automation-rules/runs/[runId]/resend` e `ai/budget` GET são `manager`; `ai/budget` PATCH e `ai/agents/.../test` são `admin` (grupo B confirmado para 6 rotas).
+  **CORREÇÃO:** `channel-sessions/[id]` **não é B**. O `GET ?impact=1` (L127-150) chama `loadDeletionImpact` (admin, `conversations` e `messages` do canal) com
+  `loadAuthUser` e **sem `requireRole`**; só o `DELETE` (L285) exige `admin`. A tela `ConnectionsClient.tsx:534` o chama. Devolve **contagens**, não conteúdo, mas cruza setores. Virou o **grupo E** de `02-design.md` §2.
+
+| # | Pergunta nova (T0 do PR 2) | Recomendação | Por que importa |
+|---|---|---|---|
+| **Q-6** | O preflight `GET /channel-sessions/[id]?impact=1`: **exigir `manager`+** (ou `admin`) para pedir o impacto, ou **contar só o visível**? | **Exigir `admin`**, o mesmo papel do `DELETE` que ele antecede: o preflight existe para a tela de exclusão, e a contagem "do que o agent vê" não responde à pergunta "posso excluir". Vira classificação B com teste do papel mínimo, e **muda o resultado** para quem não é admin | Decide se o PR 2 classifica 6 ou 7 rotas, e se a T3.5 muda mais um resultado (fragmento) |
+
 ## Aprovação
-- [ ] **Spec aprovada por:** (revisor), em (data)
+- [x] **Spec aprovada por:** cMoreiraSul, em 2026-12-03 (as decisões Q-1 a Q-5 já estavam confirmadas pelo dono, Sciuba, em 2026-12-02). Implementação iniciada: PR 1 (grupo D) no #213
 - [x] **Q-1 a Q-5** respondidas e registradas acima (as cinco confirmadas pelo dono, Sciuba, em 2026-12-02)

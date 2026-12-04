@@ -1076,6 +1076,7 @@ nunca do body):
 | `POST` | `/departments/[id]/reassign` | `admin` | Corpo `{ to_department_id: uuid }` (outro setor da **mesma** organização) ou `{ sem_setor: true }` — a volta a "sem setor" é um ato **explícito**. Audita `department.conversations_reassigned` com a contagem |
 | `PUT` | `/departments/[id]/members` | `manager`+ (`admin` e `manager`; decisão A) | Substitui a lista de operadores do setor. Corpo `{ user_ids: uuid[] }` (até 500; lista vazia esvazia); quem não é membro ativo → 422 com `details.user_ids`, sem escrever. Audita `department.members_changed` só quando muda |
 | `GET` | `/departments/[id]/members` | `manager`+ | Acrescentada na T5b (desenho, para a tela da T6): `[{ user_id, created_at }]`, só membros ativos |
+| `GET` e `PATCH` | `/settings/department-isolation` | só `admin` | T5d (RF-18). Corpo do `PATCH`: `{ enabled: boolean }`. Merge não destrutivo no `settings`; audita `department_isolation.changed` com antes e depois, só quando muda. 500 com frase fixa |
 
 **Tela:** faixa no shell do app + página informativa `/app/fora-de-expediente` (RF-5), com a janela da
 empresa, o horário de reabertura e o botão de sair. Configuração em **Configurações › Atendimento**: seção "Expediente" e seção "Departamentos".

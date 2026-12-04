@@ -28,6 +28,10 @@ export const departmentReassignSchema = z
   });
 export type DepartmentReassign = z.output<typeof departmentReassignSchema>;
 
+/** `PATCH /settings/department-isolation` (T5d): `enabled` é booleano de verdade, nunca 'true' nem 1 (o servidor só liga com `true`). */
+export const departmentIsolationSchema = z.object({ enabled: z.boolean() });
+export type DepartmentIsolation = z.output<typeof departmentIsolationSchema>;
+
 /** `PUT /departments/[id]/members` (T5b): a lista INTEIRA de operadores do setor. Lista vazia esvazia o setor. */
 export const departmentMembersSchema = z.object({
   user_ids: z

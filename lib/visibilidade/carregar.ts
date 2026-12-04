@@ -38,7 +38,7 @@ function lerModo(bruto: unknown): ModoDeVisibilidade {
 }
 
 /** Só o booleano `true` liga o setor: 'true', 1 e objetos não ligam (Q-3 da T3.4: ausente = desligado). */
-function lerSetorLigado(settings: Record<string, unknown> | null): boolean {
+export function lerSetorLigado(settings: Record<string, unknown> | null): boolean {
   const iso = settings?.department_isolation;
   if (iso === null || typeof iso !== "object") return false;
   return (iso as { enabled?: unknown }).enabled === true;
