@@ -2,7 +2,7 @@
 
 | # | Tarefa | 🔒 | PR | Feito |
 |---|---|---|---|---|
-| T0 | Medir chamada a chamada o inventário de `02-design.md` §2.4, incluindo as "não medidas" e as leituras de `crm_lead_activities` | | 1 | [ ] |
+| T0 | Medir chamada a chamada o inventário de `02-design.md` §2.4, incluindo as "não medidas" e as leituras de `crm_lead_activities` | | 1 | [x] (`06-inventario-t0.md`) |
 | T1 | Migration (colunas, vínculos, RLS, grants e `fn_criar_api_token`, `02-design.md` §3), baseline, MANIFEST, tipos, invariantes (CA-9); o token efêmero do runtime (`lib/ai/runtime/mcp_token.ts`) passa a informar `department_scope = 'departments'` no insert, em vez de herdar o padrão da coluna | 🔒 | 1 | [x] |
 | T2 | Ator `token` em `lib/visibilidade`; `McpContext.visibilidade`; os três construtores | | 2 | [ ] |
 | T3 | Ferramentas de conversa direta e fila (um commit por ferramenta); cria a spec `e2e` de CA-1 e CA-2 e a põe no CI | | 2 | [ ] |

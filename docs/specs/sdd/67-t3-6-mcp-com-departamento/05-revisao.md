@@ -11,6 +11,8 @@ Respondidas em 2026-12-02: o dono (Sciuba) aceitou as cinco recomendações.
 | Q-4 | A regra B vale para token com papel abaixo de `manager`? | **Sim**, como para o `agent` |
 | Q-5 | Linha ligada à conversa que não diz qual (caso, follow-up, agendamento ou atividade sem `conversation_id`): o token restrito vê? | Agendamento e follow-up manuais, **sim** (como "sem setor"); atividade conversacional sem origem, **não** (regra do F6: só `manager`+) |
 
+Q-6 e Q-7, abertas pela T0, estão em `06-inventario-t0.md` e foram respondidas em 2026-12-04.
+
 ## Review do #209 (cMoreiraSul)
 Sugestões aceitas pelo dono em 2026-12-02:
 
