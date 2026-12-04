@@ -383,7 +383,8 @@
       "label": "agent_inbox_items.conversation_id",
       "sublabel": "T3.3b: de qual conversa o aviso veio; nulo = sem origem (handoff por contato, avisos da organização). NENHUMA policy a lê ainda (T4b)"
     },
-    { "id": "rotamembros", "lane": "servidor", "col": 9, "type": "service", "label": "GET e PUT /departments/[id]/members (T5b): manager+, lista inteira, só membros ativos" }
+    { "id": "rotamembros", "lane": "servidor", "col": 9, "type": "service", "label": "GET e PUT /departments/[id]/members (T5b): manager+, lista inteira, só membros ativos" },
+    { "id": "secaodepartamentos", "lane": "servidor", "col": 10, "type": "service", "label": "Seção Departamentos em Configurações › Atendimento (T6): admin cadastra e move; manager define pessoas" }
   ],
   "edges": [
     { "id": "v1", "from": "viscarregar", "to": "orgs", "label": "lê settings.visibility_mode e settings.department_isolation.enabled (ausente = desligado)" },
@@ -456,6 +457,8 @@
     { "id": "e71", "from": "avisosconversa", "to": "convsetor", "label": "FK composta com organization_id, on delete set null: é por aqui que a T4b chega ao setor (hoje nada lê)" },
     { "id": "e72", "from": "avisosconversa", "to": "fnsql", "label": "consumidor declarado: a policy da T4b lerá esta coluna pela regra de visibilidade; o aviso sem conversa vai só a manager+" },
     { "id": "e57", "from": "rotamembros", "to": "vinculos", "label": "substitui a lista" },
+    { "id": "e75", "from": "secaodepartamentos", "to": "rotamembros", "label": "lê e substitui as pessoas do setor" },
+    { "id": "e76", "from": "secaodepartamentos", "to": "departamentos", "label": "cadastra pela API e conta as conversas de cada setor" },
     { "id": "e58", "from": "rotamembros", "to": "departamentos", "label": "exige o setor da organização" },
     { "id": "e59", "from": "pushrevogar", "to": "vinculos", "label": "revogar apaga os vínculos (T5b)" }
   ],

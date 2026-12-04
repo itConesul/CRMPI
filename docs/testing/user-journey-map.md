@@ -1996,6 +1996,15 @@ deploy de um cliente). Spec: `tests/e2e/expediente-tela-de-configuracao.spec.ts`
 pelo browser (o guarda de i18n cobre as chaves, mas ninguém abriu a tela em `es`); tela do **viewer**
 e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento que já existia).
 
+### J22b — Cadastrar os setores da empresa (#67, T6)
+
+| Caso | O que se prova | Resultado |
+|---|---|---|
+| J22b.1 | O admin cria um setor, define quem atende, renomeia e apaga, pela tela | spec `departamentos-tela`: **ainda não executada** |
+| J22b.2 | O manager vê os setores e define pessoas; não cria nem apaga | spec `departamentos-tela`: **ainda não executada** |
+
+**Não provado pela tela:** mover conversas entre setores e a tela em espanhol.
+
 ## J23 — Mencionar um colega numa nota interna, escolhendo-o numa lista `[P1]` (2026-11-25)
 
 **Por que importa:** a nota interna é onde o time passa o caso adiante, e a menção é o que faz o colega
