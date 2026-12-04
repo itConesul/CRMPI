@@ -111,6 +111,15 @@ function supabaseFalso() {
           }),
         };
       }
+      if (tabela === "contacts") {
+        return {
+          select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "k1", tags: [] }, error: null }) }) }) }),
+          update: (v: Record<string, unknown>) => {
+            atualizacoes.push(v);
+            return { eq: () => ({ eq: async () => ({ error: null }) }) };
+          },
+        };
+      }
       throw new Error(`tabela inesperada: ${tabela}`);
     },
     rpc: async (nome: string, args: Record<string, unknown>) => {
@@ -279,5 +288,88 @@ describe("crm_assign_conversation: a regra B (Q-4)", () => {
       crmAssignConversation.handler(transferir(CONV_A, DESTINO_DO_SETOR_A), ctxCom(restrito([SETOR_A]), "agent")),
     ).rejects.toThrow();
     expect(rpcs).toHaveLength(0);
+  });
+});
+
+describe("crm_manage_tags: o alcance vale para o alvo CONVERSA", () => {
+  const tag = (conv: string) => ({ target_kind: "conversation" as const, target_id: conv, add: ["vip"] });
+
+  it("conversa do alcance: grava a tag e audita", async () => {
+    const { crmManageTags } = await import("./governance");
+    await expect(crmManageTags.handler(tag(CONV_A), ctxCom(restrito([SETOR_A])))).resolves.toMatchObject({ tags: ["vip"] });
+    expect(atualizacoes).toEqual([{ tags: ["vip"] }]);
+    expect(audit).toHaveBeenCalledTimes(1);
+  });
+
+  it("conversa de OUTRO setor: `target_not_found`, SEM gravar e SEM auditar (RF-4, RF-5)", async () => {
+    const { crmManageTags } = await import("./governance");
+    await expect(crmManageTags.handler(tag(CONV_B), ctxCom(restrito([SETOR_A])))).rejects.toThrow("target_not_found");
+    expect(atualizacoes).toEqual([]);
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it("o erro de fora do alcance é IDÊNTICO ao do alvo inexistente", async () => {
+    const { crmManageTags } = await import("./governance");
+    const ctx = ctxCom(restrito([SETOR_A]));
+    const fora = await crmManageTags.handler(tag(CONV_B), ctx).catch((e) => (e as Error).message);
+    const inexistente = await crmManageTags.handler(tag("c0000000-0000-4000-8000-0000000000ff"), ctx).catch((e) => (e as Error).message);
+    expect(fora).toBe(inexistente);
+  });
+
+  it("o alvo CONTATO não passa pela guarda de conversa (dimensão do lead, sem setor): o token restrito grava, sem ler a organização", async () => {
+    const { crmManageTags } = await import("./governance");
+    falhaNaOrganizacao = true; // se a ferramenta lesse a organização para um contato, falharia aqui
+    await expect(
+      crmManageTags.handler({ target_kind: "contact", target_id: "k0000000-0000-4000-8000-000000000001", add: ["vip"] }, ctxCom(restrito([SETOR_A]))),
+    ).resolves.toMatchObject({ tags: ["vip"] });
+  });
+
+  it("isolamento desligado e runtime nativo: grava como hoje, em qualquer setor", async () => {
+    const { crmManageTags } = await import("./governance");
+    isolamentoLigado = false;
+    await crmManageTags.handler(tag(CONV_B), ctxCom(restrito([SETOR_A])));
+    await crmManageTags.handler(tag(CONV_B), ctxCom(nativo));
+    expect(atualizacoes).toHaveLength(2);
+  });
+
+  it("FALHA FECHADA: organização ilegível recusa antes de ler a conversa", async () => {
+    const { crmManageTags } = await import("./governance");
+    falhaNaOrganizacao = true;
+    await expect(crmManageTags.handler(tag(CONV_A), ctxCom(restrito([SETOR_A])))).rejects.toThrow();
+    expect(leiturasDeConversa).toBe(0);
+    expect(atualizacoes).toEqual([]);
+  });
+});
+
+describe("crm_get_queue_status: o alcance", () => {
+  const FILTRO_A = `department_id.is.null,department_id.in.(${SETOR_A})`;
+
+  it("token restrito: o filtro do alcance vai para a CONSULTA da fila, junto com a data", async () => {
+    const { crmGetQueueStatus } = await import("./governance");
+    await crmGetQueueStatus.handler({}, ctxCom(restrito([SETOR_A])));
+    expect(getQueueStatus).toHaveBeenCalledTimes(1);
+    expect(getQueueStatus.mock.calls[0]![3]).toBe(FILTRO_A);
+  });
+
+  it("lista de setores vazia: a fila é só a das conversas sem setor, nunca a organização inteira", async () => {
+    const { crmGetQueueStatus } = await import("./governance");
+    await crmGetQueueStatus.handler({}, ctxCom(restrito([])));
+    expect(getQueueStatus.mock.calls[0]![3]).toBe("department_id.is.null");
+  });
+
+  it("isolamento desligado, empresa inteira e runtime nativo: sem filtro, como hoje", async () => {
+    const { crmGetQueueStatus } = await import("./governance");
+    isolamentoLigado = false;
+    await crmGetQueueStatus.handler({}, ctxCom(restrito([SETOR_A])));
+    await crmGetQueueStatus.handler({}, ctxCom(empresaInteira));
+    await crmGetQueueStatus.handler({}, ctxCom(nativo));
+    expect(getQueueStatus.mock.calls.map((c) => c[3])).toEqual([null, null, null]);
+  });
+
+  it("FALHA FECHADA: organização ilegível recusa, sem devolver a fila inteira", async () => {
+    const { crmGetQueueStatus } = await import("./governance");
+    falhaNaOrganizacao = true;
+    await expect(crmGetQueueStatus.handler({}, ctxCom(restrito([SETOR_A])))).rejects.toThrow();
+    expect(getQueueStatus).not.toHaveBeenCalled();
   });
 });

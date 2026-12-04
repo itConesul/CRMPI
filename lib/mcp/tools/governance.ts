@@ -216,17 +216,21 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
     }
 
     const table = TAG_TARGET_TABLE[input.target_kind];
+    // Alcance do token (T3.6): só o alvo CONVERSA tem setor. Contato e lead seguem a dimensão do lead (sem setor), como hoje.
+    const visao = input.target_kind === "conversation" ? await carregarVisao(ctx) : null;
 
+    const colunas: string = visao ? `id, tags, ${COLUNAS_DO_ALCANCE}` : "id, tags";
     const { data: row, error: fetchErr } = await ctx.supabase
       .from(table)
-      .select("id, tags")
+      .select(colunas)
       .eq("id", input.target_id)
       .eq("organization_id", ctx.organizationId)
       .maybeSingle();
     if (fetchErr) throw new Error(fetchErr.message);
-    if (!row) throw new Error("target_not_found");
+    // Fora do alcance é o MESMO erro do alvo que não existe (RF-5), antes de gravar ou auditar.
+    if (!row || (visao && !visao.alcanca(row as unknown as ConversaDoAlcance))) throw new Error("target_not_found");
 
-    const current = ((row as { tags: string[] | null }).tags ?? []).map((t) => t);
+    const current = ((row as unknown as { tags: string[] | null }).tags ?? []).map((t) => t);
     const merged = [...current, ...addTags].filter((t) => !removeTags.has(t));
     // Dedup + teto de 20 (rejeita se estourar) — mesma validação da G3-05.
     const nextTags = conversationTagsSchema.parse(merged);
@@ -271,6 +275,8 @@ export const crmGetQueueStatus: McpToolDefinition<typeof queueInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (_input, ctx) => {
-    return getQueueStatus(ctx.supabase, ctx.organizationId, new Date());
+    // Alcance do token (T3.6): tamanho e espera da fila contam só o que ele enxerga. Falha fechada.
+    const visao = await carregarVisao(ctx);
+    return getQueueStatus(ctx.supabase, ctx.organizationId, new Date(), visao.filtroDeConversas());
   },
 };

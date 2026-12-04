@@ -31,13 +31,17 @@ export async function getQueueStatus(
   supabase: SupabaseClient,
   organizationId: string,
   now: Date,
+  /** Filtro PostgREST (`.or(...)`) do alcance de quem pergunta (#67, T3.6): a fila e a espera média contam só o que ele vê. */
+  filtroDeAlcance: string | null = null,
 ): Promise<QueueStatus> {
   const naFila = comandosDaFila(await orgTemAutomatico(supabase, organizationId));
-  const { data: queueRows } = await supabase
+  let consulta = supabase
     .from("conversations")
     .select("last_inbound_at")
     .eq("organization_id", organizationId)
     .in("comando_da_conversa", naFila);
+  if (filtroDeAlcance) consulta = consulta.or(filtroDeAlcance);
+  const { data: queueRows } = await consulta;
 
   const rows = (queueRows ?? []) as Array<{ last_inbound_at: string | null }>;
   const queueSize = rows.length;
