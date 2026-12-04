@@ -96,8 +96,10 @@ export interface OpcoesDoRadar {
   /**
    * Filtro PostgREST (`.or(...)`) do ALCANCE de quem pergunta sobre as CONVERSAS (#67, T3.6, T4). O lead é da dimensão SEM setor e
    * o ator o vê como hoje; o que muda é o que vem DE conversa: o ponteiro `conversation_id` e o `assignee_kind` saem só de
-   * conversa do alcance, e a demanda sem próximo passo só aparece se TODAS as conversas ligadas a ela estão no alcance (Q-3 da
-   * T4b; demanda sem conversa, como hoje). `null`/ausente = sem filtro.
+   * conversa do alcance; o horário do retorno e o id/horário do compromisso, só de conversa do alcance ou sem conversa; e a
+   * demanda sem próximo passo só aparece se TODAS as conversas ligadas a ela estão no alcance (Q-3 da T4b; demanda sem conversa,
+   * como hoje). A CLASSIFICAÇÃO do risco (`risk`, `in_flight`, `agenda.adiar`/`motivo`) continua considerando tudo: o lead não tem
+   * setor, e um retorno marcado em outro setor segue mantendo-o vivo. `null`/ausente = sem filtro.
    */
   filtroDeAlcance?: string | null;
 }
@@ -176,6 +178,9 @@ export async function carregaRadarDeRisco(
 
   // Follow-ups agendados no futuro por contato (mais próximo primeiro) — "em voo".
   const followupByContact = new Map<string, string>();
+  // O mais próximo que quem pergunta PODE ver: é o único horário que sai na resposta.
+  const followupVisivelByContact = new Map<string, string>();
+  const conversasVisiveis = new Set<string>();
   // Uma conversa por contato (qualquer serve para o deep-link do inbox) + assignee.
   const convByContact = new Map<string, { id: string; assignee_kind: "user" | "ai" | null }>();
   const nameByContact = new Map<string, string | null>();
@@ -192,7 +197,7 @@ export async function carregaRadarDeRisco(
     const [followups, convs, contacts] = await Promise.all([
       admin
         .from("cron_jobs")
-        .select("contact_id, next_run_at")
+        .select("contact_id, next_run_at, payload")
         .eq("organization_id", organizationId)
         .eq("kind", "at")
         .eq("enabled", true)
@@ -206,14 +211,20 @@ export async function carregaRadarDeRisco(
         .in("id", contactIds),
     ]);
 
-    for (const f of followups.data ?? []) {
-      const prev = followupByContact.get(f.contact_id);
-      if (!prev || f.next_run_at < prev) followupByContact.set(f.contact_id, f.next_run_at);
-    }
     for (const c of convs.data ?? []) {
+      conversasVisiveis.add(c.id);
       if (!convByContact.has(c.contact_id)) {
         convByContact.set(c.contact_id, { id: c.id, assignee_kind: c.assignee_kind ?? null });
       }
+    }
+    // Retorno sem conversa é visível (Q-5); de conversa que não está entre as visíveis, não.
+    for (const f of followups.data ?? []) {
+      const prev = followupByContact.get(f.contact_id);
+      if (!prev || f.next_run_at < prev) followupByContact.set(f.contact_id, f.next_run_at);
+      const conversa = (f.payload as { conversation_id?: unknown } | null)?.conversation_id;
+      if (opts.filtroDeAlcance && typeof conversa === "string" && conversa && !conversasVisiveis.has(conversa)) continue;
+      const anterior = followupVisivelByContact.get(f.contact_id);
+      if (!anterior || f.next_run_at < anterior) followupVisivelByContact.set(f.contact_id, f.next_run_at);
     }
     for (const p of contacts.data ?? []) {
       nameByContact.set(p.id, p.display_name ?? p.name ?? null);
@@ -222,6 +233,23 @@ export async function carregaRadarDeRisco(
 
   const agenda = await protecaoAgendaSupabase(admin, organizationId, contactIds, now);
   if ([...agenda.values()].some(p => p.motivo === "leitura_indisponivel")) throw new Error("radar_agenda_indisponivel");
+
+  // Compromissos cujo id pode sair: sem conversa, ou de conversa visível. O que não for lido fica de fora.
+  const compromissosVisiveis = new Set<string>();
+  if (opts.filtroDeAlcance) {
+    const ids = [...agenda.values()].flatMap((p) => (p.appointment_id ? [p.appointment_id] : []));
+    for (const lote of emLotes(ids)) {
+      const { data, error } = await admin
+        .from("calendar_appointments")
+        .select("id, conversation_id")
+        .eq("organization_id", organizationId)
+        .in("id", lote);
+      if (error) throw new Error(`radar_alcance_agenda_failed: ${error.message}`);
+      for (const a of (data ?? []) as Array<{ id: string; conversation_id: string | null }>) {
+        if (a.conversation_id === null || conversasVisiveis.has(a.conversation_id)) compromissosVisiveis.add(a.id);
+      }
+    }
+  }
   const radar: AtRiskLead[] = [];
   const counts: Record<RiskBucket, number> = { critico: 0, em_risco: 0, em_voo: 0, em_dia: 0 };
 
@@ -254,10 +282,13 @@ export async function carregaRadarDeRisco(
       hours_since_activity: Math.round(hoursSinceActivity),
       risk: bucket,
       in_flight: nextFollowupAt !== null,
-      next_followup_at: nextFollowupAt,
+      next_followup_at: l.contact_id ? (followupVisivelByContact.get(l.contact_id) ?? null) : null,
       conversation_id: conv?.id ?? null,
       pipeline_id: l.pipeline_id,
-      agenda: protection,
+      agenda:
+        opts.filtroDeAlcance && protection?.appointment_id && !compromissosVisiveis.has(protection.appointment_id)
+          ? { ...protection, appointment_id: null, reavaliar_em: null }
+          : protection,
     });
   }
 

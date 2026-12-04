@@ -6,7 +6,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/agenda/protecao-followup", () => ({ protecaoAgendaSupabase: async () => new Map() }));
+let protecao = new Map<string, Record<string, unknown>>();
+vi.mock("@/lib/agenda/protecao-followup", () => ({ protecaoAgendaSupabase: async () => protecao }));
 
 import { carregaRadarDeRisco } from "./radar-de-risco";
 
@@ -25,7 +26,9 @@ let conversasDoContato: Array<{ id: string; contact_id: string; assignee_kind: s
 let demandas: Array<Record<string, unknown>> = [];
 let ligacoes: Array<{ demanda_id: string; conversation_id: string }> = [];
 let conversasNoAlcance: string[] = [];
-let erroEm: "demanda_conversas" | "conversations_alcance" | null = null;
+let erroEm: "demanda_conversas" | "conversations_alcance" | "calendar_appointments" | null = null;
+let retornos: Array<{ contact_id: string; next_run_at: string; payload: Record<string, unknown> | null }> = [];
+let compromissos: Array<{ id: string; conversation_id: string | null }> = [];
 let consultas: Consulta[] = [];
 
 const demanda = (id: string) => ({ id, lead_id: null, contact_id: CONTATO, aberta_em: "2026-12-01T00:00:00Z", origem: "agente", contacts: { display_name: "Ana" } });
@@ -64,6 +67,11 @@ function supabaseFalso() {
           }
           return resolve({ data: conversasDoContato, error: null });
         }
+        if (tabela === "cron_jobs") return resolve({ data: retornos, error: null });
+        if (tabela === "calendar_appointments") {
+          if (erroEm === "calendar_appointments") return resolve({ data: null, error: { message: "detalhe interno do banco" } });
+          return resolve({ data: compromissos.filter((a) => ids.includes(a.id)), error: null });
+        }
         return resolve({ data: [], error: null });
       };
       return q;
@@ -82,6 +90,9 @@ beforeEach(() => {
   conversasNoAlcance = [];
   erroEm = null;
   consultas = [];
+  protecao = new Map();
+  retornos = [];
+  compromissos = [];
 });
 
 describe("radar de risco: o ponteiro de conversa", () => {
@@ -161,5 +172,63 @@ describe("radar de risco: a demanda sem próximo passo (Q-3: TODAS as conversas 
     demandas = [demanda("d1")];
     await radar(null);
     expect(daTabela("demanda_conversas")).toHaveLength(0);
+  });
+});
+
+describe("radar de risco: retorno e compromisso seguem a conversa", () => {
+  const retorno = (quando: string, conversationId?: string) => ({
+    contact_id: CONTATO,
+    next_run_at: quando,
+    payload: conversationId ? { conversation_id: conversationId } : {},
+  });
+  const agendado = { adiar: true, motivo: "agendado", appointment_id: "ap-1", reavaliar_em: "2026-12-10T10:00:00.000Z" };
+  const verSoNoAlcance = () => {
+    conversasDoContato = [{ id: CONV_NO_ALCANCE, contact_id: CONTATO, assignee_kind: null }];
+  };
+
+  it("o horário do retorno de conversa fora do alcance não sai; a classificação segue contando que há retorno", async () => {
+    verSoNoAlcance();
+    retornos = [retorno("2026-12-05T10:00:00Z", CONV_FORA)];
+    const r = await radar(FILTRO);
+    expect(r.items[0]).toMatchObject({ next_followup_at: null, in_flight: true, risk: "em_voo" });
+  });
+
+  it("devolve o retorno VISÍVEL mais próximo (no alcance ou sem conversa), não o mais próximo de todos", async () => {
+    verSoNoAlcance();
+    for (const visivel of [retorno("2026-12-07T10:00:00Z", CONV_NO_ALCANCE), retorno("2026-12-07T10:00:00Z")]) {
+      retornos = [retorno("2026-12-05T10:00:00Z", CONV_FORA), visivel];
+      expect((await radar(FILTRO)).items[0]!.next_followup_at).toBe("2026-12-07T10:00:00Z");
+    }
+  });
+
+  it("compromisso de conversa fora do alcance: somem o id e o horário de reavaliação", async () => {
+    verSoNoAlcance();
+    protecao = new Map([[CONTATO, agendado]]);
+    compromissos = [{ id: "ap-1", conversation_id: CONV_FORA }];
+    const r = await radar(FILTRO);
+    expect(r.items[0]!.agenda).toEqual({ adiar: true, motivo: "agendado", appointment_id: null, reavaliar_em: null });
+  });
+
+  it("compromisso no alcance, ou sem conversa, sai inteiro; sem filtro, nada é lido nem escondido", async () => {
+    verSoNoAlcance();
+    protecao = new Map([[CONTATO, agendado]]);
+    for (const conversation_id of [CONV_NO_ALCANCE, null]) {
+      compromissos = [{ id: "ap-1", conversation_id }];
+      expect((await radar(FILTRO)).items[0]!.agenda, String(conversation_id)).toEqual(agendado);
+    }
+    consultas = [];
+    compromissos = [{ id: "ap-1", conversation_id: CONV_FORA }];
+    retornos = [retorno("2026-12-05T10:00:00Z", CONV_FORA)];
+    const r = await radar(null);
+    expect(r.items[0]!.agenda).toEqual(agendado);
+    expect(r.items[0]!.next_followup_at).toBe("2026-12-05T10:00:00Z");
+    expect(daTabela("calendar_appointments")).toHaveLength(0);
+  });
+
+  it("FALHA FECHADA: erro ao ler a conversa do compromisso sobe", async () => {
+    verSoNoAlcance();
+    protecao = new Map([[CONTATO, agendado]]);
+    erroEm = "calendar_appointments";
+    await expect(radar(FILTRO)).rejects.toThrow(/radar_alcance_agenda_failed/);
   });
 });
