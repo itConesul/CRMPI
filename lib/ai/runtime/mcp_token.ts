@@ -15,6 +15,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 
+import type { EscopoDeDepartamento } from "@/lib/mcp/alcance-do-token";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const EPHEMERAL_TOKEN_TTL_SEC = 300;
@@ -116,6 +117,9 @@ export async function mintEphemeralToken(input: MintEphemeralTokenInput): Promis
         `agent_run:${input.runId}`,
         "role:ai_operator",
       ],
+      // O alcance é DITO, nunca herdado do padrão da coluna (#67, T3.6). O agente nativo roda como processo de
+      // sistema: a linha deste token não é o que decide o que ele vê.
+      department_scope: "departments" satisfies EscopoDeDepartamento,
       expires_at: expiresAt,
     })
     .select("id, expires_at")

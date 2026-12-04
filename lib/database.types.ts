@@ -15,6 +15,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      fn_criar_api_token: {
+        Args: {
+          p_created_by: string
+          p_department_ids: string[]
+          p_department_scope: string
+          p_expires_at: string
+          p_name: string
+          p_organization_id: string
+          p_prefix: string
+          p_scopes: Json
+          p_token_hash: string
+        }
+        Returns: string
+      }
       graphql: {
         Args: {
           extensions?: Json
@@ -1874,10 +1888,29 @@ export type Database = {
           },
         ]
       }
+      api_token_departments: {
+        Row: {
+          api_token_id: string
+          department_id: string
+          organization_id: string
+        }
+        Insert: {
+          api_token_id: string
+          department_id: string
+          organization_id: string
+        }
+        Update: {
+          api_token_id?: string
+          department_id?: string
+          organization_id?: string
+        }
+        Relationships: []
+      }
       api_tokens: {
         Row: {
           created_at: string
           created_by: string
+          department_scope: string
           expires_at: string | null
           id: string
           last_used_at: string | null
@@ -1894,6 +1927,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by: string
+          department_scope?: string
           expires_at?: string | null
           id?: string
           last_used_at?: string | null
@@ -1910,6 +1944,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string
+          department_scope?: string
           expires_at?: string | null
           id?: string
           last_used_at?: string | null
