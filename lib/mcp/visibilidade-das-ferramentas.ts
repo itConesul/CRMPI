@@ -131,3 +131,51 @@ export async function garantirConversaNoAlcance(
   });
   if (!visivel) throw erroDeInexistente();
 }
+
+/** A conversa embutida pelo PostgREST: objeto (muitos-para-um), ou lista de um quando o tipo é inferido sem schema. */
+function conversaEmbutida(linha: { conversations?: unknown }): ConversaDoAlcance | null {
+  const c = Array.isArray(linha.conversations) ? linha.conversations[0] : linha.conversations;
+  return (c ?? null) as ConversaDoAlcance | null;
+}
+
+export interface OpcoesDaGuardaPorLinha {
+  /** Tabela cuja linha aponta para a conversa por `conversation_id` e tem `organization_id`. */
+  tabela: string;
+  id: string;
+  /**
+   * Linha SEM conversa (Q-5 da T3.6): `visivel` = vale como "sem setor" (agendamento e follow-up criados à mão);
+   * `oculta` = só manager+ (o token não é). Linha cuja conversa não existe mais também NÃO é visível.
+   */
+  semConversa: "visivel" | "oculta";
+  erroDeInexistente: () => Error;
+}
+
+/**
+ * A guarda por LINHA ligada a uma conversa (caso, agendamento, follow-up…): a visibilidade é a da conversa da linha. Lança
+ * `erroDeInexistente()` se a linha não existe, é de outra organização ou a conversa dela está fora do alcance, ANTES de
+ * qualquer efeito. Sem restrição (`sistema`, empresa inteira, isolamento desligado) não lê nada.
+ */
+export async function garantirLinhaNoAlcance(ctx: McpContext, o: OpcoesDaGuardaPorLinha): Promise<void> {
+  const visao = await carregarVisao(ctx);
+  if (visao.regra.tipo === "tudo") return;
+  const { data, error } = await ctx.supabase
+    .from(o.tabela)
+    .select("id, conversation_id, conversations:conversation_id(assigned_to_user_id, department_id)")
+    .eq("organization_id", ctx.organizationId)
+    .eq("id", o.id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw o.erroDeInexistente();
+  if (data.conversation_id === null || data.conversation_id === undefined) {
+    if (o.semConversa === "oculta") throw o.erroDeInexistente();
+    return;
+  }
+  // A conversa da linha sumiu: não há o que conferir, e "não sei" nunca vira "pode ver".
+  if (!conversaEmbutida(data)) throw o.erroDeInexistente();
+  // O predicado é chamado AQUI, sobre o que a leitura devolveu (ver conversaNoAlcance).
+  const visivel = podeVerConversa(ctx.visibilidade, visao.organizacao, {
+    assignedToUserId: conversaEmbutida(data)!.assigned_to_user_id,
+    departmentId: conversaEmbutida(data)!.department_id,
+  });
+  if (!visivel) throw o.erroDeInexistente();
+}
