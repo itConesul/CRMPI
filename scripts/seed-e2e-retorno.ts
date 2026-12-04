@@ -191,6 +191,9 @@ async function main(): Promise<void> {
     // legível ali faria o audit da capacidade falhar em silêncio no seed —
     // escondendo justamente o caminho que este script existe para exercitar.
     apiTokenId: "00000000-0000-4000-8000-e2e000000000",
+    // Emula o runtime NATIVO do agente, que é processo de sistema e não tem alcance por setor (#67, T3.6, RF-7). `scripts/**` não
+    // entra no typecheck, então o compilador não acusa o campo obrigatório: sem ele, `carregarVisao` quebra em `ctx.visibilidade.tipo`.
+    visibilidade: { tipo: "sistema", motivo: "script de E2E que emula o runtime nativo do agente" },
     requestId: `seed-retorno-${Date.now()}`,
     supabase: admin,
   };
