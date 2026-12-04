@@ -13,6 +13,7 @@ import {
 } from "@/app/api/v1/conversations/_handler";
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { getQueuePositions } from "@/lib/routing/queue";
+import { carregarVisao, conversaNaoEncontrada, garantirConversaNoAlcance } from "../visibilidade-das-ferramentas";
 import { resolveUserNames } from "./_users";
 import type { McpToolDefinition } from "../types";
 
@@ -56,6 +57,8 @@ export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // O alcance do token entra na CONSULTA (T3.6): a página e o cursor contam só o que ele enxerga. Falha fechada.
+    const visao = await carregarVisao(ctx);
     const result = await listConversationsHandler(
       ctx.supabase,
       {
@@ -74,6 +77,7 @@ export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
         limit: input.limit,
         cursor: input.cursor,
       },
+      { filtroDeAlcance: visao.filtroDeConversas() },
     );
     let conversations = result.conversations;
     if (input.contact_id) {
@@ -125,6 +129,8 @@ export const crmGetConversation: McpToolDefinition<typeof getInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // Alcance do token (T3.6): conversa de outro setor responde como inexistente, antes de qualquer leitura de detalhe.
+    await garantirConversaNoAlcance(ctx, input.conversation_id, () => conversaNaoEncontrada(ctx.requestId));
     const conv = await getConversationHandler(
       ctx.supabase,
       {
@@ -178,6 +184,8 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // ANTES do handler: ele registra a visita do gestor (#70) quando o conteúdo sai, e isso é um efeito.
+    await garantirConversaNoAlcance(ctx, input.conversation_id, () => conversaNaoEncontrada(ctx.requestId));
     const result = await listMessagesHandler(
       ctx.supabase,
       {

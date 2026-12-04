@@ -36,6 +36,7 @@ import { lerChamado, listarChamados } from "@/lib/escalacao/chamados";
 import { lerContinuidadeHumana } from "@/lib/escalacao/continuidade";
 import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
 import type { McpContext, McpToolDefinition } from "../types";
+import { garantirConversaNoAlcance } from "../visibilidade-das-ferramentas";
 
 /** Payload de auditoria a partir do ator do ctx (mesma forma de governance.ts). */
 function actorAudit(ctx: McpContext): {
@@ -303,6 +304,9 @@ export const crmResumeAiAttendance: McpToolDefinition<typeof retomarInputShape> 
           "Você não desfaz a própria passagem — use crm_get_human_case para ler o que foi decidido.",
       );
     }
+
+    // Alcance do token (T3.6): conversa de outro setor responde como inexistente, antes de qualquer efeito.
+    await garantirConversaNoAlcance(ctx, input.conversation_id, () => new Error("conversation_not_found"));
 
     const resultado = await devolverAtendimentoAoAgente(
       {

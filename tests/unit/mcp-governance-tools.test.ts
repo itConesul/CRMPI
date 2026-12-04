@@ -93,6 +93,9 @@ function makeCtx(resolve: Resolver, cap: Captures): McpContext {
     role: "agent",
     actor: { type: "ai_agent", id: "run_1", role: "agent", api_token_id: "tok" },
     apiTokenId: "tok",
+    // Contexto de teste sem pessoa nem token HTTP: o ator é declarado (T3.6 tornou o campo obrigatório), e a ferramenta
+    // segue como antes. O alcance do token é provado em `lib/mcp/tools/*.alcance.test.ts`.
+    visibilidade: { tipo: "sistema", motivo: "teste unitário da ferramenta, sem pessoa" },
     requestId: "req",
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     supabase: makeSupabase(resolve, cap) as any,

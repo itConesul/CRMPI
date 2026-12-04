@@ -11,6 +11,7 @@ import { z } from "zod";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { sendMessageSchema } from "@/lib/schemas/messaging";
 import type { McpToolDefinition } from "../types";
+import { conversaNaoEncontrada, garantirConversaNoAlcance } from "../visibilidade-das-ferramentas";
 
 const ENDPOINT_TAG = "mcp:crm_send_whatsapp_message";
 
@@ -51,6 +52,10 @@ export const crmSendWhatsappMessage: McpToolDefinition<typeof inputShape> = {
       media_url: input.media_url,
       media_mime: input.media_mime,
     });
+
+    // Alcance do token (T3.6): ANTES de tudo, inclusive do cache de idempotência, que devolveria a resposta de uma
+    // conversa de outro setor. Fora do alcance é o 404 da conversa que não existe; nada é enviado nem gravado.
+    await garantirConversaNoAlcance(ctx, parsed.conversation_id, () => conversaNaoEncontrada(ctx.requestId));
 
     const requestHash = hashRequest({
       conversation_id: parsed.conversation_id,
