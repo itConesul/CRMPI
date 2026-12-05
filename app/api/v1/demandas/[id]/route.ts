@@ -35,6 +35,7 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -82,6 +83,18 @@ export async function PATCH(
       { details: parsed.error.flatten().fieldErrors as Record<string, unknown>, requestId },
     );
   }
+
+  // Pela sessão antes de tudo: a demanda só é visível a quem enxerga TODAS as conversas dela (#67, T4b). Fora do alcance
+  // responde igual a inexistente, e nada é escrito.
+  const supabase = await createClient();
+  const { data: visivel, error: erroDeLeitura } = await supabase
+    .from("demandas")
+    .select("id")
+    .eq("id", id)
+    .eq("organization_id", activeOrg.orgId)
+    .maybeSingle();
+  if (erroDeLeitura) return fail("internal_error", erroDeLeitura.message, 500, { requestId });
+  if (!visivel) return fail("not_found", t("Demanda não encontrada, ou já encerrada."), 404, { requestId });
 
   const admin = createAdminClient();
 

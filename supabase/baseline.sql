@@ -25975,3 +25975,8 @@ create index if not exists idx_followup_enrollments_conversa on public.followup_
 create index if not exists idx_lead_checkpoints_conversa on public.lead_checkpoints (organization_id, conversation_id) where conversation_id is not null;
 create index if not exists idx_ai_agent_runs_conversa on public.ai_agent_runs (organization_id, conversation_id) where conversation_id is not null;
 create index if not exists idx_contact_field_proposals_conversa on public.contact_field_proposals (organization_id, conversation_id) where conversation_id is not null;
+
+-- ---- fila só do servidor (migration 0256) ----
+-- PRD-01 / #67, T4b (PR 3 de 3; Q-7). A fila do motor é do servidor: a sessão deixa de ler job_queue, cujo payload carrega
+-- conteúdo de conversa e não tem como seguir a visibilidade dela. Idempotente.
+revoke all on public.job_queue from anon, authenticated;
