@@ -11,5 +11,6 @@ Só começa com a spec e o schema aprovados **e** a T3.0 a T3.7 na `develop` (co
 | T4 | Migration das tabelas do F6 e índices | RF-7, RF-8, RNF-2 | 2 | [ ] |
 | T5 | As quatro rotas, um commit cada; revogação de `job_queue` com a troca da rota de agendamento (Q-7) | RF-10, CA-7 | 3 | [ ] |
 | T6 | `explain` com volume; mapa vivo; fragmento `capacidade_nova` que diz o que muda no dia da atualização (Q-1); afirmações de estado | RNF-2 | 3 | [ ] |
+| T7 | Gatilho da regra B (`02-design.md` §3.1): migration, baseline, MANIFEST e invariante. **Só depois da aprovação do acréscimo** | RF-12, CA-8 | 2 | [ ] |
 
 O isolamento só pode ser ligado depois dos três PRs **e** da T3.6 (T0 a T6). A T8 prova pela tela.
