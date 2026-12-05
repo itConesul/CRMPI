@@ -54,6 +54,35 @@ recriadas na mesma migration (o `drop function` não as acusa, F5).
 - `fn_conversation_assign`: quando há `auth.uid()`, confere a visibilidade antes de escrever; conversa invisível
   responde como inexistente (devolve zero linhas). `service_role` não muda.
 
+### 3.1 Regra B no banco (RF-12) — acréscimo de 2026-12-05, **aguarda aprovação**
+Faltou na spec original: a #67 deixou a trava no banco para a T4b decidir. Um gatilho cobre `fn_conversation_assign` (que
+mantém o `auth.uid()` de quem chama), o `insert` e o `update` diretos. `service_role` não tem `auth.uid()` e passa: roteamento
+e MCP seguem conferindo no código. Liberar (destino nulo) não é passar a ninguém e continua permitido.
+
+```sql
+create or replace function public.fn_guard_assignee_department() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or new.assigned_to_user_id is null or new.department_id is null then return new; end if;
+  if tg_op = 'UPDATE' and new.assigned_to_user_id is not distinct from old.assigned_to_user_id then return new; end if;
+  if public.fn_is_platform_admin() or public.fn_role_at_least(new.organization_id, 'manager') then return new; end if;
+  if not coalesce((select o.settings #> '{department_isolation,enabled}' = 'true'::jsonb
+                     from public.organizations o where o.id = new.organization_id), false) then return new; end if;
+  -- destino manager ou admin já enxerga tudo
+  if coalesce(public.fn_member_role_in_org(new.assigned_to_user_id, new.organization_id), 'none') in ('manager','admin')
+     then return new; end if;
+  if exists (select 1 from public.department_members m where m.organization_id = new.organization_id
+               and m.department_id = new.department_id and m.user_id = new.assigned_to_user_id) then return new; end if;
+  raise exception 'assignee_outside_department' using errcode = '42501';
+end $$;
+revoke all on function public.fn_guard_assignee_department() from public, anon, authenticated;
+drop trigger if exists conversations_guard_assignee_department on public.conversations;
+create trigger conversations_guard_assignee_department
+  before insert or update of assigned_to_user_id on public.conversations
+  for each row execute function public.fn_guard_assignee_department();
+```
+Nenhuma tabela nem coluna nova. Com o interruptor desligado, nada muda.
+
 ## 4. Tabelas do F6
 "Herda" = `exists` em `conversations` sob a RLS de quem consulta, somado à organização, para ler e escrever.
 
