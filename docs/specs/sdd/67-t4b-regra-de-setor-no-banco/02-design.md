@@ -131,6 +131,21 @@ varredura, e o teto vai a zero.
 
 Em `ai/inbox` (GET) o filtro vale para a lista **e** para o `open_count`, dentro da consulta: o `limit` corta depois do filtro (CA-7).
 
+### Rotas e fila (PR 3)
+As quatro rotas **não** repetem a regra em `lib/visibilidade`, como o texto acima previa: leem com a sessão, e a RLS é a
+única fonte. As escritas provam pela sessão que a linha é visível e só então usam o client admin. `job_queue` perde todo
+acesso de `anon` e `authenticated` (Q-7). Teto `pessoa` da varredura em 0.
+
+### Desempenho (RNF-2), medido em 2026-12-05
+Postgres 15 descartável sob Docker no WSL, máquina de desenvolvimento: **os tempos absolutos não valem para produção**;
+vale a comparação. Contagem como `agent` em 5 mil conversas: sem a função 0,7 ms; função antiga (2 argumentos) 6,0 s;
+`0253` 8,7 s; `0257` (papel e configurações uma vez por linha) 3,6 s. Com 100 mil conversas e a `0253`, listar as 50
+primeiras levou 176 s.
+
+**Limite que continua:** a função roda por linha e o grosso é `fn_user_role_in_org` (cerca de 0,5 ms por chamada aqui),
+custo anterior a esta tarefa. **Antes de ligar o isolamento numa instalação grande, medir lá.** Reescrever a policy para
+avaliar o papel uma vez por consulta é trabalho próprio.
+
 ## 6. Alternativas recusadas
 | Alternativa | Por que não |
 |---|---|
