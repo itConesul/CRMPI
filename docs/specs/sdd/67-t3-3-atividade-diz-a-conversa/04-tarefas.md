@@ -15,7 +15,7 @@ Pequenas, na ordem em que serão implementadas; cada uma deixa o repo verde. **S
 | T6 | Onde um emissor de conversa **não** chama `registraFalhaDeAtividade`, ligá-lo (R-2). Só o que a T0 mostrou faltar | RF-2 | teste do emissor | [x] |
 | T7 | Mapa vivo: aresta "atividade → conversa" com ≥2 arestas e o consumidor declarado (policy da T4b) em `docs/architecture/` (DoD 13); `docs/index.md` se houver doc novo | DoD 13 | `tests/unit/mapas-de-arquitetura.test.ts` | [x] |
 | T8 | Fragmento `.changes/` `nada_mudou`; procurar afirmação de estado sobre "a atividade não diz a conversa" nos documentos de autoridade (DoD 16) | DoD 16, 17 | `pnpm release:conferir` | [x] |
-| T9 | Bookkeeping da spec e da linha T3.3 em `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md` (caixas e "Evidência"), em PR próprio **depois do merge** | — | — | [ ] |
+| T9 | Bookkeeping da spec e da linha T3.3 em `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md` (caixas e "Evidência"), em PR próprio **depois do merge** | — | — | [x] (#183) |
 
 **Implementação (conferida na `develop`):** T0 a T3 no PR do banco, [#170](https://github.com/itConesul/CRMPI/pull/170) (merge `83b822a`, migration `0245`); T4 a T8 no PR do código, [#180](https://github.com/itConesul/CRMPI/pull/180) (merge `d28748c`). A T3 (tipos) foi um transplante só do trecho da tabela. **A T9 é o PR que escreve esta nota**; a caixa dela passa a `[x]` depois do merge dele. Os desvios estão em `05-revisao.md`.
 

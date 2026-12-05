@@ -16,6 +16,21 @@ que esta spec não corrige.
 que tem dump e apêndices; vale o que a T0 ler em `pg_policies`); tabelas criadas depois de 2026-11-27 com texto de
 conversa; outras funções `security definer` executáveis por `authenticated` que leiam ou escrevam conversa.
 
+### Resultado da T0 (2026-12-05)
+Medido em `bcd53f175`, num Postgres 15 descartável com o `baseline.sql` aplicado pelo harness (`scripts/test-db.sh`),
+lendo `pg_policies`, grants, `pg_proc`, `information_schema` e a publicação do Realtime. **Não é uma instalação com
+Supabase completo nem com dados.**
+
+- Chamadores de `fn_can_view_conversation`: os cinco do §1, e nenhum outro.
+- `event_log` tem a policy de leitura, mas `authenticated` não tem grant (T3.1).
+- A view `calendar_google_reconcilable_appointments` é `security_invoker` e só o `service_role` a lê: nada a fazer.
+- Funções `security definer` executáveis por `authenticated` que tocam conversa ou tabela do §4:
+  `fn_conversation_assign`, `fn_meet_action` e `fn_reply_action` (já no desenho); `fn_mesclar_contatos` (exige
+  `manager`+, que vê tudo: nada a fazer); e **`fn_google_resolve`, que o desenho não cita**: exige `agent`+, MFA e que
+  quem chama seja o dono do compromisso, mas não confere a conversa. Depois da T4b, o dono de um compromisso cuja
+  conversa ele deixou de ver ainda resolve o conflito do Google nele. **Decidido pelo dono em 2026-12-05 ([#67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7441709078)): entra na T4**, conferindo a conversa; sem conversa, como hoje (Q-2).
+- #103: os assinantes saíram no #219; não há emissor nem assinante no repositório. Nada foi medido no Realtime.
+
 ## 2. Função
 ```
 fn_can_view_conversation(p_org uuid, p_assigned_to_user_id uuid, p_department_id uuid) returns boolean

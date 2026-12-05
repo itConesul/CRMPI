@@ -1,7 +1,7 @@
 # A regra de setor no banco (T4b da #67)
 
 **Issue:** #67 — https://github.com/itConesul/CRMPI/issues/67 (tarefa **T4b** de `docs/specs/sdd/67-expediente-e-setor/04-tarefas.md`)
-**Estado:** `aprovada` (spec e proposta de schema, 2026-12-04, dono do produto)
+**Estado:** `implementando` (spec e proposta de schema aprovadas em 2026-12-04 pelo dono do produto)
 **Autor:** Sciuba (com Claude)
 **Medido em:** `87ebcf7` (develop, 2026-12-04), por leitura de código e do `baseline.sql`. Nada foi executado.
 
