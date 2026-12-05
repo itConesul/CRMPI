@@ -297,7 +297,13 @@ const DIRECOES: Array<{ id: string; quem: Quem; le: Conversa; rotulo: string }> 
  * reprovar. `conversation_notes` × viewer: a policy de notas (migration 0244) é de `agent+`, então o `viewer` não lê
  * nota nenhuma, nem a do próprio setor. É um "não vê" por papel, não por setor, e por isso já está verde.
  */
-const JA_FECHADO = new Set<string>(["conversation_notes|viewerA-B"]);
+const JA_FECHADO = new Set<string>([
+  "conversation_notes|viewerA-B",
+  // T4b, PR 1 (migration 0253): a conversa e o que herda dela pela RLS.
+  ...["conversations", "messages", "conversation_notes", "conversation_assignment_events"].flatMap((t) =>
+    ["agentB-A", "agentA-B", "viewerA-B"].map((d) => `${t}|${d}`),
+  ),
+]);
 
 describe("T3.7 · equipes distintas NÃO se veem — uma catraca por tabela e por direção (RF-7, RF-8, CA-1, CA-2)", () => {
   for (const t of LEITURAS) {
@@ -352,7 +358,7 @@ describe("T3.7 · a ESCRITA também respeita o setor (RF-14, §4.3) — catraca 
   it("controle: o agent do setor A insere mensagem na conversa do setor A", () => {
     expect(escreverComo("agentA", inserirMensagem(novaConversa(DEP_A)))).toEqual({ linhas: 1 });
   });
-  it.fails("messages INSERT: o agent do setor B NÃO insere mensagem na conversa do setor A", () => {
+  it("messages INSERT: o agent do setor B NÃO insere mensagem na conversa do setor A", () => {
     expect(viu(escreverComo("agentB", inserirMensagem(novaConversa(DEP_A))))).toBe(false);
   });
 
@@ -361,7 +367,7 @@ describe("T3.7 · a ESCRITA também respeita o setor (RF-14, §4.3) — catraca 
     const m = novaMensagemEm(novaConversa(DEP_A));
     expect(escreverComo("agentA", `update public.messages set body = 'editada' where id = '${m}'`)).toEqual({ linhas: 1 });
   });
-  it.fails("messages UPDATE: o agent do setor B NÃO altera mensagem da conversa do setor A", () => {
+  it("messages UPDATE: o agent do setor B NÃO altera mensagem da conversa do setor A", () => {
     const m = novaMensagemEm(novaConversa(DEP_A));
     expect(viu(escreverComo("agentB", `update public.messages set body = 'invadida' where id = '${m}'`))).toBe(false);
   });
@@ -371,7 +377,7 @@ describe("T3.7 · a ESCRITA também respeita o setor (RF-14, §4.3) — catraca 
     const m = novaMensagemEm(novaConversa(DEP_A));
     expect(escreverComo("agentA", `delete from public.messages where id = '${m}'`)).toEqual({ linhas: 1 });
   });
-  it.fails("messages DELETE: o agent do setor B NÃO apaga mensagem da conversa do setor A", () => {
+  it("messages DELETE: o agent do setor B NÃO apaga mensagem da conversa do setor A", () => {
     const m = novaMensagemEm(novaConversa(DEP_A));
     expect(viu(escreverComo("agentB", `delete from public.messages where id = '${m}'`))).toBe(false);
   });
@@ -381,7 +387,7 @@ describe("T3.7 · a ESCRITA também respeita o setor (RF-14, §4.3) — catraca 
     const c = novaConversa(DEP_A);
     expect(escreverComo("agentA", `update public.conversations set status = 'open' where id = '${c.id}'`)).toEqual({ linhas: 1 });
   });
-  it.fails("conversations UPDATE: o agent do setor B NÃO altera a conversa do setor A", () => {
+  it("conversations UPDATE: o agent do setor B NÃO altera a conversa do setor A", () => {
     const c = novaConversa(DEP_A);
     expect(viu(escreverComo("agentB", `update public.conversations set status = 'open' where id = '${c.id}'`))).toBe(false);
   });
@@ -397,7 +403,7 @@ describe("T3.7 · a ESCRITA também respeita o setor (RF-14, §4.3) — catraca 
   it("controle: o agent do setor B cria conversa no setor B", () => {
     expect(escreverComo("agentB", inserirConversa(DEP_B))).toEqual({ linhas: 1 });
   });
-  it.fails("conversations INSERT: o agent do setor B NÃO cria conversa no setor A", () => {
+  it("conversations INSERT: o agent do setor B NÃO cria conversa no setor A", () => {
     expect(viu(escreverComo("agentB", inserirConversa(DEP_A)))).toBe(false);
   });
 
@@ -406,7 +412,7 @@ describe("T3.7 · a ESCRITA também respeita o setor (RF-14, §4.3) — catraca 
     const c = novaConversa(DEP_A);
     expect(escreverComo("manager", `update public.conversations set department_id = '${DEP_B}' where id = '${c.id}'`)).toEqual({ linhas: 1 });
   });
-  it.fails("department_id MUDA: o agent NÃO troca o setor da conversa do próprio setor (de A para B)", () => {
+  it("department_id MUDA: o agent NÃO troca o setor da conversa do próprio setor (de A para B)", () => {
     const c = novaConversa(DEP_A);
     expect(viu(escreverComo("agentA", `update public.conversations set department_id = '${DEP_B}' where id = '${c.id}'`))).toBe(false);
   });
@@ -414,7 +420,7 @@ describe("T3.7 · a ESCRITA também respeita o setor (RF-14, §4.3) — catraca 
     const c = novaConversa(DEP_A);
     expect(escreverComo("manager", `update public.conversations set department_id = null where id = '${c.id}'`)).toEqual({ linhas: 1 });
   });
-  it.fails("department_id ZERA: o agent NÃO zera o setor da conversa do próprio setor (o que a tornaria visível a todos)", () => {
+  it("department_id ZERA: o agent NÃO zera o setor da conversa do próprio setor (o que a tornaria visível a todos)", () => {
     const c = novaConversa(DEP_A);
     expect(viu(escreverComo("agentA", `update public.conversations set department_id = null where id = '${c.id}'`))).toBe(false);
   });
@@ -423,7 +429,7 @@ describe("T3.7 · a ESCRITA também respeita o setor (RF-14, §4.3) — catraca 
   it("controle: o agent do setor A escreve nota interna na conversa do setor A", () => {
     expect(escreverComo("agentA", inserirNota(CONVERSA.A.id))).toEqual({ linhas: 1 });
   });
-  it.fails("conversation_notes INSERT: o agent do setor B NÃO escreve nota interna na conversa do setor A", () => {
+  it("conversation_notes INSERT: o agent do setor B NÃO escreve nota interna na conversa do setor A", () => {
     expect(viu(escreverComo("agentB", inserirNota(CONVERSA.A.id)))).toBe(false);
   });
 });

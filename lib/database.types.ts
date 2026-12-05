@@ -8087,7 +8087,7 @@ export type Database = {
         }[]
       }
       fn_can_view_conversation: {
-        Args: { p_assigned_to_user_id: string; p_org: string }
+        Args: { p_assigned_to_user_id: string; p_department_id: string; p_org: string }
         Returns: boolean
       }
       fn_can_view_lead: {
