@@ -154,14 +154,14 @@ describe("0239 · a estrutura de setor chega ao baseline que o clone recebe", ()
     ).toBe("a/true/2");
   });
 
-  it("a migration NÃO trocou policy de conversations (isso é a T4b, depois da T3)", () => {
-    // Se esta lista mudar, quem mudou foi outra migration — e a regra de visibilidade por setor não
-    // pode ligar antes de a T3 fechar as rotas com client admin (decisão do dono, 2026-11-17).
+  it("o departamento está na regra de conversations desde a T4b (migration 0253): leitura, inserção e alteração", () => {
+    // Até a T4b este caso exigia ZERO: a regra de setor não podia ligar antes de a T3 fechar as rotas com client admin
+    // (decisão do dono, 2026-11-17). A T3 fechou, e a 0253 ligou a regra.
     expect(
-      sql(`select count(*) from pg_policies
+      sql(`select string_agg(policyname, ',' order by policyname) from pg_policies
             where schemaname = 'public' and tablename = 'conversations'
               and (qual ilike '%department%' or with_check ilike '%department%')`),
-    ).toBe("0");
+    ).toBe("conversations_agent_insert,conversations_agent_update,conversations_select");
   });
 });
 
