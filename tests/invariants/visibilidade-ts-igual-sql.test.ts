@@ -32,11 +32,7 @@ import { sql } from "./gov-helpers";
  *  3. **CA-4 (SQL) — contar e paginar na consulta filtrada.** `count(*)` com o fragmento é o `total` do que a pessoa
  *     vê; o controle é que o total SEM filtro é maior (pós-filtrar vazaria esse número).
  *
- * **Limite declarado, e é o que o guarda `pronargs` abaixo vigia:** hoje `fn_can_view_conversation` tem DOIS
- * argumentos (organização e dono) e NÃO conhece o setor — a T4b a reescreve com o terceiro. Então as células com o
- * interruptor de setor LIGADO não têm o que comparar no SQL de hoje: ficam provadas pela tabela de casos
- * (`regra.test.ts`) e pelo fragmento (item 2), e o teste `pronargs` fica VERMELHO quando a T4b trocar a assinatura,
- * obrigando quem a trocar a estender esta matriz com o interruptor ligado.
+ * Desde a T4b (migration 0253) a função recebe o setor, e a matriz cobre o interruptor desligado e LIGADO.
  *
  * Arquivo NOVO de propósito: `tests/invariants/**` é congelado contra modificação.
  */
@@ -78,6 +74,9 @@ const DONOS: Array<{ nome: string; id: string | null }> = [
   { nome: "dono agent_b", id: USUARIO.agent_b },
 ];
 
+/** Os vínculos semeados em `department_members`: o banco os lê, o TypeScript os recebe no ator. */
+const SETORES_DE: Partial<Record<Quem, string[]>> = { viewer: [SETOR_1], agent_a: [SETOR_1], agent_b: [SETOR_2] };
+
 function ator(quem: Quem, setores: string[] = []): AtorDeVisibilidade {
   return { tipo: "usuario", userId: USUARIO[quem], organizationId: ORG, papel: PAPEL[quem], setores };
 }
@@ -106,6 +105,11 @@ function semear(): void {
       on conflict do nothing;
     insert into public.departments (id, organization_id, name) values
       ('${SETOR_1}', '${ORG}', 'Vendas'), ('${SETOR_2}', '${ORG}', 'Suporte')
+      on conflict do nothing;
+    insert into public.department_members (organization_id, department_id, user_id) values
+      ('${ORG}', '${SETOR_1}', '${USUARIO.viewer}'),
+      ('${ORG}', '${SETOR_1}', '${USUARIO.agent_a}'),
+      ('${ORG}', '${SETOR_2}', '${USUARIO.agent_b}')
       on conflict do nothing;
     do $v$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
@@ -168,13 +172,11 @@ beforeAll(() => {
 });
 
 describe("CA-1 · paridade com o banco (RF-7)", () => {
-  it("o teste vigia a ASSINATURA: fn_can_view_conversation tem 2 argumentos; quando a T4b a trocar, esta matriz precisa do setor", () => {
+  it("o teste vigia a ASSINATURA: fn_can_view_conversation tem só a forma de 3 argumentos (T4b)", () => {
     expect(
       sql(`select string_agg(pronargs::text, ',' order by pronargs) from pg_proc
             where proname = 'fn_can_view_conversation' and pronamespace = 'public'::regnamespace`),
-      "a T4b mudou a assinatura de fn_can_view_conversation: estenda ESTA matriz com o interruptor de setor LIGADO " +
-        "(o terceiro argumento) antes de seguir; ver o 'Limite declarado' no cabeçalho do arquivo",
-    ).toBe("2");
+    ).toBe("3");
   });
 
   it("LIMITE DECLARADO: o platform admin vê tudo no SQL (`fn_is_platform_admin()` vem primeiro) e o TypeScript NÃO tem esse ator", () => {
@@ -188,7 +190,7 @@ describe("CA-1 · paridade com o banco (RF-7)", () => {
       const out = sql(`
         set role authenticated;
         select set_config('request.jwt.claims', '{"sub":"${PLATAFORMA}"}', false);
-        select public.fn_can_view_conversation('${ORG}', null::uuid)::text || '|' || public.fn_can_view_lead('${ORG}', null::uuid)::text;
+        select public.fn_can_view_conversation('${ORG}', null::uuid, null::uuid)::text || '|' || public.fn_can_view_lead('${ORG}', null::uuid)::text;
       `);
       expect(out.split("\n").pop(), `modo ${modo}`).toBe("true|true");
     }
@@ -199,28 +201,36 @@ describe("CA-1 · paridade com o banco (RF-7)", () => {
   });
 
   for (const modo of MODOS) {
-    it(`fn_can_view_conversation = podeVerConversa, modo ${modo}, todo papel × todo dono`, () => {
-      const consultas = (Object.keys(USUARIO) as Quem[]).flatMap((quem) =>
-        DONOS.map((d) => ({
-          quem,
-          chave: `conv|${quem}|${d.nome}`,
-          select: `public.fn_can_view_conversation('${ORG}', ${lit(d.id)}::uuid)`,
-        })),
-      );
-      const sqlResp = comoCadaUsuario(modo, consultas);
-      const divergencias: string[] = [];
-      let celulas = 0;
-      for (const quem of Object.keys(USUARIO) as Quem[]) {
-        for (const d of DONOS) {
-          celulas += 1;
-          const noBanco = sqlResp.get(`conv|${quem}|${d.nome}`) === "true";
-          const noTs = podeVerConversa(ator(quem), { modo, setorLigado: false }, { assignedToUserId: d.id, departmentId: null });
-          if (noBanco !== noTs) divergencias.push(`${quem}, ${d.nome}: banco=${noBanco} ts=${noTs}`);
+    for (const setorLigado of [false, true]) {
+      it(`fn_can_view_conversation = podeVerConversa, modo ${modo}, interruptor ${setorLigado ? "LIGADO" : "desligado"}, papel × dono × setor`, () => {
+        sql(`update public.organizations set settings = coalesce(settings, '{}'::jsonb)
+               || jsonb_build_object('department_isolation', jsonb_build_object('enabled', ${setorLigado}))
+             where id = '${ORG}';`);
+        const casos = (Object.keys(USUARIO) as Quem[]).flatMap((quem) =>
+          DONOS.flatMap((d) => SETORES_DA_CONVERSA.map((setor) => ({ quem, d, setor, chave: `conv|${quem}|${d.nome}|${setor}` }))),
+        );
+        const sqlResp = comoCadaUsuario(
+          modo,
+          casos.map((c) => ({
+            quem: c.quem,
+            chave: c.chave,
+            select: `public.fn_can_view_conversation('${ORG}', ${lit(c.d.id)}::uuid, ${lit(c.setor)}::uuid)`,
+          })),
+        );
+        const divergencias: string[] = [];
+        for (const c of casos) {
+          const noBanco = sqlResp.get(c.chave) === "true";
+          const noTs = podeVerConversa(
+            ator(c.quem, SETORES_DE[c.quem] ?? []),
+            { modo, setorLigado },
+            { assignedToUserId: c.d.id, departmentId: c.setor },
+          );
+          if (noBanco !== noTs) divergencias.push(`${c.quem}, ${c.d.nome}, setor ${c.setor}: banco=${noBanco} ts=${noTs}`);
         }
-      }
-      expect(celulas).toBe(21);
-      expect(divergencias, "o espelho divergiu do banco").toEqual([]);
-    });
+        expect(casos).toHaveLength(63);
+        expect(divergencias, "o espelho divergiu do banco").toEqual([]);
+      });
+    }
 
     it(`fn_can_view_lead = podeVerLead, modo ${modo}, todo papel × todo dono`, () => {
       const consultas = (Object.keys(USUARIO) as Quem[]).flatMap((quem) =>
