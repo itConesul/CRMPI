@@ -4,7 +4,7 @@ Só começa com a spec e o schema aprovados **e** a T3.0 a T3.7 na `develop` (co
 
 | # | Tarefa | Cobre | PR | Feito |
 |---|---|---|---|---|
-| T0 | Medir num banco instalado: `pg_policies` de cada tabela do §4, tabelas novas com texto de conversa, funções `security definer` executáveis por `authenticated`; estado da #103 | RF-7, RF-11 | 1 | [ ] |
+| T0 | Medir num banco instalado: `pg_policies` de cada tabela do §4, tabelas novas com texto de conversa, funções `security definer` executáveis por `authenticated`; estado da #103 | RF-7, RF-11 | 1 | [x] (`02-design.md`, "Resultado da T0") |
 | T1 | Testes vermelhos primeiro | CA-1, CA-3, CA-6 | 1 | [ ] |
 | T2 | Migration da função: assinatura nova, cinco dependentes, remoção da antiga; baseline, MANIFEST, tipos | RF-1 a RF-4, RF-11 | 1 | [ ] |
 | T3 | Escrita em `conversations` e `messages`, trigger do setor, `fn_conversation_assign` | RF-5, RF-6, RF-9 | 1 | [ ] |
