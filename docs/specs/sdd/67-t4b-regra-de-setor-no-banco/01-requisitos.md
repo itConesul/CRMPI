@@ -15,6 +15,7 @@ Escopo congelado (dono, 2026-12-01): só o que o PRD-01 e as decisões registrad
 | RF-9 | `fn_conversation_assign` chamada com sessão de usuário exige que ele enxergue a conversa | dono, 2026-12-02 |
 | RF-10 | As rotas com client admin que a RLS não alcança aplicam a mesma regra: `ai/inbox` (GET), `ai/inbox/[id]`, `ai/inbox/resolve-all`, `demandas/[id]` | T3.5, Q-2 e Q-4 |
 | RF-11 | Nenhum chamador fica na assinatura antiga da função | condição 2 da aprovação |
+| RF-12 | Regra B também no banco: com sessão de usuário, abaixo de `manager`, não se atribui conversa com setor a quem é de fora dele; os casos de borda são os da RF-15 da #67 | RF-15 da #67 ("a trava no banco é decisão da T4b") |
 | RNF-1 | `update.sh` em clone com dados: idempotente, sem travar tabela com tráfego | doutrina; §4.4 |
 | RNF-2 | Índice em `conversation_id` e `explain` com volume para cada policy nova | F6; condição 6 |
 
@@ -28,6 +29,7 @@ Escopo congelado (dono, 2026-12-01): só o que o PRD-01 e as decisões registrad
 | CA-5 | Com o interruptor desligado, `conversations` e `messages` são lidas como hoje | RF-4 |
 | CA-6 | Install e update do baseline passam; nada referencia a assinatura antiga | RF-11, RNF-1 |
 | CA-7 | Em `ai/inbox` (GET), a lista cortada por `limit` e o `open_count` contam só o que quem chama enxerga; filtrar depois da consulta reprova o mesmo teste | RF-10; RF-3 e CA-4 da T3.4 |
+| CA-8 | O banco recusa a atribuição para fora do setor, pela função e por escrita direta, e decide como `decidirTransferenciaEntreSetores` | RF-12 |
 
 ## Fora de escopo
 - Isolamento no MCP (T3.6) e tela do interruptor com aviso (T6b).
