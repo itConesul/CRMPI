@@ -15,6 +15,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      fn_agenda_ocupacao: {
+        Args: { p_ate: string; p_de: string; p_org: string; p_owner: string }
+        Returns: { ends_at: string; starts_at: string; status: string }[]
+      }
       fn_criar_api_token: {
         Args: {
           p_created_by: string

@@ -156,3 +156,20 @@ describe("fn_google_resolve confere a conversa (decisão de 2026-12-05)", () => 
     expect(() => como(AGENTE_B, resolver(7))).toThrow(/google_stale/);
   });
 });
+
+describe("horário ocupado conta mesmo o compromisso que não se vê (fn_agenda_ocupacao)", () => {
+  const ocupados = (quem: string) =>
+    como(
+      quem,
+      `select count(*) from public.fn_agenda_ocupacao('${ORG}', '${AGENTE_B}', now() + interval '6 hours', now() + interval '6 hours 30 minutes');`,
+    );
+
+  it("o agente B não vê o compromisso da conversa A, mas o horário dele conta como ocupado", () => {
+    expect(ve(AGENTE_B, "calendar_appointments", por(6))).toBe(false);
+    expect(ocupados(AGENTE_B)).toBe("1");
+  });
+
+  it("quem não é da organização não recebe nada", () => {
+    expect(ocupados("4b500000-1111-4000-8000-0000000000ff")).toBe("0");
+  });
+});

@@ -25015,6 +25015,19 @@ grant execute on function public.fn_conversation_assign(uuid, uuid, uuid, text, 
 drop function if exists public.fn_can_view_conversation(uuid, uuid);
 
 -- ---- funções das tabelas que seguem a conversa (migration 0254) ----
+-- ── horário ocupado não é conteúdo ───────────────────────────────────────────
+-- O cálculo de horários livres tem de contar TODOS os compromissos do responsável, inclusive os de conversa que quem
+-- marca não vê; senão oferece horário ocupado. Devolve só início, fim e situação, a quem é da organização.
+create or replace function public.fn_agenda_ocupacao(p_org uuid, p_owner uuid, p_de timestamptz, p_ate timestamptz)
+returns table (starts_at timestamptz, ends_at timestamptz, status text)
+language sql stable security definer set search_path = public as $$
+  select a.starts_at, a.ends_at, a.status from public.calendar_appointments a
+   where a.organization_id = p_org and a.owner_user_id = p_owner and a.starts_at < p_ate and a.ends_at > p_de
+     and (auth.uid() is null or public.fn_is_platform_admin() or public.fn_user_role_in_org(p_org) is not null);
+$$;
+revoke all on function public.fn_agenda_ocupacao(uuid, uuid, timestamptz, timestamptz) from public, anon;
+grant execute on function public.fn_agenda_ocupacao(uuid, uuid, timestamptz, timestamptz) to authenticated, service_role;
+
 create or replace function public.fn_demanda_visivel(p_org uuid, p_demanda uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select not exists (

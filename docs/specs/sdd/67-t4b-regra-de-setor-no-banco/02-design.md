@@ -119,6 +119,11 @@ comportamento no dia da atualização e vai para o changelog.
   aberto: pela API ainda se insere nessas três uma linha que aponte para conversa invisível, como antes desta tarefa.
   A retomada passa a gravar a conversa no checkpoint.
 
+- **Ajustes depois do e2e (2026-12-05, [#67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7446228982); decididos sob autorização geral do dono, a confirmar na revisão):**
+  o checkpoint da devolução volta a ser gravado **sem** conversa (substitui a frase acima sobre a retomada) e a memória
+  anterior é lida no servidor; função `fn_agenda_ocupacao` para o cálculo de horários livres contar os compromissos que
+  quem marca não vê, devolvendo só início, fim e situação.
+
 ## 5. Rotas com client admin
 `ai/inbox` (GET), `ai/inbox/[id]`, `ai/inbox/resolve-all` e `demandas/[id]` aplicam `lib/visibilidade` na consulta, antes
 de ler ou escrever. `resolve-all` passa a resolver só o que quem chama enxerga. Cada uma sai da lista `pessoa` da

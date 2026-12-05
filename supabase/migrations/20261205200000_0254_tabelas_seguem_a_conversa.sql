@@ -322,6 +322,19 @@ drop policy if exists conversa_visivel_lead_state_delete on public.lead_state;
 create policy conversa_visivel_lead_state_delete on public.lead_state as restrictive for delete to authenticated
   using (public.fn_pode_ver_lead_do_contato(lead_state.organization_id, lead_state.contact_id));
 
+-- ── horário ocupado não é conteúdo ───────────────────────────────────────────
+-- O cálculo de horários livres tem de contar TODOS os compromissos do responsável, inclusive os de conversa que quem
+-- marca não vê; senão oferece horário ocupado. Devolve só início, fim e situação, a quem é da organização.
+create or replace function public.fn_agenda_ocupacao(p_org uuid, p_owner uuid, p_de timestamptz, p_ate timestamptz)
+returns table (starts_at timestamptz, ends_at timestamptz, status text)
+language sql stable security definer set search_path = public as $$
+  select a.starts_at, a.ends_at, a.status from public.calendar_appointments a
+   where a.organization_id = p_org and a.owner_user_id = p_owner and a.starts_at < p_ate and a.ends_at > p_de
+     and (auth.uid() is null or public.fn_is_platform_admin() or public.fn_user_role_in_org(p_org) is not null);
+$$;
+revoke all on function public.fn_agenda_ocupacao(uuid, uuid, timestamptz, timestamptz) from public, anon;
+grant execute on function public.fn_agenda_ocupacao(uuid, uuid, timestamptz, timestamptz) to authenticated, service_role;
+
 -- ── conflito do Google (decisão do dono, 2026-12-05) ────────────────────────
 CREATE OR REPLACE FUNCTION public.fn_google_resolve(p_org uuid, p_id uuid, p_revision text, p_local_revision text, p_etag text, p_choice text)
  RETURNS void
