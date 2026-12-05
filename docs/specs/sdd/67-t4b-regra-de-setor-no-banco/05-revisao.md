@@ -17,9 +17,8 @@ Respondidas em 2026-12-04: o dono (Sciuba) aceitou as sete recomendações.
 Q5, Q10, N2, decisões B, C e D, F6 (2026-11-27), Pergunta 5 (2026-11-30 e 2026-12-02), T3.3b Q-1 a Q-4, requisito de
 `fn_conversation_assign` (2026-12-02), T3.5 Q-2 e Q-4. P-A (push) foi resolvida nos #189 a #199.
 
-## Pendente de aprovação
-**Regra B no banco (RF-12, `02-design.md` §3.1).** Em 2026-12-05 o dono (Sciuba) pediu o ajuste. O SQL ainda **não foi
-aprovado**: nenhuma migration antes da aprovação registrada na #67.
+## Regra B no banco (RF-12, `02-design.md` §3.1)
+Pedida pelo dono (Sciuba) em 2026-12-05 e **SQL aprovado no mesmo dia** ([registro na #67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7445692781)).
 
 ## Aprovação
 | Data | Quem | Decisão |
