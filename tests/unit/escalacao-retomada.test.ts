@@ -172,8 +172,8 @@ function novaCaptura(): Captura {
 async function retomar(cenario: CenarioBanco, cap: Captura, actor: Actor = USUARIO) {
   return devolverAtendimentoAoAgente(
     {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       // A sessão NÃO enxerga a memória anterior (a RLS a esconde de quem não é manager+, #67 T4b); só o leitor do sistema.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase: fazerSupabase({ ...cenario, checkpointAnterior: null }, cap) as any,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       leitorDeSistema: fazerSupabase(cenario, { updates: [], inserts: [], rpc: [] }) as any,
