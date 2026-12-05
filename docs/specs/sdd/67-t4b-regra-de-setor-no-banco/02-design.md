@@ -28,7 +28,7 @@ Supabase completo nem com dados.**
   `fn_conversation_assign`, `fn_meet_action` e `fn_reply_action` (já no desenho); `fn_mesclar_contatos` (exige
   `manager`+, que vê tudo: nada a fazer); e **`fn_google_resolve`, que o desenho não cita**: exige `agent`+, MFA e que
   quem chama seja o dono do compromisso, mas não confere a conversa. Depois da T4b, o dono de um compromisso cuja
-  conversa ele deixou de ver ainda resolve o conflito do Google nele. **Pergunta ao dono, antes da T4.**
+  conversa ele deixou de ver ainda resolve o conflito do Google nele. **Decidido pelo dono em 2026-12-05 ([#67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7441709078)): entra na T4**, conferindo a conversa; sem conversa, como hoje (Q-2).
 - #103: os assinantes saíram no #219; não há emissor nem assinante no repositório. Nada foi medido no Realtime.
 
 ## 2. Função

@@ -22,3 +22,4 @@ Q5, Q10, N2, decisões B, C e D, F6 (2026-11-27), Pergunta 5 (2026-11-30 e 2026-
 |---|---|---|
 | 2026-12-04 | Sciuba | Q-1 a Q-7 aceitas como recomendadas. A spec ainda não estava aprovada |
 | 2026-12-04 | Sciuba | **Spec e proposta de schema aprovadas**, com o CA-7, sobre o schema [postado na #67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7416353860). [Registro na #67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7419632471) |
+| 2026-12-05 | Sciuba | `fn_google_resolve` (achada na T0) entra na migration das tabelas e passa a conferir a conversa; sem conversa, como hoje. [Registro na #67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7441709078) |
