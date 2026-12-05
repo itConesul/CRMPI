@@ -12,7 +12,7 @@ Pequenas, na ordem em que serão implementadas; cada uma deixa o repo verde. **S
 | T4 | `lib/visibilidade/filtros.ts`: `fragmentoSql` e, **se a T0 passar**, `filtroPostgrest`. Verde em CA-3 e CA-1 | RF-2, RF-3 | CA-1, CA-3, CA-4 | [x] |
 | T5 | A **varredura de AST** (as quatro formas de leitura, §2.7) e a lista de exceções por categoria, com o teto, **incluindo `crm_lead_activities`**. Primeiro vermelha (árvore real), depois verde com a lista completa e justificada. **Registrar quantas chamadas reais acusou** | RF-8, RF-9 | CA-6, CA-7 | [x] |
 | T6 | Mapa vivo: nó "visibilidade no servidor" com ≥2 arestas em `docs/architecture/` (DoD 13); `docs/index.md` se houver doc novo | DoD 13 | `tests/unit/mapas-de-arquitetura.test.ts` | [x] |
-| T7 | Bookkeeping da spec (caixas e "Evidência" de `03-testes.md`), em PR próprio **depois do merge** | — | — | [ ] |
+| T7 | Bookkeeping da spec (caixas e "Evidência" de `03-testes.md`), em PR próprio **depois do merge** | — | — | [x] (#227) |
 
 **Feito em 2026-11-30** (#160, merge `b387cf6`; ver `05-revisao.md` e o corpo do PR). T7 é o PR de bookkeeping e só passa a `[x]` no merge dele.
 

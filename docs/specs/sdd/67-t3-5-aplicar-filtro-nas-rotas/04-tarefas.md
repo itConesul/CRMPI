@@ -17,7 +17,7 @@
 | T5 | Grupos A e B: classificar e provar a propriedade (CA-7), **um commit por rota** | RF-7 | CA-4, CA-7 | [x] |
 | T6 | Baixar o **teto** no commit de cada rota que sai (a soma é conferida pela varredura) | RF-4 | CA-4 | [x] |
 | T7 | Mapa vivo: aresta rota de pessoa → visibilidade (`docs/architecture/expediente-e-setor.architecture.json`); fragmento `.changes/` (Q-5); afirmação de estado sobre "o `agent` vê tudo nessas rotas" (DoD 16) | DoD 13, 16, 17 | `tests/unit/mapas-de-arquitetura.test.ts`, `pnpm release:conferir` | [x] |
-| T8 | Bookkeeping da spec e da linha T3.5 de `67-expediente-e-setor/04-tarefas.md`, em PR próprio **depois do merge** | — | — | [ ] |
+| T8 | Bookkeeping da spec e da linha T3.5 de `67-expediente-e-setor/04-tarefas.md`, em PR próprio **depois do merge** | — | — | [x] (#224) |
 
 **Feito em 2026-12-04** (#213, #216, #217, #222; ver `05-revisao.md`, "Entregas"). T8 é este PR e só passa a `[x]` no merge dele.
 
