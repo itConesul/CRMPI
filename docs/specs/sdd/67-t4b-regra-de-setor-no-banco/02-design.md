@@ -111,7 +111,7 @@ comportamento no dia da atualização e vai para o changelog.
   de transferir, quando quem transferiu pode já não ver a conversa; exigir na inserção perderia o registro.
 - Duas funções `security definer` que o §4 não cita: `fn_demanda_visivel` (a ponte `demanda_conversas` deixa de ser
   legível pela sessão) e `fn_pode_ver_lead_do_contato` (para "não há lead" não se confundir com "não vejo o lead").
-  **Aguardam a concordância do dono registrada na #67 antes do merge.**
+  **Aprovados pelo dono em 2026-12-05 ([#67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7444907572)), assim como a regra só na leitura.**
 
 ## 5. Rotas com client admin
 `ai/inbox` (GET), `ai/inbox/[id]`, `ai/inbox/resolve-all` e `demandas/[id]` aplicam `lib/visibilidade` na consulta, antes
