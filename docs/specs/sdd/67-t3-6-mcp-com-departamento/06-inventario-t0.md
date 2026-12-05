@@ -15,6 +15,11 @@ São 60 ferramentas: **26 precisam de filtro ou guarda; 34 não** (30 pela leitu
 | D. Agregado ou derivado de conversas (3) | `crm_get_queue_status`, `crm_list_tags`, `crm_list_at_risk_leads` | contar e listar só o alcance |
 | E. Contato com resumo de conversa (2) | `crm_search_contacts`, `crm_get_contact` | os dois devolvem prévia da última mensagem (`withConversas`): escolher a última conversa **visível** |
 
+**Correção ao grupo E (2026-12-04, #238):** `crm_search_contacts` e `crm_get_contact` **não** devolvem a prévia. O
+handler compartilhado a anexa, mas as duas ferramentas montam a resposta sem ela
+(`lib/mcp/tools/contacts.alcance.test.ts`). Não precisam de filtro, e as contagens abaixo passam a ser 24 com ação e 36
+sem. `crm_book_appointment` também não precisa (#229), o que deixa **23 com ação e 37 sem**.
+
 ## Texto da organização, sem filtro (4)
 
 | Ferramenta | O que foi lido |

@@ -2005,6 +2005,18 @@ e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento q
 
 **Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.
 
+### J22c — Integração com token restrito a um departamento (#67, T3.6)
+
+Sem tela: a jornada é de uma integração externa que chama `/api/mcp`. O token com alcance nasce pela API.
+
+| Caso | O que se prova | Resultado |
+|---|---|---|
+| J22c.1 | Com o isolamento ligado, o token do setor A não lista nem abre conversa do setor B, e escrever nela não muda nada | spec `mcp-token-por-setor` (CA-1 e CA-2): **passou** no CI do PR #238 |
+| J22c.2 | Casos, compromissos, retornos, marcadores e radar não entregam o que vem de conversa de outro setor | spec `mcp-token-por-setor`: **passou** no CI do PR #238 |
+| J22c.3 | Com o isolamento desligado, o token restrito vê como antes | spec `mcp-token-por-setor`: **passou** no CI do PR #238 |
+
+**Não provado:** a escolha do alcance pela tela, que ainda não existe (T7).
+
 ## J23 — Mencionar um colega numa nota interna, escolhendo-o numa lista `[P1]` (2026-11-25)
 
 **Por que importa:** a nota interna é onde o time passa o caso adiante, e a menção é o que faz o colega
