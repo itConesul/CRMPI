@@ -216,13 +216,14 @@ export async function horariosLivresDaOrg(
         .eq("user_id", donoId)
         .gte("exception_date", diaISO(params.de))
         .lte("exception_date", diaISO(params.ate)),
-      supabase
-        .from("calendar_appointments")
-        .select("starts_at, ends_at, status")
-        .eq("organization_id", organizationId)
-        .eq("owner_user_id", donoId)
-        .lt("starts_at", params.ate.toISOString())
-        .gt("ends_at", params.de.toISOString()),
+      // Pela função, e não por `select`: a RLS esconde de quem marca o compromisso de conversa que ele não vê (#67, T4b),
+      // e horário escondido pareceria livre. Ela devolve só início, fim e situação.
+      supabase.rpc("fn_agenda_ocupacao", {
+        p_org: organizationId,
+        p_owner: donoId,
+        p_de: params.de.toISOString(),
+        p_ate: params.ate.toISOString(),
+      }),
     ]);
 
   const erroDeColeta = erroExc ?? erroAg;

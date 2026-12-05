@@ -173,7 +173,10 @@ async function retomar(cenario: CenarioBanco, cap: Captura, actor: Actor = USUAR
   return devolverAtendimentoAoAgente(
     {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      supabase: fazerSupabase(cenario, cap) as any,
+      // A sessão NÃO enxerga a memória anterior (a RLS a esconde de quem não é manager+, #67 T4b); só o leitor do sistema.
+      supabase: fazerSupabase({ ...cenario, checkpointAnterior: null }, cap) as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      leitorDeSistema: fazerSupabase(cenario, { updates: [], inserts: [], rpc: [] }) as any,
       organizationId: ORG,
       actor,
       requestId: "req-1",
@@ -278,6 +281,8 @@ describe("devolver o atendimento ao agente", () => {
     expect(resumo).toContain("Aprovei 15% de desconto");
     expect(resumo).toContain("Desconto acima da alçada");
     expect(checkpoint!.valores.commitments).toEqual(["enviar proposta"]);
+    // Sem conversa de propósito: o resumo acumula o contato inteiro, e marcá-lo o abriria a quem vê só esta conversa.
+    expect(checkpoint!.valores.conversation_id).toBeUndefined();
   });
 
   it("pedido feito ao cliente vira a próxima ação do agente", async () => {
