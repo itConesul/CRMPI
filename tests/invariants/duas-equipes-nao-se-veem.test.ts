@@ -250,6 +250,7 @@ beforeAll(() => {
 const LEITURAS: Array<{ nome: string; onde: (c: Conversa) => string }> = [
   ...TABELAS.map((t) => ({ nome: t.nome, onde: (c: Conversa) => t.onde(c, idDe(t.nome, c)) })),
   { nome: "agent_case_events", onde: (c) => `id = '${idDe("agent_case_events", c)}'` },
+  { nome: "demanda_conversas", onde: (c) => `conversation_id = '${cv(c).id}'` },
   { nome: "demandas", onde: (c) => `id = '${demandaDe.get(c)}'` },
 ];
 
@@ -303,17 +304,11 @@ const JA_FECHADO = new Set<string>([
   // PR 2 (migration 0254): as tabelas que seguem a conversa.
   ...[
     "conversations", "messages", "conversation_notes", "conversation_assignment_events", "agent_cases", "agent_case_events",
-    "contact_field_proposals", "calendar_appointments", "lead_checkpoints", "demandas",
+    "contact_field_proposals", "calendar_appointments", "lead_checkpoints", "demandas", "demanda_conversas",
   ].flatMap((t) =>
     ["agentB-A", "agentA-B", "viewerA-B"].map((d) => `${t}|${d}`),
   ),
 ]);
-
-describe("T4b · a ponte demanda_conversas sai do alcance da sessão", () => {
-  it("nem quem vê a conversa lê a ponte: só o servidor", () => {
-    expect(ler("manager", "demanda_conversas", `conversation_id = '${cv("A").id}'`)).toEqual({ negado: true });
-  });
-});
 
 describe("T3.7 · equipes distintas NÃO se veem — uma catraca por tabela e por direção (RF-7, RF-8, CA-1, CA-2)", () => {
   for (const t of LEITURAS) {

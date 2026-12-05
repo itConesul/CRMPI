@@ -203,7 +203,7 @@ export async function devolverAtendimentoAoAgente(
 
   // (5) O input estruturado que a IA lê para retomar (invariante 2 da doutrina).
   if (conv.contact_id !== null && continuidade.houveAtendimentoHumano) {
-    await gravarCheckpointDeRetomada(supabase, organizationId, conv.contact_id, continuidade);
+    await gravarCheckpointDeRetomada(supabase, organizationId, conv.contact_id, input.conversationId, continuidade);
   }
 
   // (6) Passagem de atendimento é evento de vida do negócio — a ida já emitia
@@ -248,6 +248,7 @@ async function gravarCheckpointDeRetomada(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string,
+  conversationId: string,
   continuidade: ContinuidadeHumana,
 ): Promise<void> {
   const { data: anteriorData } = await supabase
@@ -269,6 +270,8 @@ async function gravarCheckpointDeRetomada(
   const { error } = await supabase.from("lead_checkpoints").insert({
     organization_id: organizationId,
     contact_id: contactId,
+    // A leitura do checkpoint segue a visibilidade da conversa (#67, T4b): sem ela, só manager+ o leria.
+    conversation_id: conversationId,
     // Não nasceu de um run do agente — a pessoa é que devolveu o atendimento.
     job_id: null,
     commitments: anterior?.commitments ?? [],

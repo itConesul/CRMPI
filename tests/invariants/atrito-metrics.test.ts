@@ -185,8 +185,9 @@ beforeAll(() => {
 
     -- UM pedido de humano na timeline (inserir duas vezes faria a contagem virar 2).
     insert into public.crm_lead_activities
-      (organization_id, lead_id, source_module, type, performed_at)
-    values ('${GOV_ORG}', '${LEAD_GANHO}', 'agent', 'handoff_triggered', '2026-03-15T10:00:00Z');
+      (organization_id, lead_id, source_module, type, performed_at, conversation_id)
+    -- com conversa: atividade de conversa sem origem só aparece para manager+ (#67, T4b), e a métrica é lida por agent.
+    values ('${GOV_ORG}', '${LEAD_GANHO}', 'agent', 'handoff_triggered', '2026-03-15T10:00:00Z', '${CONV}');
   `);
 });
 
