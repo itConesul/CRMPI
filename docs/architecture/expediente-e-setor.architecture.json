@@ -387,7 +387,9 @@
     { "id": "secaodepartamentos", "lane": "servidor", "col": 10, "type": "service", "label": "Seção Departamentos em Configurações › Atendimento (T6): admin cadastra e move; manager define pessoas" },
     {"id":"tokenalcance","lane":"dados","col":15,"type":"database","label":"api_tokens.department_scope e api_token_departments","sublabel":"T3.6: o alcance do token; só o servidor escreve, por fn_criar_api_token (migration 0252)"},
     {"id":"rotatokens","lane":"servidor","col":15,"type":"service","label":"/settings/api-tokens","sublabel":"T3.6: admin cria o token com alcance por departamento; audit token.created; a tela de API tokens exige escolher o alcance (T7)"},
-    {"id":"mcpalcance","lane":"servidor","col":16,"type":"service","label":"MCP: ator token e visibilidade-das-ferramentas","sublabel":"T3.6: o ator sai da linha do token; as ferramentas filtram na consulta ou guardam antes do efeito"}
+    {"id":"mcpalcance","lane":"servidor","col":16,"type":"service","label":"MCP: ator token e visibilidade-das-ferramentas","sublabel":"T3.6: o ator sai da linha do token; as ferramentas filtram na consulta ou guardam antes do efeito"},
+    {"id":"rlsderivadas","lane":"dados","col":17,"type":"database","label":"RLS das tabelas ligadas à conversa","sublabel":"T4b (migrations 0253 a 0257): fn_can_view_conversation com departamento; políticas restritivas nas derivadas; fila só do servidor"},
+    {"id":"rotassessaoprimeiro","lane":"servidor","col":17,"type":"service","label":"Central de avisos e demandas (rotas)","sublabel":"T4b: provam pela sessão o que a pessoa vê antes de escrever com o client admin"}
   ],
   "edges": [
     { "id": "v1", "from": "viscarregar", "to": "orgs", "label": "lê settings.visibility_mode e settings.department_isolation.enabled (ausente = desligado)" },
@@ -468,7 +470,11 @@
     {"id":"e78","from":"tokenalcance","to":"mcpalcance","label":"dá o alcance do ator"},
     {"id":"e79","from":"tokenalcance","to":"departamentos","label":"vincula o token a setores"},
     {"id":"e80","from":"mcpalcance","to":"visregra","label":"decide com a mesma regra"},
-    {"id":"e81","from":"mcpalcance","to":"viscarregar","label":"lê o interruptor da organização"}
+    {"id":"e81","from":"mcpalcance","to":"viscarregar","label":"lê o interruptor da organização"},
+    {"id":"e82","from":"rlsderivadas","to":"departamentos","label":"lê o departamento da pessoa"},
+    {"id":"e83","from":"rotassessaoprimeiro","to":"rlsderivadas","label":"consulta pela sessão"},
+    {"id":"e84","from":"rotainterruptor","to":"rlsderivadas","label":"liga a regra de setor"},
+    {"id":"e85","from":"rlsderivadas","to":"visregra","label":"espelhada no TypeScript"}
   ],
   "cards": [
     {
