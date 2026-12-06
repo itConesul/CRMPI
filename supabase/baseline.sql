@@ -26029,3 +26029,38 @@ create index if not exists idx_contact_field_proposals_conversa on public.contac
 -- PRD-01 / #67, T4b (PR 3 de 3; Q-7). A fila do motor é do servidor: a sessão deixa de ler job_queue, cujo payload carrega
 -- conteúdo de conversa e não tem como seguir a visibilidade dela. Idempotente.
 revoke all on public.job_queue from anon, authenticated;
+
+-- ---- catálogo Anthropic: Claude Haiku 5.5, Sonnet 5.5 e Opus 5.5 (migration 0258) ----
+-- Ids e preços da documentação da Anthropic (sem chamada a /v1/models — ver cabeçalho da 0258).
+-- O padrão da Anthropic não muda. Idempotente por `on conflict do update`.
+insert into public.ai_models
+  (provider, model_id, display_name, description,
+   input_price_per_million_cents, output_price_per_million_cents, supports_tools)
+values
+  ('anthropic', 'claude-haiku-5-5', 'Claude Haiku 5.5',
+   'O mais barato da Anthropic, para atendimento de alto volume, triagem e classificação. Preço vale até 100 mil tokens de entrada por pedido; acima disso, US$0,50/US$2,50 por milhão.',
+   10, 50, true),
+  ('anthropic', 'claude-sonnet-5-5', 'Claude Sonnet 5.5',
+   'Sucessor do Sonnet 5, pelo mesmo preço. Bom equilíbrio entre custo e capacidade para agentes.',
+   200, 1000, true),
+  ('anthropic', 'claude-opus-5-5', 'Claude Opus 5.5',
+   'O Opus atual: o mais capaz desta lista para trabalho agêntico complexo, e mais barato que o Opus 5.',
+   400, 2000, true)
+on conflict (provider, model_id) do update set
+  display_name = excluded.display_name,
+  description = excluded.description,
+  input_price_per_million_cents = excluded.input_price_per_million_cents,
+  output_price_per_million_cents = excluded.output_price_per_million_cents,
+  supports_tools = excluded.supports_tools;
+
+insert into public.ai_pricing
+  (model, prompt_cents_per_million_tokens, completion_cents_per_million_tokens, notes)
+values
+  ('claude-haiku-5-5',   10,   50, 'catálogo 0258 — acima de 100k tokens de entrada: 50/250'),
+  ('claude-sonnet-5-5', 200, 1000, 'catálogo 0258'),
+  ('claude-opus-5-5',   400, 2000, 'catálogo 0258')
+on conflict (model) do update set
+  prompt_cents_per_million_tokens = excluded.prompt_cents_per_million_tokens,
+  completion_cents_per_million_tokens = excluded.completion_cents_per_million_tokens,
+  notes = excluded.notes,
+  superseded_at = null;
