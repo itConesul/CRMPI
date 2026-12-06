@@ -9,6 +9,6 @@ mostrados só a quem enxerga a conversa ou o negócio a que pertencem. Isso vale
 isolamento por setor desligado, pelo modo de visibilidade já configurado: um atendente deixa de ver, por exemplo, o caso
 de uma conversa de outro atendente. Registros sem origem identificável ficam só para gerente e administrador.
 
-O isolamento por setor segue desligado e ainda não deve ser ligado.
+O isolamento por setor vem desligado, e quem decide ligar é o administrador, em Configurações › Atendimento › Departamentos.
 
 A atualização não pede nada de você.

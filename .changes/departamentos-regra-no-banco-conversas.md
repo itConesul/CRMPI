@@ -9,6 +9,6 @@ modo de visibilidade da organização. Isso vale mesmo com o isolamento por seto
 escrever em conversa que já não via. Quem só visualiza deixa de poder inserir mensagem.
 
 Com o isolamento ligado, a conversa de outro departamento deixa de aparecer para o atendente e para quem só visualiza.
-O isolamento segue desligado e **ainda não deve ser ligado**: faltam as demais telas.
+O isolamento vem desligado, e quem decide ligar é o administrador, em Configurações › Atendimento › Departamentos.
 
 A atualização não pede nada de você.
