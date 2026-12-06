@@ -54,7 +54,7 @@ recriadas na mesma migration (o `drop function` não as acusa, F5).
 - `fn_conversation_assign`: quando há `auth.uid()`, confere a visibilidade antes de escrever; conversa invisível
   responde como inexistente (devolve zero linhas). `service_role` não muda.
 
-### 3.1 Regra B no banco (RF-12) — acréscimo de 2026-12-05, **aguarda aprovação**
+### 3.1 Regra B no banco (RF-12) — acréscimo de 2026-12-05, **aprovado**
 Faltou na spec original: a #67 deixou a trava no banco para a T4b decidir. Um gatilho cobre `fn_conversation_assign` (que
 mantém o `auth.uid()` de quem chama), o `insert` e o `update` diretos. `service_role` não tem `auth.uid()` e passa: roteamento
 e MCP seguem conferindo no código. Liberar (destino nulo) não é passar a ninguém e continua permitido.
