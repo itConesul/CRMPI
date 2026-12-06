@@ -10,4 +10,4 @@ organização, ou devolvê-las a "sem setor", por um pedido explícito à API
 ainda tem conversas. A resposta diz quantas conversas foram movidas, e a ação fica na
 auditoria.
 
-Ainda não existe tela para isso. A atualização não pede nada de você.
+A atualização não pede nada de você.

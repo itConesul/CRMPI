@@ -1,7 +1,7 @@
 ---
 impacto: nada_mudou
 secao: adicionado
-titulo: A API ganha as rotas para cadastrar, renomear e apagar setores (departamentos), ainda sem tela
+titulo: A API ganha as rotas para cadastrar, renomear e apagar setores (departamentos)
 ---
 
 O administrador já pode criar, listar, renomear e apagar setores pela API
@@ -9,5 +9,5 @@ O administrador já pode criar, listar, renomear e apagar setores pela API
 diz quantas são, e é preciso reatribuí-las antes. O nome do setor é único na
 organização, sem diferenciar maiúsculas de minúsculas.
 
-Ainda não existe tela para isso, e a regra de quem vê qual conversa não muda.
+A tela fica em Configurações › Atendimento › Departamentos, e a regra de quem vê qual conversa só muda com o isolamento ligado.
 A atualização não pede nada de você.
