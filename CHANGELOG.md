@@ -8,6 +8,361 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.0.0] — 2026-12-06
+
+### ⚠️ Requer atenção
+
+- **Ninguém apaga conversa pela API, e só gerente ou administrador exclui contato** - **Atendentes e quem só visualiza perdem o botão "Excluir contato".** Se a sua
+    equipe depende disso, a exclusão passa a ser feita por um gerente ou administrador.
+  - **Contato com conversa ou compromisso não pode mais ser excluído.** O caminho é
+    anonimizar, na ficha do contato, aba LGPD (só administrador vê essa aba). A exclusão
+    continua valendo só para contato sem histórico.
+  - **Integrações próprias que usam a API de dados com login de usuário podem deixar de funcionar.**
+    Apagar conversa, editar ou apagar mensagem e apagar contato passam a exigir o nível descrito acima.
+    Acesso direto ao banco (`psql`) e chaves de serviço (`service_role`) não são afetados. Os scripts
+    do produto não dependem disso; confira os seus antes de atualizar.
+  - **Durante a atualização, por alguns instantes, excluir contato pode dar erro.**
+    O banco é atualizado antes de o aplicativo reiniciar; passa assim que o aplicativo novo sobe.
+
+### Adicionado
+
+- **Escolha, na tela de API tokens, o que cada token enxerga** Ao criar um token de API, o administrador escolhe o alcance: a empresa inteira ou departamentos específicos. A lista de
+  tokens mostra o alcance de cada um. A escolha é obrigatória e não vem marcada. O alcance só vale quando o isolamento por
+  departamento está ligado.
+
+  A atualização não pede nada de você.
+
+- **A linha do tempo do negócio passa a registrar de qual conversa veio cada atividade de atendimento** Passagem para uma pessoa, volta ao atendimento automático, assumir, transferir,
+  liberar, pausar a IA, o turno da IA e o retorno que a IA agenda passam a guardar
+  de qual conversa vieram. É a base para a futura regra de quem vê o quê por setor.
+
+  A linha do tempo continua igual na tela, e quem a vê hoje continua vendo. A
+  atualização não pede nada de você.
+
+- **Os avisos da Central de avisos passam a registrar de qual conversa vieram** Os avisos sobre uma conversa (uma resposta que não chegou ao cliente, uma conversa
+  sem responsável, um retorno prometido sem dono, a passagem para uma pessoa, um prazo
+  de adiamento que venceu) passam a guardar de qual conversa vieram. É a base para a
+  futura regra de quem vê o quê por setor.
+
+  A Central de avisos continua igual na tela, e quem vê um aviso hoje continua vendo.
+  Os avisos antigos que apontavam uma conversa também a ganham. A atualização não pede
+  nada de você.
+
+- **A API passa a cadastrar empresas e ligar contatos a elas** Cada contato pode apontar para uma empresa (nome, razão social, CNPJ e dados de contato). Por enquanto é
+  só pela API; as telas vêm depois. "Apagar dados operacionais" passa a apagar também as empresas. A
+  atualização não pede nada de você.
+
+- **O banco ganha a estrutura de setores (departamentos)** O banco passa a ter as tabelas de departamentos e dos operadores de cada
+  departamento, e cada conversa ganha o campo "setor", que começa vazio. É só a
+  base: os setores se gerenciam em Configurações › Atendimento › Departamentos, e a
+  regra de quem vê qual conversa só muda com o isolamento por setor ligado.
+
+  Nenhuma conversa existente é alterada, e todas continuam visíveis para quem as
+  vê hoje. A atualização aplica essa mudança sozinha, então você não vê diferença
+  ao atualizar e não precisa fazer nada.
+
+- **A API ganha o interruptor do isolamento por setor, desligado de fábrica** O administrador pode ligar e desligar o isolamento por setor pela API
+  (`/api/v1/settings/department-isolation`). Ele vem desligado, e enquanto estiver
+  desligado o produto ignora setor em tudo. Cada mudança fica na auditoria, com o valor
+  de antes e o de depois. A tela do interruptor está em Configurações › Atendimento › Departamentos.
+
+  Ligar a chave vale para a leitura e a escrita de conversas e do que depende delas, para a
+  transferência feita por um atendente, para as notificações push e para os tokens de API. Em
+  instalação com muitas conversas, confira o tempo da lista do atendimento antes de ligar.
+
+  A atualização não pede nada de você.
+
+- **Ligue o isolamento por departamento em Configurações › Atendimento** O administrador liga e desliga o isolamento por departamento na seção Departamentos. Antes de ligar, a tela diz o que
+  muda e quantos tokens de API ficam restritos.
+
+  A atualização não liga nada: o isolamento continua desligado até alguém ligar.
+
+- **Pela API, o gestor define quem atende em cada setor** Pela API, `admin` e `manager` passam a ler e a definir os operadores de cada departamento. Revogar o acesso de uma
+  pessoa também a tira dos setores. O isolamento por setor vem desligado. A atualização não
+  pede nada de você.
+
+- **A API permite mover as conversas de um setor para outro, ou para "sem setor", antes de apagá-lo** O administrador pode reatribuir todas as conversas de um setor para outro setor da
+  organização, ou devolvê-las a "sem setor", por um pedido explícito à API
+  (`POST /api/v1/departments/{id}/reassign`). É o passo que antecede apagar um setor que
+  ainda tem conversas. A resposta diz quantas conversas foram movidas, e a ação fica na
+  auditoria.
+
+  A atualização não pede nada de você.
+
+- **O banco passa a recusar a atribuição para fora do setor, com o isolamento ligado** Com o isolamento por setor ligado, um atendente não atribui uma conversa com departamento a quem é de fora dele, nem
+  direto pela API do banco. Gerente e administrador seguem livres. O isolamento vem desligado, e desligado nada muda.
+
+  A atualização não pede nada de você.
+
+- **A API ganha as rotas para cadastrar, renomear e apagar setores (departamentos)** O administrador já pode criar, listar, renomear e apagar setores pela API
+  (`/api/v1/departments`). Um setor que ainda tem conversas não é apagado: a resposta
+  diz quantas são, e é preciso reatribuí-las antes. O nome do setor é único na
+  organização, sem diferenciar maiúsculas de minúsculas.
+
+  A tela fica em Configurações › Atendimento › Departamentos, e a regra de quem vê qual conversa só muda com o isolamento ligado.
+  A atualização não pede nada de você.
+
+- **Cadastre os setores da empresa em Configurações › Atendimento** Em Configurações › Atendimento há a seção Departamentos: `admin` cria, renomeia, apaga e move as conversas de um
+  setor; `admin` e `manager` definem quem atende em cada um. O isolamento por setor continua desligado. A atualização
+  não pede nada de você.
+
+- **Empresas dos contatos: lista, página da empresa, campo Empresa e Endereço no contato, e aviso ao anonimizar** Há uma tela de Empresas (no CRM, também pelo ⌘K) com busca por nome, razão social e CNPJ, e a página de cada
+  empresa mostra endereço, inscrições, contatos e negócios. No contato, os diálogos de novo e de edição ganham
+  o campo Empresa e o bloco Endereço. Quando um contato com empresa é anonimizado, a Central de avisos abre um
+  item para um gestor conferir os dados da empresa, sem repetir dado da pessoa. A atualização aplica uma
+  migration (`0249`) sozinha e não pede nada de você.
+
+- **Contatos e empresas passam a ter endereço, e as empresas ganham inscrição estadual e municipal** Pela API, contatos e empresas guardam um endereço opcional (CEP, logradouro, número, complemento, bairro,
+  cidade e estado), e as empresas guardam as inscrições estadual e municipal, tudo em texto livre. Ao anonimizar
+  um contato, o endereço dele é apagado; ao juntar duplicados, o endereço do cadastro mantido prevalece. Ainda
+  não há tela. A atualização não pede nada de você.
+
+- **Ações de administrador e gerente fora do expediente ficam marcadas na auditoria** Quando uma organização configura o expediente, administradores e gerentes
+  continuam livres para trabalhar a qualquer hora, mas agora a ação feita fora do
+  horário fica marcada: a linha de auditoria dela ganha a marca
+  `fora_do_expediente`, registrada na auditoria da plataforma. Por enquanto não há
+  tela da empresa para ver essa marca. O mesmo vale para a equipe de suporte da plataforma
+  e para o administrador da plataforma. O atendente (`agent`) nunca recebe a marca,
+  porque fora do horário ele é barrado, e a marca não cria linhas novas nem mexe
+  no que o usuário vê.
+
+  Quem não configurou o expediente não vê nenhuma diferença. A marca vale na hora
+  para as mudanças feitas pela tela ou pela API de configuração do expediente; se
+  a instalação roda em mais de um processo, o outro enxerga a mudança em até 30
+  segundos.
+
+  Você não precisa fazer nada ao atualizar.
+
+- **A tela de Configurações › Atendimento ganha a seção Expediente da empresa** O administrador agora define o horário de atendimento da empresa pela tela, em
+  Configurações › Atendimento: escolhe o fuso horário e, para cada dia da semana,
+  um ou mais intervalos (inclusive um que termina no dia seguinte, como
+  22:00–06:00). Antes disso o horário só podia ser gravado pela API.
+
+  Fora do horário, o atendente continua vendo as conversas e o histórico, mas não
+  consegue agir. Administrador e gerente nunca são barrados. A seção mostra, na
+  hora, se a empresa está dentro ou fora do expediente e quantas ações de
+  atendentes o expediente barrou hoje (aparece "—" quando o número não está
+  disponível). O gerente vê o horário, mas só o administrador altera.
+
+  Quem não configurar nada não vê diferença: sem horário definido, ninguém é
+  barrado. Você não precisa fazer nada ao atualizar.
+
+- **Gestor acompanha a conversa de outro atendente sem zerar as não lidas dele** Antes, qualquer pessoa que abrisse uma conversa zerava o contador de não lidas do
+  atendente responsável, inclusive um gestor que só estava olhando. Agora só o
+  responsável zera. Gerentes e administradores veem no cabeçalho o selo "Conversa de
+  <nome>", e a leitura fica registrada na auditoria, uma vez a cada 30 minutos por
+  conversa.
+
+  Muda também para a fila: abrir uma conversa **sem responsável** não zera mais o
+  contador, que continua até alguém assumir. Você não precisa fazer nada ao atualizar.
+
+- **O token de API pode ser restrito a departamentos nas integrações (MCP)** O token de API passa a ter um alcance: a empresa inteira ou departamentos escolhidos, definido na criação pela API
+  (`/api/v1/settings/api-tokens`). A escolha também é feita na tela de API tokens.
+
+  O alcance só vale com o isolamento por setor ligado, que vem desligado. Quando for ligado, os tokens que já existem
+  passam a ver apenas as conversas sem departamento: uma integração que precisa de mais tem de ganhar um token novo com o
+  alcance certo.
+
+  A atualização não pede nada de você.
+
+- **Nas notas internas, digitar @ abre a lista de colegas para escolher quem mencionar** Ao escrever uma nota interna, digitar `@` agora abre uma lista dos colegas da
+  organização. Você filtra digitando, escolhe com o mouse ou com as setas e Enter,
+  e a menção entra no texto pronta. Antes era preciso adivinhar como o sistema
+  reconhece o nome, e um nome que ele não reconhecia (por exemplo, com apóstrofo)
+  não avisava ninguém, sem nenhum sinal de erro.
+
+  A lista não mostra quem está escrevendo a nota. Quando o nome do colega poderia
+  atingir outra pessoa também (duas pessoas com o mesmo primeiro nome), a menção é
+  inserida pelo identificador dele, o que a deixa menos legível no texto da nota
+  mas garante que só ele seja mencionado. Esc fecha a lista sem apagar o que você
+  digitou, e se a lista não carregar você continua podendo salvar a nota.
+
+  A lista aparece só em nota interna; em mensagem ao cliente, `@` continua sendo
+  texto comum. Você não precisa fazer nada ao atualizar.
+
+### Alterado
+
+- **Ninguém apaga conversa pela API, e só gerente ou administrador exclui contato** O histórico das conversas passa a ser mais protegido. Até aqui, um atendente conseguia
+  apagar uma conversa inteira (e, com ela, as mensagens, as notas internas e os
+  casos do assistente), e quem só visualiza conseguia editar e apagar mensagens.
+  Agora ninguém apaga conversa pela API, e só um atendente ou alguém de nível
+  superior edita ou apaga mensagem de uma conversa que enxerga (o atendente
+  continua podendo corrigir ou remover mensagens dessa conversa).
+
+  Excluir um contato também mudou. O botão "Excluir contato" só aparece para
+  gerente e administrador, e o servidor recusa o pedido de quem não tem esse nível,
+  tanto pela tela quanto por chamada direta à API de dados com login de usuário.
+  Um contato que já tem conversa ou compromisso não é mais excluído: a tela avisa
+  que ele tem histórico e orienta a pedir a um administrador que o anonimize, o que
+  preserva o registro. Contato sem nenhum histórico continua podendo ser excluído.
+
+  A atualização aplica a mudança de banco sozinha.
+
+- **O banco passa a exigir que a pessoa enxergue a conversa para escrever nela** Pela API do banco, criar ou alterar conversa e enviar mensagem passam a exigir que a pessoa enxergue a conversa, pelo
+  modo de visibilidade da organização. Isso vale mesmo com o isolamento por setor desligado: um atendente deixa de poder
+  escrever em conversa que já não via. Quem só visualiza deixa de poder inserir mensagem.
+
+  Com o isolamento ligado, a conversa de outro departamento deixa de aparecer para o atendente e para quem só visualiza.
+  O isolamento vem desligado, e quem decide ligar é o administrador, em Configurações › Atendimento › Departamentos.
+
+  A atualização não pede nada de você.
+
+- **Casos, avisos, compromissos e histórico passam a seguir quem pode ver a conversa** Casos, compromissos, follow-ups, avisos da Central, linha do tempo, demandas, notas e estado do contato passam a ser
+  mostrados só a quem enxerga a conversa ou o negócio a que pertencem. Isso vale no dia da atualização, mesmo com o
+  isolamento por setor desligado, pelo modo de visibilidade já configurado: um atendente deixa de ver, por exemplo, o caso
+  de uma conversa de outro atendente. Registros sem origem identificável ficam só para gerente e administrador.
+
+  O isolamento por setor vem desligado, e quem decide ligar é o administrador, em Configurações › Atendimento › Departamentos.
+
+  A atualização não pede nada de você.
+
+- **Central de avisos e demandas mostram e alteram só o que a pessoa enxerga** A Central de avisos passa a listar, contar e resolver só os avisos que quem está usando pode ver, e "resolver todos"
+  alcança apenas esses. Marcar próximo passo ou encerrar uma demanda exige enxergar a demanda. Isso vale no dia da
+  atualização, mesmo com o isolamento por setor desligado.
+
+  A atualização não pede nada de você.
+
+- **Só o admin consulta o que está ligado a um canal antes de excluí-lo** Ao excluir um canal do WhatsApp, a tela confere antes o que está ligado a ele. Essa conferência
+  contava as conversas e mensagens do canal inteiro, inclusive as que o atendente não pode ver.
+  Agora ela exige o mesmo papel da exclusão, `admin`. Atendentes e gerentes continuam vendo o
+  estado do canal; ao abrir a confirmação de exclusão, veem o aviso de que não foi possível
+  verificar, e a exclusão segue recusada para eles como antes. A atualização não pede nada de você.
+
+- **Painel de plataforma deixa de assinar dois canais de tempo real que nunca recebiam nada** O painel de plataforma e a tela de saúde de uma organização continuam se atualizando sozinhos, de tempos em tempos.
+  A atualização não pede nada de você.
+
+- **Um atendente só transfere uma conversa para alguém do mesmo setor, quando o isolamento por setor está ligado** Quando a organização liga o isolamento por setor, um atendente passa a poder transferir
+  uma conversa que tem setor só para quem pertence a esse setor, ou para um gerente ou
+  administrador, de qualquer setor. Gerente e administrador
+  continuam transferindo para qualquer pessoa. Conversa sem setor, e organização com o
+  isolamento desligado, seguem como hoje.
+
+  O isolamento vem desligado de fábrica, então nada muda ao atualizar. Você não precisa
+  fazer nada.
+
+### Corrigido
+
+- **Na Agenda, as setas da visão Mês andam um mês de cada vez** Na visão Mês, as setas de período anterior e próximo andavam 30 dias. Em alguns
+  dias do mês a tela não saía do mês atual, e no fim de janeiro pulava fevereiro.
+  Agora cada clique muda exatamente um mês, e o dia de onde você partiu é mantido:
+  saindo de 31/01, fevereiro mostra o dia 28 ou 29 e março volta ao dia 31. Semana
+  e Dia continuam iguais. Você não precisa fazer nada ao atualizar.
+
+- **Novo agendamento abre no mês da primeira vaga e mostra a janela do tipo** O painel "Novo agendamento" abria sempre no mês atual: no fim do mês podia dizer
+  que não havia horário, com vaga logo no mês seguinte. Agora ele abre no mês da
+  primeira vaga. Também passou a mostrar horários pelo período que cada tipo de
+  agendamento aceita, até 62 dias, em vez de 30 dias para todos. Você não precisa
+  fazer nada ao atualizar.
+
+- **Responder a um caso só vale para a conversa que o atendente enxerga** Quem tem o papel de atendente e está no modo "só as minhas conversas" deixa de ler e de responder, pela API, a casos
+  de conversas que não são dele; a resposta volta "não encontrado". Gerentes e administradores seguem vendo tudo. O
+  isolamento por setor continua desligado. A atualização não pede nada de você.
+
+- **O aviso de menção na tela ganhou um botão que abre a conversa** Ao ser mencionado numa nota interna, o aviso que aparece dentro do sistema agora tem
+  o botão "Abrir conversa". Antes, só a notificação do navegador abria a conversa, e quem
+  não tinha permitido notificações via o aviso sem ter onde clicar. Você não precisa
+  fazer nada ao atualizar.
+
+- **Na lista de contatos, o diálogo "Excluir contato?" não some mais quando a busca recarrega** Quem clicava na lixeira logo depois de digitar na busca via o diálogo "Excluir
+  contato?" abrir e sumir sozinho. Agora a lista anterior continua na tela enquanto a
+  nova busca carrega, e o diálogo fica aberto no contato em que você clicou. Você não
+  precisa fazer nada ao atualizar.
+
+- **As tabelas internas do agente deixam de aceitar escrita direta pela API** Quem entrava no sistema com um usuário comum, inclusive quem só visualiza,
+  conseguia escrever direto pela API de dados em tabelas internas do agente: a fila
+  de trabalhos, os agendamentos, os registros de envio e as proteções. Agora o banco
+  recusa. Continuam funcionando, para atendente ou nível superior, as quatro ações
+  que o aplicativo faz em nome de quem está logado: decidir a próxima ação sugerida,
+  devolver a conversa ao automático, aceitar uma reativação e gerar o aviso de
+  sugestão com mais de um negócio. Esse aviso agora só nasce quando um atendente ou
+  nível superior abre o funil.
+
+  Nenhuma tela mudou e a atualização aplica o ajuste de banco sozinha. Se você tem
+  uma integração própria que escreve nessas tabelas pela API de dados com login de
+  usuário, ela passa a ser recusada. Acesso direto ao banco e chave de serviço não
+  são afetados.
+
+- **O registro de eventos e duas telemetrias deixam de ser acessíveis pelo navegador** O registro de eventos do sistema guarda um trecho de cada mensagem trocada com os
+  clientes, e estava acessível a qualquer pessoa logada, pelo navegador. Duas
+  telemetrias internas do agente estavam na mesma situação. Agora só o servidor chega
+  nelas.
+
+  As telas Evolução da IA, Uso da IA e Métricas do operador, e a reexecução de um
+  webhook de automação, continuam funcionando igual: elas passaram a ler essas
+  tabelas pelo servidor. A atualização aplica a mudança sozinha e não exige nenhuma
+  ação.
+
+  Durante a atualização há um intervalo curto, entre aplicar a mudança no banco e
+  trocar a imagem do app, em que o app antigo ainda tenta ler essas tabelas pelo
+  navegador. Nesse intervalo as telas Evolução e Uso da IA mostram os números de
+  transferência para humano menores do que são (ou zerados), e sem nenhuma mensagem
+  de erro. As Métricas do operador e a reexecução de webhook respondem com erro. Tudo
+  volta ao normal quando a imagem troca.
+
+- **O login não fica pendurado quando o Redis está no ar mas não responde** Antes de conferir a senha, o login consulta no Redis se aquele IP ou aquela conta
+  passou do limite de tentativas. Se o Redis aceitasse a conexão e não respondesse (um
+  proxy travado, uma rede que perde pacotes), essa consulta não tinha prazo e a tela de
+  login ficava esperando. Agora a consulta desiste em cerca de um segundo e meio e o
+  limite passa a ser contado na memória do aplicativo, como já acontecia com o Redis
+  fora do ar. Você não precisa fazer nada ao atualizar.
+
+- **Unir um contato de 12 dígitos ao de 13 não apaga mais a conversa de origem de atividades e avisos** Quando a atualização unia o contato sem o nono dígito ao contato com o nono dígito, a
+  conversa duplicada era apagada e atividades e avisos da Central que apontavam para ela
+  perdiam, em silêncio, a indicação de qual conversa os gerou. Agora eles passam a apontar
+  para a conversa que ficou. A atualização não pede nada de você.
+
+- **Aviso de menção e nota interna chegam na hora, só para quem vê a conversa** Quando alguém era mencionado numa nota interna, o aviso dentro do sistema não
+  aparecia, e a nota nova só surgia na conversa depois de recarregar a página.
+  Agora as duas coisas chegam na hora.
+
+  Junto com isso, o banco passou a exigir que a pessoa veja a conversa para ler,
+  escrever ou apagar as notas dela. Antes, um atendente conseguia direto pela API
+  de dados ler as notas de conversas que não eram dele. Quem tem acesso somente de
+  visualização também deixa de ler notas por essa API; as telas já não mostravam.
+  Quem é mencionado numa conversa que não pode ver não recebe o aviso na tela.
+
+  Nenhuma tela mudou e a atualização aplica o ajuste de banco sozinha. Se você tem
+  uma integração própria que lê notas pela API de dados com um login somente de
+  visualização, ela passa a receber a lista vazia.
+
+- **Quem saiu da equipe deixa de receber notificações no celular e no navegador** As notificações de mensagem nova, de menção e de lead passam a ir só a quem ainda
+  é membro da organização. Antes, quem tinha sido removido da equipe continuava
+  recebendo o texto das mensagens no aparelho, e a menção numa nota interna podia
+  levar o trecho da nota a quem não lê notas (o perfil de leitura).
+
+  Ao remover alguém da equipe, as inscrições de notificação dessa pessoa naquela
+  organização também são apagadas. Se ela voltar, precisa ativar as notificações de
+  novo no navegador. Não é preciso fazer nada na atualização.
+
+- **O aviso de mensagem nova no celular só chega a quem pode ver aquela conversa** A notificação de mensagem recebida, com o nome e o texto, passa a ir apenas a quem
+  tem acesso à conversa: o responsável por ela, os gerentes e administradores, e o
+  perfil de leitura. Antes ia para toda a equipe. Um atendente que só vê as próprias
+  conversas deixa de receber o aviso das conversas dos colegas, e o mesmo vale para a
+  menção numa nota interna.
+
+  Isso segue a regra de visibilidade que já está configurada em Configurações ›
+  Atendimento, e acompanha o isolamento por setor quando ele for ligado. Não é preciso
+  fazer nada na atualização.
+
+- **Notificações do celular e do navegador só saem para serviços de push conhecidos** O servidor passa a enviar notificações apenas aos serviços de push do Chrome, do
+  Firefox, do Edge e do Safari. Não é preciso fazer nada na atualização.
+
+  Se alguém da equipe usa um navegador com outro serviço de push e parar de receber
+  avisos, o log do servidor registra `web_push_endpoint_recusado` com o endereço do
+  serviço. Acrescente-o em `PUSH_ENDPOINT_HOSTS_EXTRA`, no arquivo `.env`.
+
+- **Responder a conversa de outro atendente não zera mais as não lidas dele** Em conversa com responsável, só a resposta dele pelo CRM zera o contador de não lidas. Resposta de
+  outra pessoa, da IA ou de uma automação mantém o contador. Resposta digitada direto no celular e
+  resposta em conversa sem responsável continuam zerando. A atualização não pede nada de você.
+
+- **Duas tabelas internas deixam de ser acessíveis pelo navegador** Duas tabelas que só o servidor usa (o registro dos textos já enviados, que evita
+  repetir a mesma mensagem, e um histórico antigo de chamadas de IA) estavam
+  acessíveis a qualquer pessoa logada, pelo navegador. Agora só o servidor chega
+  nelas.
+
+  Nenhuma tela usa essas tabelas, então você não vê diferença. A atualização aplica
+  a mudança sozinha e não exige nenhuma ação.
+
 ## [1.25.0] — 2026-11-25
 
 ### Adicionado
@@ -3646,7 +4001,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v1.25.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/itConesul/CRMPI/compare/v1.25.0...v2.0.0
 [1.25.0]: https://github.com/itConesul/CRMPI/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/itConesul/CRMPI/compare/v1.23.7...v1.24.0
 [1.23.7]: https://github.com/itConesul/CRMPI/compare/v1.23.6...v1.23.7
