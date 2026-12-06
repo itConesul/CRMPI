@@ -48,6 +48,13 @@ const COLUNAS_LISTA =
   "id, title, summary, blocker, status, opened_at, conversation_id, " +
   "conversations:conversation_id(contacts:contact_id(name, phone_number))";
 
+/**
+ * Com o ALCANCE de quem pergunta (#67, T3.6, T4) a conversa embutida vira `!inner`: o PostgREST descarta a linha-PAI cuja
+ * conversa não passa no filtro. Provado contra um PostgREST real: a negativa devolve `[]` e a contagem acompanha. Sem alcance
+ * (a sessão, pela RLS) a consulta é a de sempre.
+ */
+const COLUNAS_LISTA_COM_ALCANCE = COLUNAS_LISTA.replace("conversations:conversation_id(", "conversations:conversation_id!inner(");
+
 const COLUNAS_DETALHE =
   "id, title, summary, blocker, status, source, opened_at, closed_at, conversation_id, " +
   "conversations:conversation_id(contacts:contact_id(name, phone_number))";
@@ -88,25 +95,35 @@ export interface ResultadoDaLista {
 export async function listarChamados(
   supabase: SupabaseClient,
   organizationId: string,
-  opts: { estado: "abertos" | "fechados"; limite?: number },
+  opts: {
+    estado: "abertos" | "fechados";
+    limite?: number;
+    /** Filtro PostgREST do ALCANCE sobre a CONVERSA do caso (`conversations.or`). `null` ou ausente = sem filtro. */
+    filtroDeAlcance?: string | null;
+  },
 ): Promise<ResultadoDaLista> {
   const estados = opts.estado === "abertos" ? ESTADOS_ABERTOS : ESTADOS_FECHADOS;
+  const alcance = opts.filtroDeAlcance ?? null;
 
-  const base = supabase
+  let lista = supabase
     .from("agent_cases")
-    .select(COLUNAS_LISTA)
+    .select(alcance ? COLUNAS_LISTA_COM_ALCANCE : COLUNAS_LISTA)
     .eq("organization_id", organizationId)
-    .in("status", estados as unknown as string[])
-    .order("opened_at", { ascending: false });
+    .in("status", estados as unknown as string[]);
+  if (alcance) lista = lista.or(alcance, { referencedTable: "conversations" });
+  const base = lista.order("opened_at", { ascending: false });
 
   const { data, error } = await (opts.limite === undefined ? base : base.limit(opts.limite));
   if (error) throw new Error(error.message);
 
-  const { count } = await supabase
+  // O total de abertos conta o MESMO alcance: um número que inclui o que o token não vê vaza que existe.
+  let contagem = supabase
     .from("agent_cases")
-    .select("id", { count: "exact", head: true })
+    .select(alcance ? "id, conversations:conversation_id!inner(id)" : "id", { count: "exact", head: true })
     .eq("organization_id", organizationId)
     .in("status", ESTADOS_ABERTOS as unknown as string[]);
+  if (alcance) contagem = contagem.or(alcance, { referencedTable: "conversations" });
+  const { count } = await contagem;
 
   return {
     chamados: ((data ?? []) as unknown as LinhaComContato[]).map(achatarContato),

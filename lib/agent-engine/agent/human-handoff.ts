@@ -172,8 +172,8 @@ export async function performHumanHandoff(
   // do escalateJailbreakPromise): 2× no mesmo handoff aberto → 1 item.
   await guardServiceEffect();
   await db.query(
-    `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
-     select $1, 'handoff', 'critical', $2, $3, 'contact', $4
+    `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id, conversation_id)
+     select $1, 'handoff', 'critical', $2, $3, 'contact', $4, $5::uuid
      where not exists (
        select 1 from agent_inbox_items
        where organization_id = $1 and kind = 'handoff' and ref_kind = 'contact' and ref_id = $4 and status = 'open'
@@ -183,6 +183,7 @@ export async function performHumanHandoff(
       opts.inboxTitle ?? 'Handoff humano solicitado — assumir a conversa',
       `Motivo: ${opts.reason}. ${linhaDoAviso(opts.avisoAoLead)}Resumo da conversa até aqui:\n${opts.conversationSummary}`,
       ids.leadId,
+      ids.conversationId,
     ],
   );
 
@@ -205,6 +206,7 @@ export async function performHumanHandoff(
       type: 'handoff_triggered',
       sourceModule: 'human-handoff',
       sourceId: ids.conversationId,
+      conversationId: ids.conversationId,
       reason: 'Atendimento passado para uma pessoa',
       payload: { conversation_id: ids.conversationId },
     });

@@ -6,6 +6,7 @@
  * with the DB constraint when adding/removing roles.
  */
 import { z } from "zod";
+import type { EscopoDeDepartamento } from "@/lib/mcp/alcance-do-token";
 import { interfaceSettingsSchema, interfaceTemDestino } from "@/lib/navigation/interface";
 
 export const ROLES = ["viewer", "agent", "manager", "admin"] as const;
@@ -40,9 +41,17 @@ export const changeRoleSchema = z.object({
 });
 export type ChangeRoleInput = z.infer<typeof changeRoleSchema>;
 
-export const createApiTokenSchema = z.object({
-  name: z.string().min(2).max(100),
-  scopes: z.array(z.string()).min(1),
-  expires_in_days: z.coerce.number().int().min(1).max(365).optional(),
-});
+export const createApiTokenSchema = z
+  .object({
+    name: z.string().min(2).max(100),
+    scopes: z.array(z.string()).min(1),
+    expires_in_days: z.coerce.number().int().min(1).max(365).optional(),
+    /** Alcance sobre departamentos (#67, T3.6). Omitido, o token nasce `departments` (RF-2): empresa inteira só por escolha. */
+    department_scope: z.enum(["organization", "departments"] satisfies EscopoDeDepartamento[]).optional(),
+    department_ids: z.array(z.string().uuid()).max(100).optional(),
+  })
+  .refine((v) => !(v.department_scope === "organization" && (v.department_ids?.length ?? 0) > 0), {
+    path: ["department_ids"],
+    message: "Token da empresa inteira não leva departamento.",
+  });
 export type CreateApiTokenInput = z.infer<typeof createApiTokenSchema>;

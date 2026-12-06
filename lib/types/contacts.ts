@@ -23,6 +23,16 @@ export interface Contact {
   source: string;
   source_metadata: Record<string, unknown>;
   custom_fields: Record<string, unknown>;
+  /** Empresa do contato (#171). */
+  company_id?: string | null;
+  /** Endereço (#171, RF-7). */
+  postal_code?: string | null;
+  street?: string | null;
+  street_number?: string | null;
+  address_complement?: string | null;
+  district?: string | null;
+  city?: string | null;
+  state?: string | null;
   created_at: string;
   updated_at: string;
   last_activity_at: string | null;

@@ -4,6 +4,7 @@ import { useCallback } from "react";
 
 import { useActiveOrg, useUser } from "@/hooks/auth/AuthProvider";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
+import { useT } from "@/lib/i18n/IdiomaProvider";
 import { entregarAviso } from "@/lib/notifications/deliver";
 import { mencaoAtingeUsuario } from "@/lib/notifications/mentions";
 
@@ -31,6 +32,7 @@ function sides(payload: unknown): {
 export function useCrmAlerts(): void {
   const orgId = useActiveOrg()?.orgId ?? null;
   const user = useUser();
+  const t = useT();
 
   const onLead = useCallback(
     (payload: unknown) => {
@@ -102,9 +104,10 @@ export function useCrmAlerts(): void {
         body,
         tag: conversationId ?? undefined,
         href: conversationId ? `/app/inbox?id=${conversationId}` : "/app/inbox",
+        rotuloDoLink: t("Abrir conversa"),
       });
     },
-    [user.id, user.email, user.full_name],
+    [user.id, user.email, user.full_name, t],
   );
 
   useRealtimeChannel({

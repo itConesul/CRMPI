@@ -30,6 +30,7 @@ import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { moverLeadParaEtapaDeHandoff } from "@/lib/leads/handoff-stage-move";
+import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
 
@@ -201,6 +202,7 @@ export async function triggerHandoff(
         lead_id: input.leadId,
         type: "handoff_triggered",
         source_module: "ai",
+        conversation_id: input.conversationId,
         payload: {
           conversation_id: input.conversationId,
           reason: input.reason,
@@ -215,6 +217,13 @@ export async function triggerHandoff(
         logger.warn("[handoff-orchestrator] activity insert failed", {
           lead_id: input.leadId,
           error: actErr.message,
+        });
+        await registraFalhaDeAtividade(admin, {
+          organizationId: input.organizationId,
+          leadId: input.leadId,
+          tipo: "handoff_triggered",
+          origem: "lib/ai/handoff/orchestrator",
+          erro: actErr.message,
         });
       }
 
@@ -327,6 +336,8 @@ export async function triggerHandoff(
                 : `⚠️ O cliente NÃO foi avisado (${aviso.porque ?? "motivo desconhecido"}) — ele está esperando sem saber.`),
             ref_kind: "contact",
             ref_id: contactId,
+            // T3.3b: a conversa vai para a coluna; o dedupe acima continua pelo CONTATO (`ref_kind`/`ref_id`).
+            conversation_id: input.conversationId,
           });
           if (inboxErr) {
             logger.warn("[handoff-orchestrator] inbox item insert failed", {

@@ -36,6 +36,7 @@ import { lerChamado, listarChamados } from "@/lib/escalacao/chamados";
 import { lerContinuidadeHumana } from "@/lib/escalacao/continuidade";
 import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
 import type { McpContext, McpToolDefinition } from "../types";
+import { carregarVisao, garantirConversaNoAlcance, garantirLinhaNoAlcance } from "../visibilidade-das-ferramentas";
 
 /** Payload de auditoria a partir do ator do ctx (mesma forma de governance.ts). */
 function actorAudit(ctx: McpContext): {
@@ -47,6 +48,19 @@ function actorAudit(ctx: McpContext): {
     return { actorUserId: actor.id, metadataActor: { actor_type: "user" } };
   }
   return { actorUserId: null, metadataActor: { actor_type: actor.type, actor_id: actor.id } };
+}
+
+/**
+ * O caso é lido pela CONVERSA dele (T3.6, T4). Fora do alcance responde com o MESMO erro do caso que não existe (para o
+ * `get`, `case_not_found`; para as duas escritas, `case_not_open`, que é o que a máquina de estados já diz do inexistente).
+ */
+async function garantirCasoNoAlcance(ctx: McpContext, caseId: string, codigo: "case_not_found" | "case_not_open"): Promise<void> {
+  await garantirLinhaNoAlcance(ctx, {
+    tabela: "agent_cases",
+    id: caseId,
+    semConversa: "oculta",
+    erroDeInexistente: () => new Error(codigo),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -116,9 +130,12 @@ export const crmListHumanCases: McpToolDefinition<typeof listaChamadosInputShape
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // Alcance do token (T3.6, T4): a CONVERSA do caso decide, e entra na consulta, na lista e no total de abertos. Falha fechada.
+    const visao = await carregarVisao(ctx);
     const { chamados, abertos } = await listarChamados(ctx.supabase, ctx.organizationId, {
       estado: input.state,
       limite: input.limit,
+      filtroDeAlcance: visao.filtroDeConversas(),
     });
     return { cases: chamados, open_count: abertos };
   },
@@ -143,6 +160,7 @@ export const crmGetHumanCase: McpToolDefinition<typeof chamadoInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    await garantirCasoNoAlcance(ctx, input.case_id, "case_not_found");
     const chamado = await lerChamado(ctx.supabase, ctx.organizationId, input.case_id);
     if (!chamado) throw new Error("case_not_found");
 
@@ -183,6 +201,8 @@ export const crmAddCaseNote: McpToolDefinition<typeof notaInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
+    // ANTES do pool: a escrita roda em SQL direto, fora do client do contexto. O erro é o do caso que não está aberto.
+    await garantirCasoNoAlcance(ctx, input.case_id, "case_not_open");
     const registrado = await registrarNotaDoAgente(
       getRequestPool(),
       ctx.organizationId,
@@ -233,6 +253,7 @@ export const crmCloseHumanCase: McpToolDefinition<typeof encerrarInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
+    await garantirCasoNoAlcance(ctx, input.case_id, "case_not_open");
     const encerrado = await encerrarChamadoPeloAgente(
       getRequestPool(),
       ctx.organizationId,
@@ -303,6 +324,9 @@ export const crmResumeAiAttendance: McpToolDefinition<typeof retomarInputShape> 
           "Você não desfaz a própria passagem — use crm_get_human_case para ler o que foi decidido.",
       );
     }
+
+    // Alcance do token (T3.6): conversa de outro setor responde como inexistente, antes de qualquer efeito.
+    await garantirConversaNoAlcance(ctx, input.conversation_id, () => new Error("conversation_not_found"));
 
     const resultado = await devolverAtendimentoAoAgente(
       {

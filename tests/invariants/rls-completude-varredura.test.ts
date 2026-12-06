@@ -75,12 +75,32 @@ interface Excecao {
  * linhas da OUTRA organização, não uma leitura como superusuário.
  */
 const PROVA_PROPRIA: readonly Excecao[] = [
+  { tabela: "crm_companies", razao: "tests/invariants/empresas-isolamento-e-papel.test.ts — JWT de A e de B não leem a empresa da outra, admin de B não escreve em A, e a FK composta recusa contato de outra organização" },
+  {
+    tabela: "departments",
+    razao:
+      "tests/invariants/departamentos-estrutura.test.ts — JWT do admin da org A lê o setor dela e " +
+      "zero da org B; agent não escreve; admin B não escreve com o organization_id de A (WITH CHECK).",
+  },
+  {
+    tabela: "department_members",
+    razao:
+      "tests/invariants/departamentos-estrutura.test.ts — vínculo não vaza entre organizações, " +
+      "só o admin escreve, e a FK composta recusa setor e operador de outra organização.",
+  },
+  {
+    tabela: "api_token_departments",
+    razao:
+      "tests/invariants/token-com-departamento.test.ts — JWT do admin da org A lê o vínculo dela, o admin da org B lê " +
+      "zero; agent lê zero; ninguém escreve pela sessão; a FK composta recusa departamento de outra organização.",
+  },
   { tabela: "channel_routing_policies", razao: "tests/invariants/channel-routing.test.ts — dois tenants reais, leitura positiva local e negativa cruzada por JWT; FK composta rejeita canal de outra org" },
   { tabela: "channel_routing_responsibles", razao: "tests/invariants/channel-routing.test.ts — JWT do tenant B não lê responsáveis de A; revogação remove vínculo e claim revalida membro ativo" },
   { tabela: "channel_connection_requests", razao: "tests/invariants/channel-routing.test.ts — recibo privado sem SELECT authenticated; reserva admin com MFA e finalização service-only cercada por org e lease" },
   { tabela: "appointment_recovery_receipts", razao: "tests/invariants/agenda-presenca-acl.test.ts — leitura/escrita direta anon/authenticated negadas, escrita service_role negada e RPC service-only valida a tupla org/evento nos dois sentidos A/B" },
   { tabela: "event_service_origins", razao: "tests/invariants/service-event-origin.test.ts — recibo server-only, authenticated sem leitura/escrita, RPC rejeita tenant B real" },
   { tabela: "platform_support_sessions", razao: "tests/invariants/suporte-temporario.test.ts — grant por sessão, readonly e nenhuma escrita direta authenticated" },
+  { tabela: "ai_router_decisions", razao: "tests/invariants/tabelas-internas-sem-acesso-da-sessao.test.ts — telemetria interna (0242, #67 T3.1): anon e authenticated sem privilégio, permission denied ao ler/escrever/apagar, service_role mantém o dela e a RLS segue ligada" },
   {
     tabela: "webhook_lead_captures",
     razao:

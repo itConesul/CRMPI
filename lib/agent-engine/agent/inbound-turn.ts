@@ -1391,8 +1391,8 @@ export async function avisarCapacidadesAusentes(
 ): Promise<void> {
   try {
     await db.query(
-      `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
-       select $1, 'capabilities_missing', 'critical', $2, $3, 'conversation', $4
+      `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id, conversation_id)
+       select $1, 'capabilities_missing', 'critical', $2, $3, 'conversation', $4::uuid, $4::uuid
         where not exists (
           select 1 from agent_inbox_items
            where organization_id = $1 and kind = 'capabilities_missing' and status = 'open'
@@ -3029,7 +3029,7 @@ async function executarTurnoDoAgente(
           const res = await applyScheduleFollowup(
             pool,
             { clock, knobs: followupKnobs },
-            { tenantId, leadId, agentId: agentConfig?.agentId ?? null },
+            { tenantId, leadId, agentId: agentConfig?.agentId ?? null, conversationId: input.conversationId },
             raw,
           );
           if (!res.ok) {
@@ -3686,6 +3686,7 @@ async function executarTurnoDoAgente(
                   'combinado e cumpra você mesmo.',
                 refKind: 'conversation',
                 refId: input.conversationId,
+                conversationId: input.conversationId,
               },
               'kind_e_ref',
             );
@@ -3722,6 +3723,8 @@ async function executarTurnoDoAgente(
           type: 'ai_turn',
           sourceModule: 'agent',
           sourceId: liveJob().id,
+          // `source_id` é o JOB, que a retenção expurga: sem a coluna a origem se perde.
+          conversationId: input.conversationId,
           // O lastro é a chamada de modelo que PRODUZIU este checkpoint
           // (llm_calls.id). Sem ele a linha entraria como 'system' e perderia a
           // autoria justamente no evento mais "de IA" que existe.
@@ -3880,6 +3883,7 @@ async function executarTurnoDoAgente(
               `WhatsApp enquanto o número aquece.`,
             refKind: 'conversation',
             refId: input.conversationId,
+            conversationId: input.conversationId,
           },
           'kind_e_ref',
         ).catch((err) => {

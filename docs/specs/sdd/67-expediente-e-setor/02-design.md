@@ -150,6 +150,344 @@ expediente da organização; rota ou tela `/app/fora-de-expediente`; erro `OUT_O
   entra no escopo de setor; (2) se cada helper acima **lista conversas para uma pessoa em sessão** ou só
   serve processo interno. A T3 fecha esses dois pontos, helper a helper.
 
+  **T3 — inventário completo, MEDIDO em 2026-11-25 (`origin/develop` em `f582cbc`).** Fecha os dois
+  "não medidos" acima. A medição por texto de 2026-11-19 (piso: só `route.ts`) vira a medição por
+  **todo acesso direto a `conversations`**, em qualquer arquivo de produção, com o client de origem
+  **resolvido pelos chamadores**:
+
+  | O que se mede | Comando | Resultado |
+  |---|---|---|
+  | Arquivos que acessam `from("conversations")` | `git grep -lE '\.from\(\s*["'"'"']conversations["'"'"']\s*\)' -- app lib workers hooks components ':!*.test.*' ':!*.spec.*' \| wc -l` | **46** |
+  | Chamadas (linhas) | o mesmo, com `-c` e `awk -F: '{s+=$2} END{print s}'` | **72** |
+  | Dessas, com o client de origem **indireta** (parâmetro ou variável distante) | resolvidas lendo os chamadores de cada arquivo | **25** |
+
+  A classificação não sai de um comando: sai de ler, para cada chamada, **de onde vem o client** e
+  **quem a alcança**. Cinco grupos:
+
+  | Grupo | Client | Quem alcança | Onde | O que a T3 faz |
+  |---|---|---|---|---|
+  | **A. Pessoa em sessão** | `createClient()` — a RLS vale | `viewer`+ logado | `conversations/_handler.ts` (REST), `conversations/[id]/{close,draft-reply,media,notes,pause-ai,retention,snooze,usable-for-rag}`, `conversations/counts`, `messages/_handler.ts` (REST), `contacts/*` (REST), `agenda/{vinculos,agendamentos/[id]}`, `pipelines/[id]/board`, `lib/escalacao/retomada.ts` (`reactivate-bot`), `lib/leads/radar-de-risco.ts` (`leads/at-risk`), `hooks/notifications/useInboundMessageAlerts.ts` | **Nada a mudar.** Herdam a regra quando a T4b a liga. A T3 **prova** por teste, uma rota por papel |
+  | **B. Token de API (MCP)** | `createAdminClient()` em `lib/mcp/server.ts:41` — **a RLS NÃO vale** | credencial externa de organização, com papel `agent`+ | `lib/mcp/tools/{conversations,governance,handoff,contacts,leads}.ts` e os handlers que elas **compartilham** com o REST (`conversations/_handler.ts`, `messages/_handler.ts`, `contacts/_handler.ts`), mais `lib/escalacao/{atendentes,retomada}.ts`, `lib/leads/radar-de-risco.ts`, `lib/routing/{eligibles,queue}.ts` e `lib/operacao/marcadores-e-time.ts` quando chamados por tool | **Decisão tomada (F1): o token ganha departamento; spec própria.** É o trabalho real da T3 |
+  | **C. Platform admin** | admin | `requirePlatformAdmin()` | `admin/dashboard/kpis`, `admin/inbox/conversations{,/[id]}`, `admin/tenants/[id]`, `admin/usage` | **Nada.** `fn_can_view_conversation` já devolve `true` para platform admin. `kpis:60` conta `pending` sem `organization_id` **por desenho** (painel entre organizações) |
+  | **D. Sistema, sem pessoa** | admin | segredo de cron, webhook, worker, dispatcher, agente de IA nativo | `cron/{contact-phones,snooze-watcher}`, `workers/*`, `lib/ai/{dispatcher,runtime/agent,elegibilidade,handoff,rag/ingest}`, `lib/channels/zernio/ingest.ts`, `lib/routing/worker.ts`, `lib/followup/{silence-sweep,gatilho-caso,reactivity}`, `lib/escalacao/atendimento-manual.ts`, `lib/atendimento/origem-automacao.ts` | **Nada.** Organização inteira é o contrato de quem processa. A distribuição **por setor** é outra decisão (a #73, URA) |
+  | **E. Admin com papel humano, caso a caso** | admin | `agent`+ ou `admin` | `attendants/availability` (`agent`+): lê só `assigned_to_user_id` para contar a carga de cada atendente, e a conta **precisa** ser de todos os setores. `lgpd/requests/[id]/preview` (`admin`): lê id, status e canal de **todas** as conversas do contato, por obrigação legal de exportação | **Nada**, com a justificativa escrita aqui |
+
+  **Resolvido (era "não medido" (1)): quem chama o MCP.** Um bearer `dsk_…` da tabela `api_tokens`
+  (`lib/mcp/auth.ts`). O papel vem do escopo `role:<papel>` (padrão `agent`) e o ator é
+  `{ type: "user", id: <id do TOKEN> }` ou `ai_agent`: **o token não tem `user_id` nem setor** (a coluna `created_by` é o admin que o
+  CRIOU, não quem o opera). A criação
+  é só de `admin` (policy `api_tokens_admin_only`). O agente de IA **nativo** não passa pelo `/api/mcp`
+  (`lib/ai/runtime/tools.ts`). Quem chama o MCP é, então, uma credencial externa da organização, e não
+  uma pessoa `agent` em sessão — por isso `visibility_mode` e setor não têm a quem se aplicar.
+
+  **Resolvido (era "não medido" (2)):** os helpers estão nos grupos acima. Só os do grupo B listam
+  conversas para além do processo interno, e só por tool do MCP.
+
+  **Achados que a T3 leva adiante (nenhum corrigido neste PR):**
+  - **F1 — O contrato 14 promete o que o MCP não faz.** `14-contrato-governanca-agentes-externos.md` §0 e
+    §4 diziam que o agente externo lê "sujeito à RLS" e "não vê além do escopo". O MCP usa service role
+    (`lib/mcp/server.ts:41`; o próprio comentário de `app/api/v1/leads/_handler.ts:203-209` diz que ele
+    "bypassa RLS"), e **nenhum** TypeScript aplica `visibility_mode` (`git grep -n visibility_mode -- app lib
+    workers ':!*.test.*'` só acha leitura e escrita da CONFIGURAÇÃO, nenhum filtro). O isolamento entre **organizações** é do handler
+    e é real (`tests/invariants/mcp-nao-alcanca-outro-tenant.test.ts`); o isolamento por **atendente** não
+    existe no MCP, e **não existiria por setor** depois da T4b: um token `agent` lê toda conversa da
+    organização. **Lido no código; não executei uma chamada MCP real para provar.** O §0 e o §4 do contrato
+    foram corrigidos para dizer isto. **Decisão do dono (2026-11-25, [#67](https://github.com/itConesul/CRMPI/issues/67)):**
+    manter o token lendo a empresa toda por padrão **não atende à regra** de isolamento entre equipes (a
+    opção (i), que este achado recomendava, foi **recusada**). **O token passa a ter departamento**; o acesso
+    à empresa inteira só por **escolha explícita** de quem é `admin` ou `manager`. É funcionalidade nova e
+    **precisa de spec própria** (token com departamento, como o handler o aplica à mão, e o que acontece
+    com os tokens que já existem). Não é desta PR e **não muda o comportamento de hoje**.
+  - **F2 — `messages/_handler.ts` lê e atualiza a conversa só por `id`** (linhas 314–322 e 912, sem
+    `organization_id` no próprio acesso). Ele é chamado pelo REST (sessão) e também pelo agent-engine com
+    service role e pelo MCP. Ponto de atenção da doutrina ("admin client **DEVE** filtrar `organization_id`"),
+    **lido, não explorado**: o `conversation_id` vem de quem chama, e a T3 confere cada chamador.
+  - **F3 — Os chamadores de `fn_can_view_conversation` que não são policy** (`fn_appointment_stamp`,
+    `fn_meet_action`, `fn_reply_action`) **não foram lidos nesta rodada**; "de onde vem o setor" nesses três
+    segue sendo item da T3.
+  - **F4 — Fora do que esta medição alcança:** SQL dentro de funções `fn_*` e `rpc`; o join embutido
+    `conversations!inner` em `lib/routing/eligibles.ts:87`; as assinaturas Realtime (sob RLS, sessão); a
+    tabela `messages`, que herda a visibilidade da conversa; e **leads e contatos**, que ficavam de fora
+    pela Q6 (a #80) e **entram pela decisão D de 2026-11-25** (ver F6, abaixo).
+  **T3 — continuação, MEDIDA em 2026-11-25 (`origin/develop` em `a94d41d`).** Fecha o **F3**, acrescenta o
+  **F5** e mede o alcance da **decisão D** (2026-11-25). O método é o **catálogo de um banco recém-instalado
+  do `baseline.sql`** (Postgres 15 descartável, só leitura): `pg_depend`, `pg_policy`, `pg_proc.prosrc` e
+  `information_schema`. As consultas que sustentam os números:
+
+  | O que se mede | Consulta | Resultado |
+  |---|---|---|
+  | Policies que dependem de `fn_can_view_conversation` | `pg_depend` ⨝ `pg_policy` onde `refobjid` é a função | **2:** `conversations_select` e `tenant_isolation_ai_reply_drafts_all` |
+  | Funções cujo **corpo** a cita | `select proname from pg_proc where prosrc ilike '%fn_can_view_conversation%'` | **3**, todas `plpgsql`: `fn_appointment_stamp`, `fn_meet_action`, `fn_reply_action` |
+  | O mesmo para `fn_can_view_lead` | as duas consultas acima, com a outra função | **6 policies** (`crm_leads` ×4, `crm_lead_activities_select`, `crm_lead_links_select`) e **0 funções** |
+  | Relações (tabelas e views) com coluna `conversation_id` | `information_schema.columns` | **14: 13 tabelas e 1 view** (`calendar_google_reconcilable_appointments`, só `service_role`, sem leitura por usuário) |
+  | Policies **restritivas** de leitura em `public` | `pg_policy` onde `not polpermissive` e `polcmd in ('r','*')` | **1**, em `idempotency_keys` (nenhuma nas tabelas abaixo) |
+
+  - **F3 — FECHADO.** Os dependentes são 2 policies e 3 funções, e **nos cinco o setor é a coluna da própria
+    conversa, que eles já leem na mesma consulta**: `conversations_select` (a linha), a subconsulta
+    `conversations c` da policy de `ai_reply_drafts`, o `from public.conversations …` de
+    `fn_appointment_stamp` e de `fn_meet_action` (que passam `organization_id, assigned_to_user_id` da
+    mesma linha) e o `from conversations c join ai_reply_drafts r` de `fn_reply_action`. Para a T4b basta
+    passar `department_id` junto; **não há consulta nova nem fonte externa de setor**. Isto **confere com os 5
+    chamadores que a spec já listava** (a linha dos chamadores, no começo do §1, e o apêndice da T4b).
+  - **F5 — O amparo do `drop function` não cobre as três funções.** A T4b conta com "`drop function` falha se
+    ainda houver dependente, então um chamador esquecido aparece como erro no `install`". **Medido** (sonda
+    descartável, no mesmo Postgres 15): com uma **policy** dependente o `drop function` falha (`cannot drop
+    function … because other objects depend on it`); com só uma função **`plpgsql`** dependente ele **passa em
+    silêncio**, a função continua existindo e quebra ao ser chamada (`function public.zz_alvo(unknown,
+    unknown) does not exist`). Logo, depois de a T4b trocar a assinatura, as 3 funções continuariam instaladas
+    e falhariam **em runtime**, na primeira vez que uma pessoa em sessão marcasse um compromisso numa
+    conversa, executasse a ação do Meet ou a do rascunho de resposta. **Consequência para a T4b:** o
+    `drop function` **não é amparo** para as funções. O amparo é o **invariante da Condição 2** (`03-testes.md`),
+    que tem de olhar `pg_proc.prosrc` e reconhecer a chamada de **2 argumentos** (a segunda consulta da
+    tabela, só pelo nome, ficaria sempre vermelha depois da T4b, porque as funções recriadas ainda citam o
+    nome), junto do caso de isolamento por chamador, que é o que de fato exerce o corpo. As 3 funções são
+    recriadas (`create or replace`) na mesma migration.
+  - **F6 — O alcance da decisão D, medido (a decisão D diz "ficha e linha do tempo do contato"; o catálogo
+    mostra um problema maior).** O que exige para ser **lida** cada uma das 13 tabelas com `conversation_id` e
+    mais `agent_case_events`, `agent_inbox_items`, `demandas`, `lead_notes`, `contacts`, `ai_chunks` e as do lead
+    (lido em `pg_policy`; **não executei uma leitura como usuário**):
+    1. **Herdam a visibilidade da conversa** (subconsulta a `conversations`, sob RLS): `messages`,
+       `conversation_assignment_events` e `ai_reply_drafts`. A T4b os cobre **para leitura**, sem mudança; a
+       **escrita** é o RF-14 (hoje `messages_insert/update/delete` e `cae_insert` são só de organização,
+       medido no baseline).
+    2. **Só organização** — `organization_id in (select fn_user_org_ids())`, sem olhar a conversa: `conversation_notes`
+       (corpo da nota interna), `agent_inbox_items` e `agent_case_events` (corpo), `lead_notes` (corpo),
+       `contact_field_proposals` (dado dito pelo cliente na conversa), `lead_checkpoints`, `followup_enrollments`,
+       `agent_cases`, `demandas`, `demanda_conversas`, `calendar_appointments` (leitura; a escrita exige `agent`),
+       `ai_agent_runs`, `ai_invocations` e `ai_router_decisions` (conteúdo **medido na T3.2**: só `ai_agent_runs`
+       carrega texto livre; ver "Resultado da T3.2" abaixo),
+       e, **achadas na revisão do #136 (Sciuba, 2026-11-27)** porque a busca original foi por coluna
+       `conversation_id` e estas se ligam por contato ou por canal: `outbound_copies` (`normalized_text` é o texto
+       das mensagens enviadas, gravado em `lib/agent-engine/spinning/store.ts`), `lead_state` (`qualification`,
+       `next_action`), `lead_state_transitions` (`reason`) e `event_log` (`payload.body_preview` guarda os
+       **280 primeiros caracteres** do corpo de cada mensagem, gravados por `fn_emit_message_event`; a policy é
+       `event_log_select`, só por organização, e `authenticated` tem `SELECT`).
+       São **18 tabelas** neste ponto da spec (**20 depois da T3.2**, mais abaixo) (as 13 acima menos as 3 que herdam, mais 8 sem a coluna); **10** têm `conversation_id`, e
+       `agent_case_events`, `agent_inbox_items`, `demandas`, `lead_notes`, `outbound_copies`, `lead_state`,
+       `lead_state_transitions` e `event_log` entram por terem texto ou serem da conversa, **sem coluna que as ligue
+       a ela** (o vínculo destas oito com uma conversa **não foi medido**).
+       `outbound_copies`, `lead_state` e `lead_state_transitions` estão no mesmo laço `do $$ … foreach t` do
+       `supabase/baseline.sql` (perto da linha 7070): policy `for all` só por organização, `revoke` só de `anon`, e
+       o `ALTER DEFAULT PRIVILEGES` do baseline dá `ALL` a `authenticated`. Pelo texto do schema, o `viewer` **lê e
+       também altera e apaga** estas linhas pelo PostgREST (não executei como usuário; não achei policy nem `revoke`
+       posterior que mude isso).
+       **As duas tabelas do mesmo laço que estavam NÃO MEDIDAS foram medidas na T3.2 (2026-11-27):** `job_queue.payload`
+       **carrega texto de conversa** em três produtores (`cases/[id]/reply`: `body`; `followup/engine`: `fixed_body` e
+       `prompt_hint`; `cron_jobs.payload`: `reason` e `promise`), então **entra**; `before_send_traces.trace` **não**
+       carrega (os cinco produtores de `detail` gravam rótulos fechados e números), então **não é acrescentada** (ela não estava nas 18; a medição só acrescenta o que mostrar texto de conversa).
+       **Efeito na lista: ela PASSA A TER 20 TABELAS** (as 18 + `job_queue` + `crm_lead_reactivations`, a `draft` é
+       texto, está no Realtime e é só por organização). A decisão do dono
+       ([#67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7219537234)) é que **as 18 entram** e que a
+       medição **só acrescenta**: o que ela mostrar com texto de conversa entra **também**, sem nova decisão. Ela **não
+       tira** ninguém, e a primeira versão deste parágrafo tirava (errado; o review do #150 apontou).
+       `ai_router_decisions` e `ai_invocations` **continuam na lista**, e já estão atendidas pelo mecanismo do dono para
+       tabela interna: `authenticated` sem acesso, pelas migrations `0241` (`ai_invocations`) e `0242`
+       (`ai_router_decisions`). Que a medição não tenha achado texto livre nelas (colunas estruturadas; `ai_invocations`
+       sem escritor) explica por que **basta** a revogação, e não é motivo para sair da lista. O conteúdo de dois jsonb
+       de `ai_invocations` **não foi conferido**, e isso continua registrado como não medido (não muda a inclusão).
+       Pela policy, **qualquer membro ativo da organização, `viewer` inclusive, lê estas linhas direto pelo
+       PostgREST, hoje, sem enxergar a conversa que as originou**. Isso **não depende de setor**: vale com o
+       `visibility_mode` de hoje. A regra do dono ("equipes distintas não veem as conversas umas das outras")
+       alcança estas tabelas, e a decisão D não as nomeia: **o dono precisa dizer se entram.**
+    3. **Lead e contato.** A visibilidade do lead é por **dono do lead** (`fn_can_view_lead(org, owner_user_id)`,
+       em `crm_leads`, `crm_lead_activities` e `crm_lead_links`), **não por conversa nem por setor**; `contacts`
+       é só organização. A ficha e a linha do tempo leem com o client de **sessão** (`contacts/[id]/timeline`,
+       `contacts/[id]/crm-summary`, `leads/[id]/timeline`), então uma policy nova as alcança sem mudar a rota.
+       O que a linha do tempo carrega **de conversa** (lido no código): `ai_turn` (`payload.added_commitments` e
+       `added_objections`, o que a IA extraiu da conversa), `handoff_triggered`/`handoff_resolved` e
+       `conversation_claimed`/`transferred`/`released`/`ai_paused` (só o `reason`). `evidence` guarda só ids, e
+       `reason` é "sem PII" por contrato. **Não conferi** o `payload` dos demais tipos do vocabulário.
+    4. **Questão de desenho em aberto, que a T3 não resolve sozinha:** `crm_lead_activities` **não tem
+       `conversation_id` nem `department_id`** (não está entre as tabelas acima), então a RLS **não tem como
+       saber de qual conversa ou departamento uma atividade veio**. Opções, **sem escolha minha**: (a) gravar o
+       `department_id` (ou o `conversation_id`) na atividade ao emiti-la e filtrar na policy, com backfill dos
+       tipos já gravados; (b) esconder **categorias inteiras de tipo** (`ai_turn`, `note`, …) de quem não é do
+       departamento, sem olhar a conversa; (c) derivar por `source_id` quando `source_module` aponta uma
+       conversa (**não medi** se todo emissor grava isso). Cada uma muda o que o dono quis ver, e a escolha vem
+       **antes** de a T3 aplicar a regra.
+    5. **Medido na T3.2 (2026-11-27), com duas pontas soltas declaradas (`ai_chunks` com acervo real e a proporção
+       de atividades sem origem em instalação real):** `ai_chunks`, push (#120 e #123) e Realtime. Resultado em
+       "Resultado da T3.2", abaixo.
+
+    **Estado do F6 (2026-11-27, à tarde): DECIDIDO pelo dono ([#67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7219537234), registrado em `05-revisao.md`).**
+    O que a T3 e a T4b herdam:
+
+    - **Item 2 (as 18 tabelas, que a T3.2 fez 20): (a), entram.** Qualquer tabela que a medição mostrar com texto de conversa entra
+      também, sem nova decisão.
+    - **Item 4 (a atividade): (a), grava o `conversation_id`** (e não o `department_id`: a visibilidade acompanha a
+      transferência), com backfill. Atividade **conversacional** (`ai_turn`, `handoff_*`, `conversation_*`) sem
+      origem identificável fica só para `manager`+. Atividade que não vem de conversa segue a regra de lead de hoje.
+    - **Escopo dos não medidos: (b)** ([pergunta](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7217563291),
+      [decisão](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7219537234)). Os **itens 1 a 4** da pergunta
+      são medidos **antes da T4b**: (1) `ai_chunks`; (2) **push (#120 e #123) e o Realtime das tabelas do F6**;
+      (3) `job_queue.payload` e `before_send_traces.trace`; (4) o conteúdo de `ai_agent_runs`, `ai_invocations` e
+      `ai_router_decisions` e o vínculo com conversa das 8 tabelas sem `conversation_id`. **Só os itens 5 e 6 viram
+      issue própria:** os broadcasts `alerts-platform` e `tenant-health` (a #103 já existe) e a trava na tela da
+      T7 ([#148](https://github.com/itConesul/CRMPI/issues/148)). Se a #103 achar conteúdo de conversa num broadcast, ela volta a bloquear a T4b.
+      (A primeira versão deste texto mandava push e Realtime para issue: estava errado, e o review do #144 pegou.)
+    - **Mecanismo, do dono:** o banco garante e o app acompanha. Quatro tipos de tabela:
+
+    | Tipo | O que fazer |
+    |---|---|
+    | **Interna** (nenhuma tela lê com a sessão do usuário) | Revogar o acesso de `authenticated`; só o servidor lê |
+    | **Lida pelas telas, com `conversation_id`** | RLS que herda a visibilidade da conversa |
+    | **Lida pelas telas, sem `conversation_id`** | Gravar o `conversation_id`, backfill e a mesma RLS; o que não der para ligar fica só para `manager`+ |
+    | **Escrita pelo usuário** | `insert`, `update` e `delete` exigem papel mínimo **e** conversa visível |
+
+    - Linhas sem conversa (`conversation_id` nulo) precisam de **regra explícita por tabela**. O que roda com
+      `service_role` (rotas com client admin, MCP, workers, push) **não é coberto pela RLS**: filtro de setor no
+      código, numa **função compartilhada**, com teste que reprove quem não a usa (T3.4).
+    - **O isolamento fica desligado por padrão até o teste de duas equipes passar** (T3.7 e T8).
+
+    **Classificação medida das tabelas (2026-11-27; lida no código, sem execução como usuário).** "Sessão" =
+    rota com client de sessão ou hook Realtime (a RLS vale); "servidor" = client admin ou `pg` direto (a RLS **não**
+    vale). A coluna do tipo é a **proposta** da medição, a confirmar na T3 com a leitura de cada chamador; onde o
+    arquivo recebe o client por parâmetro (`?`), a medição por `grep` **não decide**. **Ponto cego achado ao implementar a T3.0:** a primeira varredura procurou `.from("tabela")` e **errou** duas tabelas (`ai_router_decisions` e `lead_state_transitions`, lidas pela rota `ai/evolution` por um helper que recebe o nome como string). A varredura certa procura o nome como **string em qualquer posição** e é **refeita antes de cada `revoke`**.
+
+    | Tabela | Quem lê (medido) | Tipo proposto |
+    |---|---|---|
+    | `outbound_copies` | só `lib/agent-engine/spinning/store.ts` (`pg`); varredura larga (string literal, não só `.from`) confirmou | **Interna.** Revogar (T3.0) |
+    | `lead_state_transitions` | `lead-state.ts` (`pg`) **e a rota `ai/evolution` por SESSÃO**, via helper `ler(tabela, …)` | **Lida pelas telas** (tela Evolução). Trocar a rota para client admin com `organization_id` e então revogar (T3.1) |
+    | `ai_router_decisions` | `inbound-turn.ts` (`pg`) **e a rota `ai/evolution` por SESSÃO**, mesmo helper | **Lida pelas telas** (tela Evolução). Mesma troca (T3.1) |
+    | `ai_invocations` | **sem escritor** desde a migration 0130; só contagem em rotas de plataforma (client admin); a rota `ai/usage` (sessão) só a cita em comentário | **Interna.** Revogar (T3.0) |
+    | `agent_cases`, `agent_case_events` | **T3.2 (i):** `ai/cases` e `ai/cases/[id]` com client **admin** (`listarChamados`, `lerChamado`); `reactivate-bot` com client de **SESSÃO** (via `devolverAtendimentoAoAgente` → `continuidade.ts`); MCP `escalacao` com admin; o motor por `pg`. A tela de casos (`useCases`) chama as rotas, não a tabela | **Não é interna** (a proposta anterior estava errada): tem leitor de sessão **e** de servidor. `agent_cases.conversation_id` é `NOT NULL` e `agent_case_events` liga por `case_id`: **RLS herda** + filtro de setor nas rotas admin (T3.4 e T3.5). **Não revogar** |
+    | `lead_checkpoints` | **T3.2 (i):** `pg` (motor, flywheel, score); **escrita por SESSÃO** em `retomada.ts` (via `reactivate-bot`); tem `conversation_id` (**nulável**), `declaracao` e `demanda_id`, colunas que entraram **depois** do `CREATE TABLE` | Com `conversation_id` nulável: **RLS herda** onde houver; as linhas sem conversa precisam de regra (T3.3b). **Não revogar** |
+    | `demanda_conversas` | **T3.2 (i):** só servidor: `radar-de-risco.ts` (admin), `get-lead-context.ts` (`pg`) e a limpeza de dados; **nenhum leitor de sessão** | **Interna.** Revogável. É a ponte demanda → conversa |
+    | `job_queue` | **T3.2 (ii):** `pg`/admin; **uma** leitura de `status` em `agenda/agendamentos/[id]/route.ts`. **Oito kinds** no `CHECK` atual; payload por produtor: `inbound_turn` e `operator_turn` só ids; `transactional_delivery` e `approved_reply` (criados por função SQL) só ids (o texto fica em `ai_reply_drafts`); **com texto:** `case_reply_turn` (`cases/[id]/reply`: `{ case_id, action, body }`, `body` é o que o atendente escreveu), `followup_turn` (`followup/engine`: `fixed_body`, `prompt_hint`, `hint`, `classes`) e o que o `scheduler` repassa de `cron_jobs.payload` (`reason`, `promise`) | **Tem texto de conversa → entra.** Tem **um leitor de SESSÃO**: `agenda/agendamentos/[id]/route.ts:65` lê só `status` do job de entrega da reunião com `createClient()`. Revogar `authenticated` exige **antes** trocar essa leitura para client admin com `organization_id` (o padrão da T3.1). A anonimização limpa o payload de `approved_reply` (`fn_reply_redact`); que ela limpe o de `case_reply_turn` e o de `followup_turn` é **NÃO MEDIDO** |
+    | `conversation_notes` | rotas de sessão **e** Realtime (`useConversationNotes`) | Com `conversation_id`: **RLS herda** |
+    | `contact_field_proposals`, `followup_enrollments`, `calendar_appointments` | rotas/páginas de sessão | Com `conversation_id`: **RLS herda** |
+    | `ai_agent_runs` | **Realtime** (`hooks/ai/useAgentRuns.ts`) e está na publicação | **Não revogar.** RLS |
+    | `agent_inbox_items` | **Realtime** (`useCentralAlerts`) e o board por sessão | **Não revogar.** Sem `conversation_id`: gravar + RLS |
+    | `lead_notes`, `demandas` | `crm-summary` por sessão | Sem `conversation_id`: gravar + RLS |
+    | `lead_state` | `next-action` e o board por sessão | Dado de lead: **regra de lead**, sem inventar `conversation_id` |
+    | `event_log` | `operator-metrics`, `usage` e `automation-rules/runs/[runId]/resend` (esta lê o evento inteiro, `select *`) leem **por sessão**, e `ai/evolution` também (contagem); a quarta rota só apareceu na varredura larga da T3.1; Realtime **não** assina | **Trocar as 4 rotas para client admin com `organization_id`** e então revogar (T3.1) |
+    | `before_send_traces` | `conversations/[id]/retention` por sessão; **T3.2 (iii):** o `detail` tem **cinco produtores**, todos rótulo fixo ou número (`promise/engine.ts` ×3: `promise_kind` e valores numéricos; `before-send.ts`: `promise_layer: 'semantic'` e `leaked_count` + `leaked_kinds`, este último de um tipo **união fechado** `CategoriaVazamento`); o texto achado (`termos`) **não é persistido** | **Sem texto de conversa, medido no código.** O **tipo** de `detail` é `Record<string, string \| number>` e aceitaria texto: o que protege é o contrato, não o tipo. Fica fora do isolamento; a rota é de conversa |
+    | `ai_chunks` | rota `trechos` por sessão; a ingestão de conversa **anonimiza** (CPF, e-mail, telefone, CEP e primeiros nomes PT-BR) e tem guarda de PII. **T3.2 (v):** `metadata.conversation_id` **existe** (`source_type: "conversas"`), em jsonb, e não só `knowledge_source_id` | Tem texto de conversa **anonimizado**; o vínculo existe **no jsonb**, não em coluna. **Resíduo de PII que o anonimizador não pega: NÃO MEDIDO** (exige acervo real). Proposta anterior ("só `manager`+") **continua**, e o vínculo por `metadata` abre uma alternativa que o dono pode preferir |
+    | `crm_lead_reactivations` | **T3.2 (vii):** está na publicação do Realtime; policy `for all` só por organização; a coluna `draft` é **texto** (o rascunho da mensagem de retomada ao lead) | **Achada na T3.2; não estava nas 18.** Tem texto de conversa → entra (decisão (a) do item 2) |
+
+    **O que "origem identificável" significa na atividade (medido nos emissores).** `source_module` guarda o **módulo**
+    (`crm`, `agent`, `human-handoff`, `inbox.comando`, `escalacao.retomada`, `ai`…) e `source_id` é `uuid` sem tabela
+    declarada, então **`source_id` não é "a conversa" em geral** e a opção (c) da pergunta 2 nunca valeria sozinha.
+    Por tipo:
+
+    | Tipo | Onde está a conversa hoje | Backfill |
+    |---|---|---|
+    | `handoff_triggered` (`human-handoff.ts`) | `source_id` **e** `payload.conversation_id` | Direto |
+    | `handoff_triggered` (`orchestrator.ts`) | só `payload.conversation_id`, sem `source_id` | Pelo `payload` |
+    | `handoff_resolved` (`retomada.ts`) | `source_id` **e** `payload.conversation_id` | Direto |
+    | `conversation_claimed/transferred/released/ai_paused` (`atividade-de-comando.ts`) | `source_id` **e** `payload.conversation_id` | Direto |
+    | **`ai_turn`** (`inbound-turn.ts:3722`) | **`source_id` é o id do JOB**, e o `payload` **não** tem a conversa | **Só pelo `job_queue.payload->>'conversation_id'`**, e o job pode já ter sido expurgado pela retenção |
+
+    O `ai_turn` é o tipo que mais carrega conteúdo (compromissos e objeções extraídos) e o que **mais perde origem**
+    no backfill. A proporção real de linhas sem origem **não foi medida**: este ambiente não tem dado de produção.
+    A consulta que mede (rodar em uma instalação real, só leitura) está em `04-tarefas.md`, T3.2.
+
+    ### Resultado da T3.2 (2026-11-27; só leitura)
+
+    **Estado: 7 dos 9 itens medidos; (iv) e (v) têm uma ponta solta cada, que só uma instalação real fecha.** Por isso a
+    T3.2 **não** passa a `[x]`: a saída que ela pede ("a tabela sem nenhum `a confirmar`") só vale com essas duas.
+
+    **Método, e o que ele corrigiu.**
+    - Banco: o `deskcomm-fresh` (o `baseline.sql` aplicado, que é o que o `install.sh` produz) e o banco de dev, sempre em
+      `begin read only` + `rollback`. **Dado local não é produção:** serve para provar que uma consulta executa e como
+      uma linha se comporta, nunca para dizer "a proporção é X".
+    - **As colunas vêm de `information_schema.columns`, não do `CREATE TABLE` do apêndice.** O apêndice guarda o schema
+      **original**; `lead_checkpoints` ganhou `conversation_id`, `declaracao` e `demanda_id` depois, e a primeira leitura
+      (pelo `CREATE TABLE`) a deu como "só `contact_id`". Coluna só se afirma com o catálogo.
+    - Código: busca por string em qualquer posição (a lição do ponto cego da T3.0), nunca só `.from("t")`.
+    - Não executei **nenhuma** leitura como usuário (JWT simulado) nem **nenhum** push: a RLS foi lida em `pg_policies`
+      e o push, no código.
+
+    **(ix) Como cada uma das 8 tabelas chega a uma conversa (catálogo + código):**
+
+    | Tabela | Vínculo medido |
+    |---|---|
+    | `agent_case_events` | `case_id → agent_cases.conversation_id` (**NOT NULL**): um salto, determinístico |
+    | `demandas` | **n:n** por `demanda_conversas` (uma demanda pode ter várias conversas: **a regra "vê se vê alguma ou todas" precisa de decisão**); e `agent_case_id → agent_cases.conversation_id` |
+    | `agent_inbox_items` | `ref_kind = 'conversation'` + `ref_id` (**sem FK**), só em alguns kinds (cron `snooze-watcher`, `recover-stuck-messages`, `aviso-caso-obsoleto`, `operator-turn`, `inbound-turn`). Os demais apontam `contact`, `lead`, `organization`, `channel_session`, `appointment`, `ai_agent`, `ai_knowledge_source`, `followup_enrollment`, `ai_budget`… e **não têm conversa** |
+    | `event_log` | `payload->>'conversation_id'` nos eventos de mensagem e de roteamento (**medido no dado local, top 25, não exaustivo:** `message.received`, `message.sent`, `conversation.routing_requested`, `ai.case_opened`); os de lead, contato, organização e canal **não têm** |
+    | `lead_state_transitions` | `contact_id` + `job_id`; só chega à conversa por `job_queue.payload->>'conversation_id'`, e o job pode ter sido expurgado |
+    | `lead_notes`, `lead_state` | só `contact_id` |
+    | `outbound_copies` | só `channel_session_id`: **nem contato, nem conversa**. Só se liga a quem usa o número de WhatsApp, que é a #135 |
+
+    **(vi) Push (#120 e #123), medido no código; nenhum push foi disparado.** Tudo só sai com `vapidPronto()`; sem as
+    chaves VAPID o handler devolve `skipped` (é o estado de um primeiro deploy).
+
+    | Evento | Destino | O que a notificação carrega | Quem recebe |
+    |---|---|---|---|
+    | `message.received` | **`enviarPushDaOrg`**: `select … from push_subscriptions where organization_id = $1` | título = rótulo do contato; corpo = **texto da mensagem cortado em 140** (mídia vira "Mídia"); ícone = avatar (URL assinada, 300 s) | **todo assinante da organização, de qualquer papel e de qualquer departamento**, sem checar a visibilidade da conversa |
+    | `user.mentioned` | só `to_user_id` | **140 primeiros caracteres da nota interna** | sem checar papel nem conversa (é a #120) |
+    | `lead.assigned`, `lead.won`, `lead.lost` | um usuário (`to_user_id` ou o dono do lead) | título do lead | — |
+
+    `message.received` é o **maior vazamento de setor que a T3.2 achou**: é o único evento que não escolhe destinatário, e
+    carrega o texto. A decisão do dono (item 2, `(b)`) mandou medir o push; **a correção é decisão dela**, ver
+    `05-revisao.md`.
+
+    **(vii) Realtime.** A publicação `supabase_realtime` tem **12 tabelas**, idênticas no baseline aplicado e no banco de
+    dev (a lista que a spec já trazia estava certa): `messages`, `conversations`, `crm_leads`, `ai_agents`,
+    `ai_agent_runs`, `ai_knowledge_sources`, `crm_lead_activities`, `calendar_appointments`, `crm_lead_reactivations`,
+    `crm_lead_risk_states`, `user_organizations` e `agent_inbox_items`. **Com texto de conversa: 4** (`ai_agent_runs`,
+    `agent_inbox_items`, `calendar_appointments`, `crm_lead_reactivations`). O que a policy de SELECT entrega ao assinante
+    (lida em `pg_policies`):
+    - **só organização, qualquer membro, `viewer` inclusive:** `ai_agent_runs`, `agent_inbox_items`,
+      `crm_lead_reactivations`, `crm_lead_risk_states` (`bucket`, só rótulo), `calendar_appointments` (leitura);
+    - **por dono do lead** (`fn_can_view_lead`): `crm_leads` e `crm_lead_activities`;
+    - **por conversa:** `messages` (herda) e `conversations` (`fn_can_view_conversation`).
+
+    **(viii) Conteúdo das tabelas `ai_*`:**
+    - `ai_agent_runs.tool_calls` carrega **`text` do modelo (até 4000 caracteres por passo)** e `args`/`result` de cada
+      ferramenta (strings até 500), mascarando só `authorization`, `api_key`, `token`, `password` e `cpf`
+      (`lib/ai/runtime/serialize.ts`); `error_message` até 500. **Quem a povoa:** o dispatcher nativo (cron
+      `agent-dispatcher`, **agendado a cada minuto** em `docker/scheduler/entrypoint.sh`) e o teste de agente (dry run).
+      Um comentário em `inbound-turn.ts` diz que "motor nenhum vivo" a escreve (o motor atual grava em `llm_calls`).
+      **Se ela é povoada numa instalação real: NÃO MEDIDO.** No dado local: dev 13 linhas, 11 dry run, **0 com
+      `tool_calls`**; fresco, 0.
+    - `ai_router_decisions`: colunas estruturadas (`intent_name`, `confidence`, `outcome` enumerado, ids). `intent_name`
+      sai de `routed.intentName`; **não reli o classificador**.
+    - `ai_invocations`: **sem escritor** (já revogada na T3.0). Tem caminhos de blob (`prompt_blob_path`,
+      `response_blob_path`) e dois jsonb (`citations`, `error_payload`) cujo **conteúdo NÃO foi conferido**; como a
+      revogação já a tirou do alcance da sessão, o que sobra é linha antiga.
+
+    **(iv) A consulta da spec.** Ela **executa** nos dois bancos (dev: 5 atividades conversacionais, todas com origem;
+    fresco: 1, com origem). O controle do `NULL` que o review do #144 pediu está **provado com uma linha sintética
+    (desfeita no `rollback`):** um `ai_turn` sem `payload.conversation_id` e com job sem `conversation_id` dá
+    `tem_origem = NULL`; **com** o `coalesce` ele é contado (`sem_origem = 1`), **sem** ele some (`sem_origem = 0`,
+    `tem_origem_nulo = 1`). **A proporção real: NÃO MEDIDA.**
+
+    **O que continua NÃO MEDIDO, e quem fecha:**
+    1. **(iv) proporção de atividades sem origem** e **(v) resíduo de PII em `ai_chunks`**: precisam de uma instalação
+       real; quem tiver uma roda a consulta de `04-tarefas.md`, T3.2.
+    2. Se `ai_agent_runs` é povoada em instalação real (ver (viii)).
+    3. Se algum caminho limpa o payload de `case_reply_turn` e de `followup_turn` na anonimização (só o de
+       `approved_reply` é limpo, por `fn_reply_redact`).
+    4. O push: lido no código, **não disparado** (precisa de VAPID e de um assinante).
+    5. A RLS como assinante: lida em `pg_policies`, **sem JWT simulado**.
+
+    **Reproduzir (só leitura, num banco com o baseline):**
+    ```bash
+    docker exec -i <container-do-banco> psql -U postgres -d postgres -X -c \
+      "select tablename from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' order by 1;"
+    docker exec -i <container-do-banco> psql -U postgres -d postgres -X -c \
+      "select table_name, column_name, is_nullable from information_schema.columns
+        where table_schema='public' and table_name in ('lead_checkpoints','agent_cases','demanda_conversas')
+          and column_name='conversation_id';"
+    docker exec -i <container-do-banco> psql -U postgres -d postgres -X -c \
+      "select kind, k, count(*) from job_queue, lateral jsonb_object_keys(payload) k group by 1,2 order by 1,3 desc;"
+    ```
+
+    **Regra adotada para o que a decisão do dono não disse (instrução de Cauan em 2026-11-27, opção 2; a confirmar pelo
+    dono, como foi a Q10):** a atividade conversacional exige a visibilidade do **lead E** a da **conversa** (as duas
+    fechaduras). É monótona: só restringe mais do que a regra de lead de hoje, e **nunca abre o que hoje está fechado**,
+    então confirmar ou trocar depois não deixa ninguém com acesso que não tinha. Exemplo: atendente dono do lead que
+    **não** vê a conversa (é de outro setor) não vê a atividade; atendente que vê a conversa mas **não** é dono do lead
+    segue sem ver (como hoje); `manager` e `admin` veem. A alternativa descartada, só a fechadura da conversa, **abriria**
+    atividades de leads de outros donos.
+
+    **Onde mora o "desligado por padrão" (proposta, a confirmar na T4b):** dentro de `fn_can_view_conversation`, e
+    não nas policies. Com o interruptor desligado a função responde como hoje (`visibility_mode`, sem setor); ligado,
+    aplica o setor. Todas as policies novas chamam a função, então um único `if` liga e desliga tudo, sem recriar
+    policy. O valor vive em `organizations.settings` (sem coluna nova).
+
 ## 2. Decisão de design
 
 Dois mecanismos independentes, cada um com uma **função pura** testável sem banco ou DOM.
@@ -207,9 +545,12 @@ Dois mecanismos independentes, cada um com uma **função pura** testável sem b
     `useTasks`, `PropostasDeDado` — não a têm: o `agent` fora do horário pode clicar e recebe o 403
     `OUT_OF_WORK_HOURS` cru. **A contagem é por padrão de texto (`method: "POST"` etc.) e pode estar
     incompleta.** O servidor barra do mesmo jeito; o que falta é a UI avisar antes do clique.
-  - **Dicionário `es`:** faltam `sáb`, `a` e `e` em `lib/i18n/dicionario.ts` (`seg` e `dom` existem), então
-    a frase do horário em espanhol sai com esses termos em português. Antes de acrescentar `a` e `e`,
-    conferir se as chaves curtas não traduzem outra string igual.
+  - **Dicionário `es`:** `a` e `e` já existiam em `lib/i18n/dicionario.ts`; faltava só `sáb`, e a entrada
+    `"sáb": { es: "sáb" }` foi acrescentada (em espanhol a abreviação é a mesma, então a frase do
+    horário não muda — a chave faltante era só lacuna de cobertura). O que o vigia é
+    `lib/expediente/formatar.test.ts`, que coleta todo termo que o formatador manda traduzir e exige
+    entrada no dicionário; o guarda `i18n-espanhol-cobre-a-tela` só enxerga `t("literal")`, e os dias
+    saem de um array (`t(DIAS[d])`). Para conferir: `npx vitest run lib/expediente/formatar.test.ts`.
 - **Default = sem restrição** (`windows` vazio = 24/7). Uma instalação que atualiza pelo `update.sh`
   continua operando; o expediente só passa a valer quando o admin o configura (primeira impressão).
 - **Falha aberta:** config ausente, fuso inválido ou shape torto = sem expediente. Uma configuração
@@ -467,6 +808,25 @@ Dois mecanismos independentes, cada um com uma **função pura** testável sem b
      Não é alerta por mutação: o ruído fica limitado a 1 por organização/dia/processo. A prova de que
      o caminho marca continua sendo o e2e da T2c; o aviso cobre o que o e2e não vê, a falha em
      produção depois do deploy.
+  - **T2c — o que foi medido ao implementar o RF-10 (2026-11-24/25; o que NÃO foi provado está no fim).**
+    (1) **Lista de exclusão por nome** (constante única em `lib/audit/fora-do-expediente.ts`, com teste):
+    `authz.denied` e a família `auth.` (19 códigos) **não marcam** — decisão do dono.
+    `organization.switched` e `profile.updated` também ficam fora, por **decisão do dono** (2026-11-25, no PR #127; a lista nasceu da proposta do autor e o dono a aceitou). `security.mfa_desativada` e
+    `mfa.recovery_codes_regenerated` **marcam** de propósito. (2) **Rotas isentas do `agent` que
+    auditam:** só `attendants/availability` (`attendant.availability_changed`) e `notifications/push`
+    (`notification_prefs.changed`); `mark-read` não audita; `agent` nunca marca. (3) **Escritores diretos
+    em `api_audit_log` fora do `audit()`:** só `lib/ai/handoff/orchestrator.ts` (ação da IA, sem ator
+    humano), numa allowlist com motivo que só encolhe (`tests/unit/audit-so-um-escritor.test.ts`).
+    (4) **Defeito que só o e2e achou:** o cache do expediente do `audit()`, como `Map` de módulo, **não é
+    compartilhado** entre rota de API e Server Action no build de produção do Next (grafos de módulo
+    diferentes): o `PATCH /settings/expediente` descartava só a cópia da rota, e uma Server Action marcou
+    "fora" 0,7 s depois de o expediente virar "dentro". **Correção:** estado em `globalThis` por
+    `Symbol.for`. Causa raiz provada pela prova inversa (desfeita só essa correção, o mesmo e2e reprova).
+    Teste sem Next: `lib/expediente/cache-do-audit.instancias.test.ts` (`vi.resetModules`).
+    (5) O e2e muda o expediente pela **API do produto** (`PATCH /settings/expediente`, admin com TOTP),
+    nunca direto no banco, porque o cache de 30 s manteria o valor antigo. **Não provado:** Node 24 /
+    `--experimental-async-context-frame`; instância com mais de um processo (o cache é por processo,
+    TTL 30 s, e o `PATCH` só descarta o do processo que o atendeu).
   - **`void audit()` (125 chamadas): o que se sabe, o que NÃO foi medido e o que a T2c mede antes de
     depender disto (review do #87, item 2).** Fato lido no código, **não** medição: o corpo de
     `audit()` roda **de forma síncrona até o primeiro `await`**, dentro do contexto da requisição, mesmo
@@ -634,10 +994,12 @@ Dois mecanismos independentes, cada um com uma **função pura** testável sem b
   porque `create or replace` não troca a lista de argumentos. **Todos** os chamadores da assinatura
   antiga (5, §1) migram para a nova na mesma migration e a antiga é **removida** — deixá-la viva
   faria qualquer policy, função ou RPC esquecida ignorar o setor em silêncio (condição 2 da
-  aprovação). Como `drop function` falha se ainda houver dependente, um chamador esquecido aparece
-  como erro no `install` (`ON_ERROR_STOP=1`) em vez de vazar. O `update.sh` (sem `ON_ERROR_STOP`)
+  aprovação). O `drop function` falha se ainda houver uma **policy** dependente (aparece como erro no `install`,
+  `ON_ERROR_STOP=1`), mas **não** acusa uma função `plpgsql` que ainda chame a assinatura antiga
+  (medido, §1 achado F5): essas quem pega é o invariante da Condição 2, olhando `pg_proc.prosrc`. O `update.sh` (sem `ON_ERROR_STOP`)
   reaplica o baseline de cima para baixo, então o estado final é o do apêndice novo.
-- Regra proposta (ver §4.3): `viewer/manager/admin` e platform admin veem tudo; `agent` vê a conversa
+- Regra proposta (ver §4.3): `manager`/`admin` e platform admin veem tudo; **o `viewer` vê só os seus
+  departamentos (decisão C, 2026-11-25)**, e a conversa **sem setor** ele vê, como o `agent` (Q10); `agent` vê a conversa
   se **é o dono**, **ou** (`department_id` é nulo **ou** está entre os seus setores) **e** a regra de
   `visibility_mode` já existente a admite. As duas restrições **somam**; nenhuma substitui a outra.
 - **Realtime:** `postgres_changes` aplica a RLS de SELECT ao assinante, então a mudança de policy
@@ -655,6 +1017,24 @@ Dois mecanismos independentes, cada um com uma **função pura** testável sem b
   `INSERT`/`UPDATE`/`DELETE` de `messages` (§4.3). A alternativa recusada na versão anterior
   ("a issue pede só leitura") deixou de valer: o dono do produto decidiu o contrário e a medição
   confirmou um buraco real no `INSERT` de `messages`.
+
+### 2.3 Decisões do dono de 2026-11-25 (isolamento entre equipes)
+
+Regra do dono: **equipes distintas não veem as conversas umas das outras; só `admin` ou `manager` pode
+permitir.** Setores podem ter número de WhatsApp próprio, e cada um recebe e responde pelo número em que a
+mensagem chegou. Registrado por Sciuba na [#67](https://github.com/itConesul/CRMPI/issues/67), 2026-11-25.
+
+| | Decisão | O que muda | Onde |
+|---|---|---|---|
+| **A** | Quem vincula pessoas a departamentos: `admin` **e `manager`**. Criar, renomear e apagar departamento segue só do `admin` | RF-2. RLS de `department_members` escrita `manager`+ (**feito na T4a**, migration 0239); rota `PUT /departments/[id]/members` `manager`+ (T5) | T4a, T5 |
+| **B** | `agent` não passa conversa para outro departamento; só `manager`/`admin`. Vale também para atribuir a uma pessoa de fora do setor (o dono da conversa sempre a vê, Q5) | RF-15 (novo). `conversations/[id]/transfer` e a atribuição; a trava no banco é decisão da T4b | T5, T4b |
+| **C** | `viewer` vê só os departamentos dele; `admin` e `manager` veem tudo | RF-16 (novo); a regra de §2.2 e a função de §4.3 mudam. **Q10 (instrução de Cauan, confirmada pelo dono em 2026-11-27): todo `viewer` vê a conversa sem setor** | T4b |
+| **D** | A ficha e a linha do tempo do contato escondem conteúdo de conversa de outro departamento, **antes** de o isolamento ser ligado para clientes | RF-17 (novo). Revê o risco aceito da Q6 e **amplia a T3** (`crm_lead_activities`, Customer 360, #80) | T3, T4b |
+
+**Consequências já decididas:** número de WhatsApp por departamento é a [#135](https://github.com/itConesul/CRMPI/issues/135),
+fora da #67; e o **MCP** (achado F1 do #134): manter o token lendo a empresa toda por padrão **não atende à regra** —
+o token passa a ter departamento, e o acesso à empresa inteira só por escolha explícita de `admin` ou `manager`. Precisa
+de spec própria (§1, achado F1).
 
 ### Alternativas recusadas
 | Alternativa | Por que não |
@@ -694,7 +1074,9 @@ nunca do body):
 | `GET/POST` | `/departments` | leitura `agent`+, escrita `admin` | `Idempotency-Key` no POST |
 | `PATCH/DELETE` | `/departments/[id]` | `admin` | `DELETE` com conversas no setor responde **`409 department_not_empty`** com `details: { conversation_count }` (N1); sem conversas, apaga. Nunca apaga nem desvincula conversa |
 | `POST` | `/departments/[id]/reassign` | `admin` | Corpo `{ to_department_id: uuid }` (outro setor da **mesma** organização) ou `{ sem_setor: true }` — a volta a "sem setor" é um ato **explícito**. Audita `department.conversations_reassigned` com a contagem |
-| `PUT` | `/departments/[id]/members` | `admin` | Substitui a lista de operadores do setor |
+| `PUT` | `/departments/[id]/members` | `manager`+ (`admin` e `manager`; decisão A) | Substitui a lista de operadores do setor. Corpo `{ user_ids: uuid[] }` (até 500; lista vazia esvazia); quem não é membro ativo → 422 com `details.user_ids`, sem escrever. Audita `department.members_changed` só quando muda |
+| `GET` | `/departments/[id]/members` | `manager`+ | Acrescentada na T5b (desenho, para a tela da T6): `[{ user_id, created_at }]`, só membros ativos |
+| `GET` e `PATCH` | `/settings/department-isolation` | só `admin` | T5d (RF-18). Corpo do `PATCH`: `{ enabled: boolean }`. Merge não destrutivo no `settings`; audita `department_isolation.changed` com antes e depois, só quando muda. 500 com frase fixa |
 
 **Tela:** faixa no shell do app + página informativa `/app/fora-de-expediente` (RF-5), com a janela da
 empresa, o horário de reabertura e o botão de sair. Configuração em **Configurações › Atendimento**: seção "Expediente" e seção "Departamentos".
@@ -803,11 +1185,17 @@ create index if not exists idx_conversations_department
   membro ativo.
 - `updated_at` de `departments` usa o `fn_set_updated_at()` do repo (trigger no apêndice).
 - RLS por comando (nunca `FOR ALL`), por `fn_user_org_ids()`: `SELECT` para membros da org;
-  `INSERT/UPDATE/DELETE` só `admin` (`fn_role_at_least(organization_id,'admin')`). Nome da policy no
+  `INSERT/UPDATE/DELETE` em `departments` só `admin` (`fn_role_at_least(organization_id,'admin')`); em
+  `department_members`, `manager` ou acima (`'manager'`; **decisão A, 2026-11-25**). Nome da policy no
   padrão `tenant_isolation_<tabela>_<comando>` quando houver aderência; senão o padrão por comando
   já usado em `attendant_availability`.
 
 ### 4.3 RLS de leitura (a mudança de maior risco)
+
+> **Superada em um ponto (decisão C, 2026-11-25).** A função abaixo é a PROPOSTA de 2026-11-17 e dá ao
+> `viewer` visão total (`in ('viewer','manager','admin') then true`). O `viewer` passa a ver só os seus
+> departamentos; a T4b reescreve esse ramo: o `viewer` vê a conversa se `department_id` é nulo **ou** está entre os
+> seus departamentos (Q10: a conversa sem setor é visível a todo `viewer`; **confirmada pelo dono em 2026-11-27**).
 ```sql
 create or replace function public.fn_can_view_conversation(
   p_org uuid, p_assigned_to_user_id uuid, p_department_id uuid
@@ -842,11 +1230,14 @@ As **duas origens** de `EXECUTE` são revogadas (A: `anon` direto; B: `PUBLIC`),
    `tenant_isolation_ai_reply_drafts_all` e `fn_reply_action`. Onde a função só tem
    `organization_id`/`assigned_to_user_id` à mão, ela passa a ler `department_id` da própria
    conversa (T3 decide chamador a chamador);
-2. `drop function if exists public.fn_can_view_conversation(uuid, uuid);` ao fim do apêndice. Se algum
-   dependente ficou para trás o `drop` falha no `install` (`ON_ERROR_STOP=1`) e o problema aparece
-   antes de chegar a um self-hoster;
+2. `drop function if exists public.fn_can_view_conversation(uuid, uuid);` ao fim do apêndice. Se uma
+   **policy** ficou para trás o `drop` falha no `install` (`ON_ERROR_STOP=1`) e o problema aparece
+   antes de chegar a um self-hoster. Uma função `plpgsql` esquecida **não** é acusada (§1, achado F5): é o
+   item 3 que a pega;
 3. um **teste de invariante por consulta ao catálogo** garante que nenhuma policy, função nem trigger
-   referencia a assinatura antiga, e que cada chamador respeita o setor (um caso por chamador):
+   referencia a assinatura antiga (**`pg_depend` para as policies e `pg_proc.prosrc` para as funções
+   `plpgsql`, que não registram dependência, reconhecendo a chamada de 2 argumentos**: uma consulta só pelo
+   nome ficaria sempre vermelha, porque as funções recriadas ainda citam o nome; F5), e que cada chamador respeita o setor (um caso por chamador):
    `tests/invariants/fn-can-view-conversation-chamadores.test.ts`.
 
 **`update.sh` e o `drop function` (cuidado do review, 2026-11-17).** O `baseline.sql` é um dump seguido

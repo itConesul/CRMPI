@@ -2,14 +2,16 @@ import type pg from "pg";
 
 import { buildLeadActivityRow, type ActivityEvidence } from "@/lib/leads/activity-emitter";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
-import type { ActivityType } from "@/lib/leads/activity-vocabulary";
+import type { TipoEConversa } from "@/lib/leads/activity-vocabulary";
+import { logger } from "@/lib/logger";
 
-export interface AgentActivityInput {
+export type AgentActivityInput = TipoEConversa & DadosDaAtividadeDoAgente;
+
+interface DadosDaAtividadeDoAgente {
   pool: pg.Pool;
   organizationId: string;
   /** No harness, "lead" é o CONTATO (inbound-turn: leadId = job.contact_id). */
   contactId: string;
-  type: ActivityType;
   reason: string;
   /** O QUE ORIGINOU (um ponteiro), não confundir com evidence. */
   sourceModule: string;
@@ -23,6 +25,42 @@ export interface AgentActivityInput {
 export type AgentActivityResult =
   | { routed: true; leadId: string }
   | { routed: false; reason: "no_open_lead" | "ambiguous_open_leads" };
+
+/**
+ * O `registraFalhaDeAtividade` do motor: mesmo evento (`crm.activity_write_failed`), por `pg.Pool` em vez do client do
+ * Supabase. Vai o tipo e o módulo, nunca o texto da atividade. Não lança: quem sobe é o erro do insert.
+ */
+async function contarFalhaDeAtividade(
+  pool: pg.Pool,
+  organizationId: string,
+  leadId: string,
+  tipo: string,
+  origem: string,
+  erro: unknown,
+): Promise<void> {
+  try {
+    await pool.query(
+      `select public.emit_event('crm.activity_write_failed', 'crm_lead', $1, $2::jsonb, $3::jsonb, $4)`,
+      [
+        leadId,
+        JSON.stringify({
+          activity_type: tipo,
+          origem,
+          erro: erro instanceof Error ? erro.message.slice(0, 200) : "erro desconhecido",
+        }),
+        JSON.stringify({ severity: "warn" }),
+        organizationId,
+      ],
+    );
+  } catch (falhaDoAviso) {
+    logger.error("[activity] perdi o rastro E o aviso", {
+      lead: leadId,
+      tipo,
+      origem,
+      aviso: falhaDoAviso instanceof Error ? falhaDoAviso.message.slice(0, 200) : "erro desconhecido",
+    });
+  }
+}
 
 /**
  * O motor do agente escrevendo no barramento da vida do lead.
@@ -78,7 +116,8 @@ export async function emitAgentActivityForContact(
     organizationId,
     leadId: alvo.leadId,
     contactId,
-    type: input.type,
+    // O par vai junto: separar `type` de `conversationId` perderia a união que o compilador confere.
+    ...({ type: input.type, conversationId: input.conversationId } as TipoEConversa),
     sourceModule: input.sourceModule,
     sourceId: input.sourceId ?? null,
     actor: input.agentId
@@ -91,11 +130,11 @@ export async function emitAgentActivityForContact(
     payload: input.payload ?? {},
   });
 
-  await pool.query(
+  const inserir = () => pool.query(
     `insert into crm_lead_activities
        (organization_id, lead_id, contact_id, type, source_module, source_id,
-        actor_kind, actor_agent_id, performed_by_user_id, reason, evidence, payload)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        actor_kind, actor_agent_id, performed_by_user_id, reason, evidence, payload, conversation_id)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
     [
       row.organization_id,
       row.lead_id,
@@ -109,8 +148,16 @@ export async function emitAgentActivityForContact(
       row.reason,
       row.evidence ? JSON.stringify(row.evidence) : null,
       JSON.stringify(row.payload),
+      row.conversation_id,
     ],
   );
+
+  try {
+    await inserir();
+  } catch (err) {
+    await contarFalhaDeAtividade(pool, organizationId, alvo.leadId, input.type, input.sourceModule, err);
+    throw err;
+  }
 
   return { routed: true, leadId: alvo.leadId };
 }

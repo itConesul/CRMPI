@@ -25,6 +25,9 @@ export function useMergeContacts() {
       // isso a invalidação é ampla. Invalidar só `contacts` deixaria o Inbox
       // aberto ao lado mostrando uma conversa pendurada no perdedor.
       qc.invalidateQueries({ queryKey: ["contacts"] });
+      // A empresa mostra a contagem e a lista dos contatos dela (#171).
+      qc.invalidateQueries({ queryKey: ["company"] });
+      qc.invalidateQueries({ queryKey: ["companies"] });
       qc.invalidateQueries({ queryKey: ["contact", vars.primary_contact_id] });
       for (const id of vars.secondary_contact_ids) {
         qc.invalidateQueries({ queryKey: ["contact", id] });

@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Expediente da empresa: o gate do agent",
-    "subtitle": "Fora do horário o agent consulta e o servidor recusa a ação — T9a do #67 (o gate; departamentos entram na T9b)",
+    "subtitle": "Fora do horário o agent consulta e o servidor recusa a ação — T9a do #67 (o gate; departamentos: a estrutura entrou na T4a, a regra vem na T4b)",
     "output": "expediente-e-setor.html",
     "quality_profile": "standard"
   },
@@ -21,7 +21,7 @@
       "col": 0,
       "type": "ui",
       "label": "Admin define o expediente",
-      "sublabel": "hoje só pela API; a tela de configuração é a T6"
+      "sublabel": "pela seção Expediente de Configurações › Atendimento (T6) ou pela API"
     },
     {
       "id": "agent",
@@ -112,6 +112,22 @@
       "sublabel": "grava o expediente anterior e o novo; a tentativa barrada NÃO grava linha"
     },
     {
+      "id": "marca",
+      "lane": "servidor",
+      "col": 6,
+      "type": "service",
+      "label": "audit(): marca fora_do_expediente",
+      "sublabel": "T2c, RF-10: ator humano + método de escrita + fora do horário + admin/manager; suporte e platform admin marcam; falha só perde o campo"
+    },
+    {
+      "id": "cacheaudit",
+      "lane": "dados",
+      "col": 5,
+      "type": "database",
+      "label": "cache do expediente do audit()",
+      "sublabel": "30 s por organização, UM por processo (globalThis); só do audit(), o gate e a distribuição leem direto (#110)"
+    },
+    {
       "id": "redis",
       "lane": "dados",
       "col": 6,
@@ -182,9 +198,226 @@
       "type": "service",
       "label": "Handoff e fila do MCP",
       "sublabel": "lib/mcp/tools/handoff.ts e lib/routing/queue.ts, client admin do MCP"
-    }
+    },
+    {
+      "id": "departamentos",
+      "lane": "dados",
+      "col": 8,
+      "type": "database",
+      "label": "departments",
+      "sublabel": "T4a (migration 0239): setor por organização; nome único sem caixa; RLS por comando, escrita só admin; rotas de cadastro na T5a (GET, POST, PATCH e DELETE em /departments); ainda sem tela (T6)"
+    },
+    {
+      "id": "rotasdepto",
+      "lane": "servidor",
+      "col": 8,
+      "type": "service",
+      "label": "/departments (T5a, T5c-1)",
+      "sublabel": "GET agent+; POST, PATCH e DELETE só admin, com client de sessão (a RLS vale) e a organização da sessão; DELETE recusa setor com conversas (409 department_not_empty); POST /[id]/reassign move as conversas do setor (admin)"
+    },
+    {
+      "id": "regrab",
+      "lane": "servidor",
+      "col": 9,
+      "type": "service",
+      "label": "Regra B no transfer (T5c-2)",
+      "sublabel": "agent só transfere para membro do setor da conversa ou para manager/admin; manager e admin transferem para qualquer um; sem setor e interruptor desligado liberam; falha fechada; a trava no banco é da T4b"
+    },
+    {
+      "id": "rotainterruptor",
+      "lane": "servidor",
+      "col": 10,
+      "type": "service",
+      "label": "/settings/department-isolation (T5d)",
+      "sublabel": "GET e PATCH, só admin: o escritor do interruptor do isolamento por setor; merge não destrutivo no settings, client admin, e nada é gravado nem auditado se o valor já é o do banco"
+    },
+    {
+      "id": "vinculos",
+      "lane": "dados",
+      "col": 9,
+      "type": "database",
+      "label": "department_members",
+      "sublabel": "T4a: operador ↔ setor; o setor e o operador têm de ser da MESMA organização (FK composta); escrita `manager` ou acima (decisão A)"
+    },
+    {
+      "id": "membros",
+      "lane": "dados",
+      "col": 10,
+      "type": "database",
+      "label": "user_organizations",
+      "sublabel": "já existia: quem é membro de qual organização; alvo da FK do vínculo"
+    },
+    {
+      "id": "convsetor",
+      "lane": "dados",
+      "col": 11,
+      "type": "database",
+      "label": "conversations.department_id",
+      "sublabel": "T4a: nulo = sem setor; nenhuma conversa existente muda; NENHUMA policy lê esta coluna ainda (T4b, depois da T3)"
+    },
+    {
+      "id": "telaconfig",
+      "lane": "humano",
+      "col": 6,
+      "type": "ui",
+      "label": "Seção Expediente em Configurações › Atendimento",
+      "sublabel": "o admin monta janelas por dia e o fuso, salva, e vê se está dentro ou fora e quantas ações foram barradas hoje; o manager só lê (T6)"
+    },
+    {
+      "id": "visregra",
+      "lane": "servidor",
+      "col": 12,
+      "type": "service",
+      "label": "lib/visibilidade: regra.ts e filtros.ts",
+      "sublabel": "T3.4: podeVerConversa, podeVerLead e regraEfetiva (puras) e as traduções para filtro PostgREST e fragmento SQL; chamadas em produção: o push (#120), o transfer (T5c-2) e, desde a T3.5, a rota de resposta de caso (reply); as demais rotas de pessoa seguem na lista de exceções da varredura"
+    },
+    {
+      "id": "viscarregar",
+      "lane": "servidor",
+      "col": 13,
+      "type": "service",
+      "label": "lib/visibilidade: carregar.ts",
+      "sublabel": "carregarContexto, carregarAtor e carregarAtores (em lote); o client chega por parâmetro e a falha FECHA: lança, nunca devolve sem restrição"
+    },
+    {
+      "id": "fnsql",
+      "lane": "dados",
+      "col": 12,
+      "type": "database",
+      "label": "fn_can_view_conversation / fn_can_view_lead",
+      "sublabel": "a fonte da verdade da regra; hoje com 2 argumentos e sem setor (a T4b a reescreve); o service_role a chama e recebe false para tudo"
+    },
+    {
+      "id": "visvarredura",
+      "lane": "servidor",
+      "col": 14,
+      "type": "service",
+      "label": "varredura de AST (visibilidade-varredura)",
+      "sublabel": "reprova arquivo que lê tabela protegida com client admin ou pg sem passar pela função; lista de exceções por categoria: a dívida (pessoa, mcp, indeterminado) tem teto que só desce; a categoria classificada (T3.5) é permanente, por arquivo, e exige a propriedade, o teste que a prova e as leituras fixas"
+    },
+    {
+      "id": "rotareply",
+      "lane": "servidor",
+      "col": 16,
+      "type": "service",
+      "label": "POST /ai/cases/[id]/reply (T3.5)",
+      "sublabel": "lê o caso com pg, que ignora a RLS, e a resposta envia mensagem ao lead; o filtro de visibilidade entra na própria consulta, o caso escondido é 404 sem efeito, e falha ao carregar o ator é 500 (nunca consulta sem filtro)"
+    },
+    {
+      "id": "pushhandler",
+      "lane": "servidor",
+      "col": 15,
+      "type": "service",
+      "label": "webPushInboundHandler",
+      "sublabel": "#120: consome message.received, user.mentioned e lead.*; decide QUEM recebe antes de montar o payload; sem destinatário nem lê o contato"
+    },
+    {
+      "id": "pushdest",
+      "lane": "servidor",
+      "col": 16,
+      "type": "service",
+      "label": "lib/notifications/destinatarios.ts",
+      "sublabel": "decide quem recebe pela regra de visibilidade da T3.4: membro ATIVO que vê a conversa (e, na menção, agent ou acima); uma leitura de conversa, contexto e atores em lote; falha fechada com o motivo no log, sem texto"
+    },
+    {
+      "id": "pushsubs",
+      "lane": "dados",
+      "col": 15,
+      "type": "database",
+      "label": "push_subscriptions",
+      "sublabel": "uma inscrição por aparelho; a RLS é por usuário, então só o service_role apaga a de outro membro"
+    },
+    {
+      "id": "pushrevogar",
+      "lane": "servidor",
+      "col": 17,
+      "type": "service",
+      "label": "POST /team/[user_id]/revoke",
+      "sublabel": "apaga as inscrições do membro na organização com o client ADMIN (a sessão apagaria 0 linhas sem erro)"
+    },
+    {
+      "id": "emissoresconversa",
+      "lane": "servidor",
+      "col": 11,
+      "type": "service",
+      "label": "Os seis emissores conversacionais",
+      "sublabel": "T3.3: passagem (motor e CRM), volta ao automático, troca de comando, turno da IA e retorno agendado pela IA; o tipo não compila sem a conversa (menos followup_scheduled)"
+    },
+    {
+      "id": "atividades",
+      "lane": "dados",
+      "col": 13,
+      "type": "database",
+      "label": "crm_lead_activities.conversation_id",
+      "sublabel": "T3.3: de qual conversa a linha veio; nulo = sem origem. Retorno do CRM não tem conversa e leva source_id = id do lead"
+    },
+    {
+      "id": "falhaatividade",
+      "lane": "dados",
+      "col": 14,
+      "type": "database",
+      "label": "event_log · crm.activity_write_failed",
+      "sublabel": "a linha da timeline que não foi gravada: tipo e origem, sem o texto"
+    },
+    {
+      "id": "emissoresaviso",
+      "lane": "servidor",
+      "col": 10,
+      "type": "service",
+      "label": "Os emissores de aviso de conversa",
+      "sublabel": "T3.3b: cinco kinds sempre de conversa (routing_unassigned, capabilities_missing, message_send_stuck, snooze_expired, promise_unfulfilled) não compilam sem conversationId; handoff e job_dead são mistos e ficam sob teste e a varredura de AST"
+    },
+    {
+      "id": "fnroteamento",
+      "lane": "servidor",
+      "col": 9,
+      "type": "service",
+      "label": "fn_routing_unassigned_notice",
+      "sublabel": "T3.3b (0251): o único emissor de aviso de conversa em SQL; grava a conversa no insert e no conflito; só service_role executa"
+    },
+    {
+      "id": "avisosconversa",
+      "lane": "dados",
+      "col": 16,
+      "type": "database",
+      "label": "agent_inbox_items.conversation_id",
+      "sublabel": "T3.3b: de qual conversa o aviso veio; nulo = sem origem (handoff por contato, avisos da organização). NENHUMA policy a lê ainda (T4b)"
+    },
+    { "id": "rotamembros", "lane": "servidor", "col": 9, "type": "service", "label": "GET e PUT /departments/[id]/members (T5b): manager+, lista inteira, só membros ativos" },
+    { "id": "secaodepartamentos", "lane": "servidor", "col": 10, "type": "service", "label": "Seção Departamentos em Configurações › Atendimento (T6): admin cadastra e move; manager define pessoas" },
+    {"id":"tokenalcance","lane":"dados","col":15,"type":"database","label":"api_tokens.department_scope e api_token_departments","sublabel":"T3.6: o alcance do token; só o servidor escreve, por fn_criar_api_token (migration 0252)"},
+    {"id":"rotatokens","lane":"servidor","col":15,"type":"service","label":"/settings/api-tokens","sublabel":"T3.6: admin cria o token com alcance por departamento; audit token.created; a tela de API tokens exige escolher o alcance (T7)"},
+    {"id":"mcpalcance","lane":"servidor","col":16,"type":"service","label":"MCP: ator token e visibilidade-das-ferramentas","sublabel":"T3.6: o ator sai da linha do token; as ferramentas filtram na consulta ou guardam antes do efeito"},
+    {"id":"rlsderivadas","lane":"dados","col":17,"type":"database","label":"RLS das tabelas ligadas à conversa","sublabel":"T4b (migrations 0253 a 0257): fn_can_view_conversation com departamento; políticas restritivas nas derivadas; fila só do servidor"},
+    {"id":"rotassessaoprimeiro","lane":"servidor","col":17,"type":"service","label":"Central de avisos e demandas (rotas)","sublabel":"T4b: provam pela sessão o que a pessoa vê antes de escrever com o client admin"},
+    {"id":"telainterruptor","lane":"humano","col":18,"type":"service","label":"Interruptor do isolamento na tela","sublabel":"T6b: só admin; confirma e mostra quantos tokens ficam restritos"}
   ],
   "edges": [
+    { "id": "v1", "from": "viscarregar", "to": "orgs", "label": "lê settings.visibility_mode e settings.department_isolation.enabled (ausente = desligado)" },
+    { "id": "v2", "from": "viscarregar", "to": "vinculos", "label": "os setores do ator, em lote: uma consulta por tabela, não uma por destinatário" },
+    { "id": "v3", "from": "viscarregar", "to": "membros", "label": "o papel de cada destinatário, só de membro ativo (revoked_at is null)" },
+    { "id": "v4", "from": "viscarregar", "to": "visregra", "label": "entrega o ator e o contexto; a regra decide" },
+    { "id": "v5", "from": "fnsql", "to": "visregra", "label": "paridade: o invariante roda a mesma matriz nos dois lados e fica vermelho se divergirem" },
+    { "id": "v6", "from": "visregra", "to": "convsetor", "label": "lê departamento da conversa para decidir; com o interruptor desligado o setor é ignorado" },
+    { "id": "v7", "from": "visvarredura", "to": "visregra", "label": "acusa leitura de tabela protegida que não passa pelos renderizadores" },
+    { "id": "p1", "from": "pushhandler", "to": "pushdest", "label": "message.received e user.mentioned: quem recebe se decide aqui, e nenhuma função de envio aceita só a organização" },
+    { "id": "p2", "from": "pushdest", "to": "membros", "label": "só vínculo com revoked_at nulo, com o papel; quem não está na lista não recebe" },
+    { "id": "p6", "from": "pushdest", "to": "viscarregar", "label": "contexto da organização e atores em lote (carregarContexto, carregarAtores); a leitura lança e o push fecha" },
+    { "id": "p7", "from": "pushdest", "to": "visregra", "label": "podeVerConversa: a MESMA decisão de fn_can_view_conversation; o push não inventa regra" },
+    { "id": "p3", "from": "pushdest", "to": "pushsubs", "label": "lê as inscrições da organização, uma consulta por evento" },
+    { "id": "p4", "from": "pushrevogar", "to": "pushsubs", "label": "apaga as do membro revogado; o filtro de membro ativo continua sendo a fonte da verdade" },
+    { "id": "r1", "from": "rotareply", "to": "viscarregar", "label": "carregarAtor e carregarContexto com o client de sessão; a leitura lança e a rota responde 500" },
+    { "id": "r2", "from": "rotareply", "to": "visregra", "label": "regraEfetiva + fragmentoSql: o filtro vai dentro da consulta do caso, a mesma regra de fn_can_view_conversation" },
+    { "id": "p5", "from": "pushrevogar", "to": "membros", "label": "grava revoked_at, que é o que o destinatário lê" },
+    { "id": "t1", "from": "emissoresconversa", "to": "atividades", "label": "toda linha nova dos oito tipos grava a conversa (o caminho do CRM não tem uma)" },
+    { "id": "t2", "from": "atividades", "to": "convsetor", "label": "FK composta com organization_id, on delete set null: é por aqui que a T4b chega ao setor (hoje nada lê)" },
+    { "id": "t3", "from": "emissoresconversa", "to": "falhaatividade", "label": "insert recusado: a operação segue e a perda é contada" },
+    { "id": "e24", "from": "proxy", "to": "marca", "label": "o método carimbado, lido na PRIMEIRA instrução do audit() (também nas 125 chamadas void audit)" },
+    { "id": "e25", "from": "marca", "to": "cacheaudit", "label": "o expediente por organização, TTL de 30 s" },
+    { "id": "e26", "from": "cacheaudit", "to": "carregar", "label": "no miss, a mesma função de leitura do gate; o carregador não ganha cache" },
+    { "id": "e27", "from": "pura", "to": "marca", "label": "expedienteBarra decide foraDoExpediente e bypassAuditado; o audit() não recalcula" },
+    { "id": "e28", "from": "marca", "to": "audit", "label": "metadata.fora_do_expediente na linha da mutação; não nasce linha nova" },
+    { "id": "e29", "from": "patch", "to": "cacheaudit", "label": "descarta a entrada da organização (vale para rotas e Server Actions do mesmo processo)" },
     { "id": "e1", "from": "admin", "to": "patch", "label": "grava o horário e o fuso" },
     { "id": "e2", "from": "patch", "to": "orgs", "label": "merge não destrutivo: preserva routing, branding, security" },
     { "id": "e3", "from": "patch", "to": "audit", "label": "audit só quando gravou, com previous e new" },
@@ -207,14 +440,55 @@
     { "id": "e20", "from": "eligibles", "to": "carregar", "label": "lido uma vez por chamada, só aplicado ao agent" },
     { "id": "e21", "from": "get", "to": "pura", "label": "descreverExpediente chama dentroDoExpediente e proximaAbertura" },
     { "id": "e22", "from": "resp403", "to": "agent", "label": "o agent vê o motivo e a hora em que o expediente abre" },
-    { "id": "e23", "from": "get", "to": "leitor", "label": "barrados_hoje só para admin e manager; agent e viewer recebem null sem ida ao Redis" }
+    { "id": "e23", "from": "get", "to": "leitor", "label": "barrados_hoje só para admin e manager; agent e viewer recebem null sem ida ao Redis" },
+    { "id": "e40", "from": "vinculos", "to": "departamentos", "label": "FK composta: o setor é da mesma organização do vínculo; apagar o setor leva só os vínculos" },
+    { "id": "e41", "from": "convsetor", "to": "departamentos", "label": "FK composta NO ACTION: apagar setor com conversas falha (23503); nunca apaga nem desvincula conversa" },
+    { "id": "e42", "from": "membros", "to": "vinculos", "label": "FK composta: o operador tem de ser MEMBRO da organização do setor, e não só existir em auth.users" },
+    { "id": "e60", "from": "rotasdepto", "to": "departamentos", "label": "cadastra, renomeia e apaga o setor; nome único sem caixa vira 409 department_name_taken" },
+    { "id": "e61", "from": "rotasdepto", "to": "convsetor", "label": "antes de apagar conta as conversas do setor: com alguma, 409 department_not_empty e nada é apagado" },
+    { "id": "e63", "from": "rotasdepto", "to": "convsetor", "label": "reassign: move TODAS as conversas do setor para outro setor, ou para sem setor, por ato explícito do admin; é o passo que antecede o DELETE (N1)" },
+    { "id": "e64", "from": "regrab", "to": "convsetor", "label": "lê o setor da conversa que o agent quer transferir (client de sessão: a RLS vale)" },
+    { "id": "e65", "from": "regrab", "to": "vinculos", "label": "lê os setores de quem vai receber a conversa; destino sem setor está fora do setor" },
+    { "id": "e66", "from": "regrab", "to": "viscarregar", "label": "reusa carregarContexto (o interruptor de setor) e carregarAtores, em vez de ler os mesmos dados de novo" },
+    { "id": "e67", "from": "rotainterruptor", "to": "orgs", "label": "escreve settings.department_isolation.enabled, preservando as outras chaves do settings" },
+    { "id": "e73", "from": "rotainterruptor", "to": "viscarregar", "label": "é o escritor da chave que carregarContexto lê: sem ele o isolamento por setor nunca entra em vigor" },
+    { "id": "e74", "from": "rotainterruptor", "to": "audit", "label": "department_isolation.changed, com o valor antes e depois" },
+    { "id": "e62", "from": "rotasdepto", "to": "audit", "label": "department.created, .updated, .deleted e .conversations_reassigned (com a contagem), com o id do setor" },
+    { "id": "e50", "from": "admin", "to": "telaconfig", "label": "abre a seção e monta o horário na tela, sem tocar na API" },
+    { "id": "e51", "from": "telaconfig", "to": "patch", "label": "salva: PATCH /settings/expediente, só admin; a tela recusa fuso inexistente e início = fim antes de enviar" },
+    { "id": "e52", "from": "hook", "to": "telaconfig", "label": "o estado agora (dentro ou fora, quando abre) e barrados_hoje vêm do servidor, pela mesma leitura da faixa" },
+    { "id": "e68", "from": "emissoresaviso", "to": "avisosconversa", "label": "toda linha nova de um kind de conversa grava a conversa; null grava e avisa em log (inbox.aviso_sem_conversa)" },
+    { "id": "e69", "from": "fnroteamento", "to": "avisosconversa", "label": "o aviso de conversa sem responsável grava a conversa, e o conflito cura a coluna" },
+    { "id": "e70", "from": "routingworker", "to": "fnroteamento", "label": "RPC com o client admin: abre o aviso quando nenhum responsável é elegível" },
+    { "id": "e71", "from": "avisosconversa", "to": "convsetor", "label": "FK composta com organization_id, on delete set null: é por aqui que a T4b chega ao setor (hoje nada lê)" },
+    { "id": "e72", "from": "avisosconversa", "to": "fnsql", "label": "consumidor declarado: a policy da T4b lerá esta coluna pela regra de visibilidade; o aviso sem conversa vai só a manager+" },
+    { "id": "e57", "from": "rotamembros", "to": "vinculos", "label": "substitui a lista" },
+    { "id": "e75", "from": "secaodepartamentos", "to": "rotamembros", "label": "lê e substitui as pessoas do setor" },
+    { "id": "e76", "from": "secaodepartamentos", "to": "departamentos", "label": "cadastra pela API e conta as conversas de cada setor" },
+    { "id": "e58", "from": "rotamembros", "to": "departamentos", "label": "exige o setor da organização" },
+    { "id": "e59", "from": "pushrevogar", "to": "vinculos", "label": "revogar apaga os vínculos (T5b)" },
+    {"id":"e77","from":"rotatokens","to":"tokenalcance","label":"cria o token e os vínculos"},
+    {"id":"e78","from":"tokenalcance","to":"mcpalcance","label":"dá o alcance do ator"},
+    {"id":"e79","from":"tokenalcance","to":"departamentos","label":"vincula o token a setores"},
+    {"id":"e80","from":"mcpalcance","to":"visregra","label":"decide com a mesma regra"},
+    {"id":"e81","from":"mcpalcance","to":"viscarregar","label":"lê o interruptor da organização"},
+    {"id":"e82","from":"rlsderivadas","to":"departamentos","label":"lê o departamento da pessoa"},
+    {"id":"e83","from":"rotassessaoprimeiro","to":"rlsderivadas","label":"consulta pela sessão"},
+    {"id":"e84","from":"rotainterruptor","to":"rlsderivadas","label":"liga a regra de setor"},
+    {"id":"e85","from":"rlsderivadas","to":"visregra","label":"espelhada no TypeScript"},
+    {"id":"e86","from":"telainterruptor","to":"rotainterruptor","label":"liga e desliga"},
+    {"id":"e87","from":"telainterruptor","to":"secaodepartamentos","label":"mora na seção"}
   ],
   "cards": [
     {
       "dot": "rose",
       "title": "O que NÃO está ligado, e é decisão ou entrega futura, não esquecimento",
       "items": [
-        "não existe aresta gate → audit(): o bypass auditado de admin e manager (RF-10) NÃO está neste PR; vem na T2c, com o audit() decidindo a marca (a spec do mecanismo, #87, já foi mergeada e o dono a aceitou em 2026-11-23)",
+        "lib/visibilidade/ tem chamadores de produção: o push (#120), o transfer (T5c-2), as rotas de resposta de caso e de leitura do admin (T3.4 e T3.5), o MCP por alcance do token (T3.6) e as rotas da Central de avisos e das demandas (T4b, PR 3). A varredura de AST segue vigiando leitura de tabela protegida fora dos renderizadores, e o teto das exceções indeterminadas só desce",
+        "crm_lead_activities.conversation_id é lida pela policy da T4b (migration 0254): atividade de conversa exige a visibilidade do lead E da conversa; sem origem, só manager ou acima. followup_scheduled tem duas populações, separadas por source_id, e a regra não decide só pelo tipo. A inserção continua livre (a leitura é que é restrita)",
+        "o push (#120) decide pela visibilidade da conversa, e o viewer RECEBE o de mensagem porque a regra de hoje o deixa ver (RF-6: não é decisão do push). Ainda não há prova de entrega a aparelho nem o e2e com receiver HTTPS (CA-6)",
+        "departments e department_members são lidos por fn_can_view_conversation (migration 0253) quando o interruptor settings.department_isolation.enabled está ligado, e por fn_guard_assignee_department (regra B, 0255). Os setores se gerenciam em Configurações › Atendimento › Departamentos, onde o admin também liga o interruptor. O interruptor vem desligado de fábrica, e desligado nenhuma policy lê o setor",
+        "não existe aresta gate → audit(), de propósito: a marca do RF-10 (admin e manager fora do expediente) é decidida DENTRO do audit() (T2c), na linha da mutação, e não por quem barra; a tentativa barrada não grava linha",
         "não existe aresta do gate para cron/* nem webhooks/*: a mensagem do cliente recebida fora do horário entra na fila normalmente (RF-11) e o cron autentica por segredo (RNF-1); uma varredura de AST vigia isso",
         "o aviso ao lead (lib/ai/handoff/aviso-ao-lead.ts) e a ferramenta MCP de escalação NÃO respeitam o expediente: ficam para a #73 (PRD-07), por decisão do dono do produto",
         "não existe aresta contador → audit: a tentativa barrada é contada, não registrada, para retry e polling não inflarem o api_audit_log como as rodadas de cron vazias já inflaram",
@@ -226,6 +500,8 @@
       "title": "Invariantes e limites que a forma não mostra",
       "items": [
         "fail-closed no gate, fail-open na leitura: toda escrita de agent é barrada fora do expediente por padrão e a rota só escapa declarando isenção com motivo; mas expediente ausente, torto ou ilegível NUNCA tranca a equipe",
+        "o cache do expediente do audit() é UM por processo, guardado em globalThis: rotas de API e Server Actions ficam em grafos de módulos diferentes no Next, e com um Map no módulo o PATCH descartava só o cache da rota (medido no e2e: a Server Action 0,7 s depois ainda marcava 'fora')",
+        "a marca vale por processo: outro processo (worker, outra instância) só enxerga a mudança de expediente depois dos 30 s; o dono aceitou esse atraso só para a MARCA, não para o gate",
         "o gate lê organizations sob RLS e só roda para quem fn_user_role_in_org reconhece como agent ativo; um invariante de test:db amarra essa função à leitura, porque se elas divergirem o gate falharia aberto sem erro",
         "o que se muta em request.headers ou request.cookies DEPOIS de NextResponse.next não chega ao handler, nem antes nem depois deste PR (medido); só o carimbo, montado antes, chega",
         "a trava na tela cobre o Composer e o cabeçalho da conversa; lead, tag, etapa e tarefa devolvem o 403 cru até alguém travar a UI",

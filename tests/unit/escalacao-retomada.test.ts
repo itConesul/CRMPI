@@ -172,8 +172,11 @@ function novaCaptura(): Captura {
 async function retomar(cenario: CenarioBanco, cap: Captura, actor: Actor = USUARIO) {
   return devolverAtendimentoAoAgente(
     {
+      // A sessão NÃO enxerga a memória anterior (a RLS a esconde de quem não é manager+, #67 T4b); só o leitor do sistema.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      supabase: fazerSupabase(cenario, cap) as any,
+      supabase: fazerSupabase({ ...cenario, checkpointAnterior: null }, cap) as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      leitorDeSistema: fazerSupabase(cenario, { updates: [], inserts: [], rpc: [] }) as any,
       organizationId: ORG,
       actor,
       requestId: "req-1",
@@ -278,6 +281,8 @@ describe("devolver o atendimento ao agente", () => {
     expect(resumo).toContain("Aprovei 15% de desconto");
     expect(resumo).toContain("Desconto acima da alçada");
     expect(checkpoint!.valores.commitments).toEqual(["enviar proposta"]);
+    // Sem conversa de propósito: o resumo acumula o contato inteiro, e marcá-lo o abriria a quem vê só esta conversa.
+    expect(checkpoint!.valores.conversation_id).toBeUndefined();
   });
 
   it("pedido feito ao cliente vira a próxima ação do agente", async () => {
@@ -398,5 +403,19 @@ describe("devolver o atendimento ao agente", () => {
     );
     const naConversa = cap.updates.find((u) => u.tabela === "conversations");
     expect(naConversa?.valores.status).toBe("closed");
+  });
+});
+
+describe("T3.3 da #67 · a linha `handoff_resolved` diz de qual conversa veio", () => {
+  it("grava `conversation_id`, além do `source_id` e do payload", async () => {
+    const cap = novaCaptura();
+    await retomar(cenarioComAtendimentoHumano(), cap);
+    const linha = cap.inserts.find((i) => i.tabela === "crm_lead_activities")?.valores;
+    expect(linha).toMatchObject({
+      type: "handoff_resolved",
+      conversation_id: CONV,
+      source_id: CONV,
+      payload: expect.objectContaining({ conversation_id: CONV }),
+    });
   });
 });

@@ -74,7 +74,15 @@ function paraRetorno(row: LinhaDeCron): RetornoAgendado {
  * que alcançasse a linha errada desligaria um mecanismo que ninguém pediu para
  * desligar — silenciosamente, porque a tabela é a mesma.
  */
-export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
+export function criaRetornoDbSupabase(
+  admin: SupabaseClient,
+  /**
+   * O ALCANCE de quem pergunta (#67, T3.6, T4): os ids das conversas que ele alcança. Só a LISTA o usa. O retorno não tem FK
+   * para a conversa (ela vai em `payload.conversation_id`), então o filtro é "sem conversa OU numa destas". `null`/ausente
+   * = sem filtro (a sessão, o runtime nativo, o token de empresa inteira).
+   */
+  alcance: { conversationIds: readonly string[] } | null = null,
+): RetornoDb {
   const base = () =>
     admin.from("cron_jobs").select(COLUNAS).eq("kind", "at").eq("job_kind", "followup_turn");
 
@@ -141,11 +149,17 @@ export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
     },
 
     async lista(orgId, contactId, limite) {
-      const { data, error } = await base()
-        .eq("organization_id", orgId)
-        .eq("contact_id", contactId)
-        .order("next_run_at", { ascending: false })
-        .limit(limite);
+      let consulta = base().eq("organization_id", orgId).eq("contact_id", contactId);
+      // Os ids vêm de uma leitura nossa, filtrada pelo alcance, e são uuids: valida antes de entrar numa string de filtro.
+      if (alcance) {
+        const ids = alcance.conversationIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+        consulta = consulta.or(
+          ids.length === 0
+            ? "payload->>conversation_id.is.null"
+            : `payload->>conversation_id.is.null,payload->>conversation_id.in.(${ids.join(",")})`,
+        );
+      }
+      const { data, error } = await consulta.order("next_run_at", { ascending: false }).limit(limite);
       if (error) throw new Error(`retorno_lista_failed: ${error.message}`);
       return ((data ?? []) as unknown as LinhaDeCron[]).map(paraRetorno);
     },
@@ -260,7 +274,7 @@ export async function resolveAlvoDoRetorno(
 interface AtividadeDoRetorno {
   orgId: string;
   alvo: AlvoDoRetorno;
-  tipo: ActivityType;
+  tipo: Extract<ActivityType, "followup_scheduled" | "followup_cancelled">;
   actor: Actor;
   reason: string;
   payload: Record<string, unknown>;
@@ -452,13 +466,30 @@ export async function cancelaRetornoNoCrm(
 export async function listaRetornosNoCrm(
   deps: DepsDoRetorno,
   ref: { leadId?: string | null; contactId?: string | null },
-  opts: { limite?: number } = {},
+  opts: {
+    limite?: number;
+    /** Filtro PostgREST do ALCANCE sobre as conversas do contato. `null`/ausente = sem filtro. */
+    filtroDeAlcance?: string | null;
+  } = {},
 ): Promise<{ ok: true; alvo: AlvoDoRetorno; retornos: RetornoAgendado[] } | FalhaDeAlvo> {
   const alvo = await resolveAlvoDoRetorno(deps.admin, deps.orgId, ref);
   if (!alvo.ok) return { ok: false, codigo: alvo.codigo };
 
+  let alcance: { conversationIds: string[] } | null = null;
+  if (opts.filtroDeAlcance) {
+    // As conversas DESTE contato que o ator alcança, já filtradas na consulta. Falha de leitura SOBE (falha fechada).
+    const { data, error } = await deps.admin
+      .from("conversations")
+      .select("id")
+      .eq("organization_id", deps.orgId)
+      .eq("contact_id", alvo.alvo.contactId)
+      .or(opts.filtroDeAlcance);
+    if (error) throw new Error(`alcance_query_failed: ${error.message}`);
+    alcance = { conversationIds: ((data ?? []) as Array<{ id: string }>).map((c) => c.id) };
+  }
+
   const retornos = await listaRetornos(
-    criaRetornoDbSupabase(deps.admin),
+    criaRetornoDbSupabase(deps.admin, alcance),
     { orgId: deps.orgId, contactId: alvo.alvo.contactId },
     opts,
   );

@@ -14,6 +14,12 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { validarConfigRedisRest } from "@/lib/redis-config";
 
+/**
+ * Prazo de cada ida ao Redis. Também vale para o dispatcher da IA, que usa este mesmo cliente: uma chamada que
+ * passa disto cai para a memória em vez de esperar.
+ */
+export const PRAZO_DO_REDIS_MS = 1500;
+
 let _redis: Redis | null = null;
 let _fallbackWarned = false;
 
@@ -41,7 +47,13 @@ function getRedis(): Redis | null {
   // indisponibilidade do Redis para a latência do login. Falhe rápido e caia
   // para a memória. Medido: com URL morta, duas chamadas somavam ~8s numa
   // requisição de recuperação de senha, estourando o timeout da tela.
-  _redis = new Redis({ url, token, retry: false });
+  //
+  // `signal`: `retry: false` não resolve o Redis MUDO, que aceita a conexão e nunca responde. Sem prazo a chamada
+  // fica pendente para sempre (medido no #121: 8 s e contando), e como o login consulta o limitador ANTES de
+  // conferir a senha, a tela de login pendurava (#122). É uma FUNÇÃO de propósito: o cliente é um singleton do
+  // módulo, e um `AbortSignal.timeout` fixo expiraria uma vez só e abortaria toda chamada seguinte. Estourado o
+  // prazo, o `catch` de quem chama já cai para o contador em memória.
+  _redis = new Redis({ url, token, retry: false, signal: () => AbortSignal.timeout(PRAZO_DO_REDIS_MS) });
   return _redis;
 }
 

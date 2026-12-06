@@ -29,11 +29,13 @@
  * quem chama isto decide devolver, e a tool que expõe esta função ao modelo é
  * marcada como capacidade de risco crítico — não entra ligada por pacote.
  */
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
+import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { logger } from "@/lib/logger";
 import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
@@ -41,6 +43,8 @@ import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
 import { lerContinuidadeHumana, type ContinuidadeHumana } from "./continuidade";
 
 export interface RetomadaDeps {
+  /** Cliente que lê a memória do contato sem a RLS de quem pede. Padrão: o admin. Os testes injetam o seu. */
+  leitorDeSistema?: SupabaseClient;
   /** Admin client (service role) OU client do request — os dois filtram org aqui. */
   supabase: SupabaseClient;
   organizationId: string;
@@ -202,7 +206,7 @@ export async function devolverAtendimentoAoAgente(
 
   // (5) O input estruturado que a IA lê para retomar (invariante 2 da doutrina).
   if (conv.contact_id !== null && continuidade.houveAtendimentoHumano) {
-    await gravarCheckpointDeRetomada(supabase, organizationId, conv.contact_id, continuidade);
+    await gravarCheckpointDeRetomada(supabase, deps.leitorDeSistema ?? createAdminClient(), organizationId, conv.contact_id, continuidade);
   }
 
   // (6) Passagem de atendimento é evento de vida do negócio — a ida já emitia
@@ -245,11 +249,14 @@ export async function devolverAtendimentoAoAgente(
  */
 async function gravarCheckpointDeRetomada(
   supabase: SupabaseClient,
+  leitorDeSistema: SupabaseClient,
   organizationId: string,
   contactId: string,
   continuidade: ContinuidadeHumana,
 ): Promise<void> {
-  const { data: anteriorData } = await supabase
+  // A memória anterior é lida pelo SISTEMA: pela sessão, a RLS esconde o checkpoint sem conversa de quem não é manager+
+  // (#67, T4b) e a IA voltaria sem o histórico. Quem chama já provou que vê a conversa; o texto não volta para a tela.
+  const { data: anteriorData } = await leitorDeSistema
     .from("lead_checkpoints")
     .select("commitments, objections, next_action, rolling_summary")
     .eq("organization_id", organizationId)
@@ -317,6 +324,7 @@ async function emitirAtividadeDeRetomada(
     leadId: alvo.leadId,
     contactId,
     type: "handoff_resolved",
+    conversationId,
     sourceModule: "escalacao.retomada",
     sourceId: conversationId,
     actor: deps.actor,
@@ -333,6 +341,15 @@ async function emitirAtividadeDeRetomada(
     logger.warn("[escalacao.retomada] atividade da volta não foi gravada", {
       conversation_id: conversationId,
       error: resultado.error,
+    });
+    // A volta já aconteceu: não bloqueia, mas conta a linha perdida.
+    await registraFalhaDeAtividade(deps.supabase, {
+      organizationId: deps.organizationId,
+      leadId: alvo.leadId,
+      tipo: "handoff_resolved",
+      origem: "lib/escalacao/retomada",
+      erro: resultado.error,
+      requestId: deps.requestId,
     });
   }
 }

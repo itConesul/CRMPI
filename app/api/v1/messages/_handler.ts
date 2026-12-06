@@ -26,6 +26,7 @@ import { ApiError } from "@/lib/api/types";
 import { decidirPreGoLiveDoCanalViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
+import { registrarVisitaDoGestor } from "@/lib/conversations/visita-do-gestor";
 import { traduzir } from "@/lib/i18n/dicionario";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
@@ -230,6 +231,9 @@ export async function listMessagesHandler(
   if (error) {
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
   }
+
+  // #70 (RF-5): o conteúdo está saindo; se é gestor na conversa de outro, fica registrado.
+  void registrarVisitaDoGestor(supabase, ctx, conversationId);
 
   const rows = (data ?? []) as unknown as Message[];
   const hasMore = rows.length > q.limit;
@@ -891,7 +895,6 @@ export async function sendMessageHandler(
     last_outbound_at: string;
     last_message_at: string;
     last_message_preview: string;
-    unread_count_for_assignee: number;
     bot_silenced_until?: string;
   } = {
     last_outbound_at: now,
@@ -902,9 +905,6 @@ export async function sendMessageHandler(
       media_storage_path: input.media_storage_path,
       type: input.type,
     }),
-    // Resposta humana/CRM zera pendências — espelha fn_mark_conversation_message
-    // outbound, que o envio pelo CRM não chama (só atualiza colunas à mão).
-    unread_count_for_assignee: 0,
   };
   if (ctx.actor.type === "user") {
     const silenceUntil = extendBotSilence(c.bot_silenced_until, now);
@@ -912,6 +912,19 @@ export async function sendMessageHandler(
   }
 
   await supabase.from("conversations").update(conversationUpdate).eq("id", c.id);
+
+  // #176: o contador é do titular. Com titular, só a resposta dele o zera; resposta de outra
+  // pessoa, de token, de IA ou de automação o mantém. Sem titular, responder zera.
+  // O filtro vai na própria escrita: a conversa pode ser transferida enquanto o envio acontece,
+  // e um titular lido antes zeraria o contador de quem a recebeu.
+  const zerarNaoLidas = supabase
+    .from("conversations")
+    .update({ unread_count_for_assignee: 0 })
+    .eq("id", c.id)
+    .eq("organization_id", c.organization_id);
+  await (ctx.actor.type === "user"
+    ? zerarNaoLidas.or(`assigned_to_user_id.is.null,assigned_to_user_id.eq.${ctx.actor.id}`)
+    : zerarNaoLidas.is("assigned_to_user_id", null));
 
   // Envio pelo CRM não passa por `fn_mark_conversation_message` — carimba o
   // contato aqui para /app/contacts refletir a resposta (migration 0162).

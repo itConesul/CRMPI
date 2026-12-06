@@ -292,6 +292,8 @@ jobs:
         wizard-do-funcionario.spec.ts mfa-opcional.spec.ts inbox-responder-citando.spec.ts
         agenda-tela-do-produto.spec.ts
         notificacoes-diz-o-que-falta.spec.ts expediente-barra-a-acao.spec.ts expediente-na-tela.spec.ts
+        expediente-audit-fora-do-horario.spec.ts
+        expediente-tela-de-configuracao.spec.ts departamentos-tela.spec.ts api-tokens-alcance.spec.ts
         relogio-http-cron-externo.spec.ts
         j20-elegibilidade-respondi.spec.ts j20-elegibilidade-followup.spec.ts
         j20-elegibilidade-atendimento-manual.spec.ts
@@ -372,6 +374,7 @@ jobs:
       # `relogio-`, é aqui que se olha: ou ela vai para a PARTE_2, ou esta vai.
       SPECS_PARTE_2: >-
         agente-marca-consulta.spec.ts
+        mcp-token-por-setor.spec.ts
         agenda-marcar-pela-tela.spec.ts
         agenda-remarcar-e-cancelar.spec.ts
         agenda-tipos-de-agendamento.spec.ts
@@ -399,6 +402,7 @@ jobs:
         agenda-conectar-google.spec.ts
         agenda-painel-cabe-na-tela.spec.ts
         agenda-ver-na-agenda.spec.ts
+        agenda-virada-do-mes.spec.ts
         agenda-escopo-da-organizacao.spec.ts
         agenda-caminho-ate-os-horarios.spec.ts
         agenda-google-volta-do-consentimento.spec.ts
@@ -574,6 +578,7 @@ jobs:
         autonomia-assistida.spec.ts
         roteamento-por-canal.spec.ts
         central-avisos-destino.spec.ts
+        empresas.spec.ts
         agenda-presenca-recuperacao.spec.ts
         agenda-google-sync.spec.ts
         agenda-google-meet.spec.ts
@@ -600,10 +605,21 @@ jobs:
         central-avisos-resolver-em-lote.spec.ts
         trocar-propria-senha.spec.ts
         funil-cor-das-colunas.spec.ts
+        nota-mencao.spec.ts
+        contato-excluir-so-manager.spec.ts
+        modo-espiao.spec.ts
+        push-so-para-quem-pode-ver.spec.ts
+        expediente-e-setor.spec.ts
 
+      # `expediente-e-setor-tempo-real` (PRD-01 / #67, T8) está fora pelo mesmo motivo do
+      # `inbox-tempo-real`: depende do socket Realtime e do foco da janela, e a sonda da T0(c)
+      # já perdeu um INSERT sem causa conhecida. Escrita sem Supabase local de pé, ainda NÃO
+      # medida: a primeira execução local é a medição, e só depois ela volta ao gate.
+      # A parte determinística (CA-2 pela tela) roda no gate, em `expediente-e-setor`.
       FORA_DO_CI: >-
         vps-fresh-onboarding.spec.ts
         inbox-tempo-real.spec.ts
+        expediente-e-setor-tempo-real.spec.ts
         cadastro-sem-confirmacao-de-email.spec.ts
     steps:
       - uses: actions/checkout@v7
@@ -629,11 +645,36 @@ jobs:
       # tabela que ainda não existe) — está no CLAUDE.md e foi confirmado neste
       # CI. O que o self-hoster aplica é o `baseline.sql`, então é ele que o
       # e2e aplica: o banco do teste fica igual ao de quem instalou o produto.
+      #
+      # ⚠️ ATÉ 3 TENTATIVAS, E SÓ PARA ESTE PASSO. O Docker do runner às vezes
+      # falha ao publicar a porta de um contêiner (`failed to set up container
+      # networking: driver failed programming external connectivity on endpoint
+      # supabase_db_…`), sempre ANTES de qualquer spec rodar: não é código do
+      # produto. Medido no PR #144 (2026-11-27): a parte 2 caiu aqui na primeira
+      # tentativa e passou no re-run, sem nenhuma mudança. Cada falha custava um
+      # `gh run rerun` à mão (~15 min de relógio) e treinava quem lê o vermelho a
+      # reexecutar sem olhar.
+      #
+      # O que NÃO muda: se as 3 falharem, o passo FALHA ALTO (a primeira versão
+      # deste workflow reportou verde com o Supabase quebrado e zero spec rodado,
+      # ver o cabeçalho). Tentar de novo aqui não esconde defeito de produto — o
+      # passo só sobe contêineres. Os specs seguem sem retry (`retries` do
+      # playwright não mexeu), porque lá uma repetição esconderia flakiness real.
       - name: Subir Supabase local (sem a cadeia de migrations)
         run: |
           mv supabase/migrations /tmp/migrations-off
           mkdir -p supabase/migrations
-          supabase start
+          for tentativa in 1 2 3; do
+            if supabase start; then
+              exit 0
+            fi
+            echo "::warning::supabase start falhou (tentativa ${tentativa} de 3)"
+            # Limpa o que a tentativa deixou pela metade (contêineres e volume),
+            # senão a seguinte esbarra no nome e na porta da anterior.
+            supabase stop --no-backup || true
+          done
+          echo "::error::supabase start falhou 3 vezes seguidas"
+          exit 1
 
       # O baseline é um dump `--schema-only`: ele USA os tipos das extensões
       # (public.vector, citext, gin_trgm_ops) mas não as cria. O stack local do

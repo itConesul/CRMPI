@@ -21,6 +21,7 @@ import type { Tool } from 'ai';
 
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from '@/lib/ai/runtime/tools';
 import { mintEphemeralToken, revokeEphemeralToken } from '@/lib/ai/runtime/mcp_token';
+import { ATOR_DO_RUNTIME_NATIVO } from '@/lib/mcp/alcance-do-token';
 import type { McpAuthResult } from '@/lib/mcp/auth';
 import type { McpContext } from '@/lib/mcp/types';
 
@@ -91,6 +92,7 @@ export async function buildMcpTurnTools(
       api_token_id: ephemeral.id,
     },
     apiTokenId: ephemeral.id,
+    visibilidade: ATOR_DO_RUNTIME_NATIVO,
     requestId: ids.jobId,
     supabase: cfg.supabase,
   };
@@ -102,6 +104,7 @@ export async function buildMcpTurnTools(
     scopes: options?.readOnly
       ? ['mcp:read', 'actor:ai_agent']
       : ['mcp:read', 'mcp:write', 'actor:ai_agent'],
+    visibilidade: ATOR_DO_RUNTIME_NATIVO,
   };
   // O engine não usa o sinal de handoff da ponte (a tool está bloqueada) — dummy.
   const handoffSignal: RuntimeHandoffSignal = { triggered: false };

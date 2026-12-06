@@ -37,6 +37,7 @@ import { googleRpc } from "./google/sync-store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { horariosLivres, type ExcecaoDeData, type Slot } from "./horarios-livres";
+import { MAXIMO_DE_DIAS } from "./janela-de-busca";
 import { lerJornadaDoBanco } from "./jornada";
 import {
   agendaExternaNuncaLida,
@@ -46,8 +47,7 @@ import {
 } from "./ocupados";
 import type { SituacaoDaConexao, SituacaoDoAgendamento } from "./tipos";
 
-/** Teto de dias por consulta: uma varredura de ano inteiro é erro de chamada, não pedido. */
-export const MAXIMO_DE_DIAS = 62;
+export { MAXIMO_DE_DIAS };
 
 export type CodigoDeRecusaDaConsulta =
   | "tipo_desconhecido"
@@ -216,13 +216,14 @@ export async function horariosLivresDaOrg(
         .eq("user_id", donoId)
         .gte("exception_date", diaISO(params.de))
         .lte("exception_date", diaISO(params.ate)),
-      supabase
-        .from("calendar_appointments")
-        .select("starts_at, ends_at, status")
-        .eq("organization_id", organizationId)
-        .eq("owner_user_id", donoId)
-        .lt("starts_at", params.ate.toISOString())
-        .gt("ends_at", params.de.toISOString()),
+      // Pela função, e não por `select`: a RLS esconde de quem marca o compromisso de conversa que ele não vê (#67, T4b),
+      // e horário escondido pareceria livre. Ela devolve só início, fim e situação.
+      supabase.rpc("fn_agenda_ocupacao", {
+        p_org: organizationId,
+        p_owner: donoId,
+        p_de: params.de.toISOString(),
+        p_ate: params.ate.toISOString(),
+      }),
     ]);
 
   const erroDeColeta = erroExc ?? erroAg;
@@ -380,6 +381,16 @@ export interface ParametrosDaLista {
   ownerUserId?: string | null;
   situacao?: SituacaoDoAgendamento | null;
   limite: number;
+  /**
+   * Filtro PostgREST (`.or(...)`) do ALCANCE de quem pergunta sobre a CONVERSA do compromisso (#67, T3.6, T4). `null` ou
+   * ausente = sem filtro (a sessão, pela RLS; o runtime nativo; o token de empresa inteira).
+   *
+   * Compromisso criado à mão não tem conversa e CONTINUA visível (Q-5). O PostgREST não deixa misturar, num mesmo `or`,
+   * coluna da linha e coluna da conversa embutida (400), e `!inner` descartaria justo essas linhas. Por isso são DUAS
+   * consultas, cada uma já filtrada: as sem conversa e as de conversa no alcance, mescladas na ordem do `starts_at` e
+   * cortadas no `limite`. Nada é filtrado em memória, e a página não fica curta.
+   */
+  filtroDeAlcance?: string | null;
 }
 
 export type ResultadoDaLista =
@@ -482,13 +493,18 @@ export async function listaAgendamentos(
     }
   }
 
+  const COLUNAS_DO_COMPROMISSO =
+    "id, title, starts_at, ends_at, time_zone, status, revision, meeting_state, meeting_url, owner_user_id, contact_id, contacts(name, display_name)";
+
+  /** A consulta com TODOS os recortes da chamada. `comConversa` embute a conversa como `!inner` (só a consulta do alcance). */
+  const montar = (comConversa: boolean) => {
   let q = supabase
     .from("calendar_appointments")
-    .select(
-      "id, title, starts_at, ends_at, time_zone, status, revision, meeting_state, meeting_url, owner_user_id, contact_id, contacts(name, display_name)",
-    )
+    .select(comConversa ? `${COLUNAS_DO_COMPROMISSO}, conversations:conversation_id!inner(id)` : COLUNAS_DO_COMPROMISSO)
     .eq("organization_id", organizationId)
     .order("starts_at", { ascending: true })
+    // Desempate no BANCO: com horários iguais na borda do `limit`, sem ele o corte é arbitrário.
+    .order("id", { ascending: true })
     .limit(params.limite);
 
   if (idsPorLead) q = q.in("id", idsPorLead);
@@ -522,8 +538,28 @@ export async function listaAgendamentos(
     // os dois caminhos continuam intactos.
     q = q.gte("starts_at", new Date().toISOString());
   }
+  return q;
+  };
 
-  const { data, error } = await q;
+  let data: Array<Record<string, any>> | null; // eslint-disable-line @typescript-eslint/no-explicit-any
+  let error: { message: string } | null;
+  if (params.filtroDeAlcance) {
+    // Duas consultas disjuntas (conversa nula × conversa não nula), cada uma já filtrada e já limitada.
+    const [semConversa, daConversa] = await Promise.all([
+      montar(false).is("conversation_id", null),
+      montar(true).or(params.filtroDeAlcance, { referencedTable: "conversations" }),
+    ]);
+    error = semConversa.error ?? daConversa.error;
+    // O topo de cada uma, mesclado na ordem do `starts_at` (e do id, para o desempate ser estável) e cortado no limite:
+    // o top-N da união é o top-N do que cada consulta já trouxe.
+    data = error
+      ? null
+      : [...((semConversa.data ?? []) as Array<Record<string, any>>), ...((daConversa.data ?? []) as Array<Record<string, any>>)] // eslint-disable-line @typescript-eslint/no-explicit-any
+          .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)) || String(a.id).localeCompare(String(b.id)))
+          .slice(0, params.limite);
+  } else {
+    ({ data, error } = (await montar(false)) as unknown as { data: Array<Record<string, any>> | null; error: { message: string } | null }); // eslint-disable-line @typescript-eslint/no-explicit-any
+  }
   if (error) {
     return {
       ok: false,

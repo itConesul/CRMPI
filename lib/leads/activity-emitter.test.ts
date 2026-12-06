@@ -6,16 +6,22 @@
  * run_id/trace_id, a constraint recusa e a atividade some — e some em silêncio,
  * porque emitir é fire-and-forget de propósito.
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import {
+  buildLeadActivityRow,
   emitLeadActivity,
   actorParaAtividade,
   stageChangeReason,
 } from "./activity-emitter";
 import type { Actor } from "@/lib/api/handlers/types";
 
+const avisos = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: avisos, error: vi.fn() } }));
+
 /** Supabase client mínimo: guarda o que teria ido para o banco. */
+beforeEach(() => avisos.mockClear());
+
 function supabaseFake(erro?: string) {
   const inserts: Record<string, unknown>[] = [];
   const client = {
@@ -214,5 +220,34 @@ describe("tipos de ator aceitos", () => {
     for (const a of atores) {
       expect(["user", "ai", "system", "rule", "contact"]).toContain(actorParaAtividade(a).kind);
     }
+  });
+});
+
+describe("T3.3 da #67 · a atividade conversacional diz de qual conversa veio (CA-4)", () => {
+  const semConversa = { organizationId: "org-1", leadId: "lead-1", sourceModule: "agent", reason: "turno", actor: { type: "webhook_source", id: "w" } as Actor };
+
+  it("grava `conversation_id` quando informado", () => {
+    const row = buildLeadActivityRow({ ...semConversa, type: "ai_turn", conversationId: "conversa-1" });
+    expect(row.conversation_id).toBe("conversa-1");
+    expect(avisos).not.toHaveBeenCalled();
+  });
+
+  it("tipo que não é de conversa nasce com `conversation_id` nulo e sem aviso", () => {
+    const row = buildLeadActivityRow({ ...semConversa, type: "stage_changed" });
+    expect(row.conversation_id).toBeNull();
+    expect(avisos).not.toHaveBeenCalled();
+  });
+
+  it("forçado sem conversa: a linha ainda é montada e o aviso leva só tipo e módulo", () => {
+    // @ts-expect-error · um dos sete tipos sem `conversationId` não compila. Se este comentário virar erro, o tipo afrouxou.
+    const row = buildLeadActivityRow({ ...semConversa, type: "ai_turn" });
+    expect(row.conversation_id).toBeNull();
+    expect(avisos).toHaveBeenCalledWith("atividade_conversacional_sem_conversa", { type: "ai_turn", source_module: "agent" });
+  });
+
+  it("`followup_scheduled` fica fora do gate: tem o caminho do CRM, sem conversa", () => {
+    const row = buildLeadActivityRow({ ...semConversa, type: "followup_scheduled" });
+    expect(row.conversation_id).toBeNull();
+    expect(avisos).not.toHaveBeenCalled();
   });
 });

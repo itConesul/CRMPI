@@ -35,7 +35,7 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import type { ActivityType } from "@/lib/leads/activity-vocabulary";
+import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 import { logger } from "@/lib/logger";
 
 /** Só os tipos que descrevem troca de comando — o resto do vocabulário não entra. */
@@ -135,7 +135,8 @@ export async function registrarTrocaDeComando(entrada: Entrada): Promise<void> {
       organizationId,
       leadId: alvo.leadId,
       contactId,
-      type: tipo satisfies AtividadeDeComando as ActivityType,
+      type: tipo,
+      conversationId,
       sourceModule: "inbox.comando",
       sourceId: conversationId,
       actor,
@@ -146,6 +147,14 @@ export async function registrarTrocaDeComando(entrada: Entrada): Promise<void> {
       logger.warn("[inbox.comando] atividade da troca de comando não foi gravada", {
         conversation_id: conversationId,
         tipo,
+      });
+      // A troca já aconteceu: não bloqueia, mas conta a linha perdida.
+      await registraFalhaDeAtividade(supabase, {
+        organizationId,
+        leadId: alvo.leadId,
+        tipo,
+        origem: "lib/inbox/atividade-de-comando",
+        erro: resultado.error,
       });
     }
   } catch (err) {

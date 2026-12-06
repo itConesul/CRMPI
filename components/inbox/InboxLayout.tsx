@@ -248,6 +248,7 @@ export function InboxLayout({ initialSelectedId = null }: InboxLayoutProps = {})
   useMarkAsRead(
     selectedConversation?.id ?? null,
     selectedConversation?.unread_count_for_assignee ?? 0,
+    selectedConversation?.assigned_to_user_id ?? null,
   );
 
   // Aceita `null`: é o VOLTAR do celular, que limpa a seleção e devolve a lista.
@@ -489,6 +490,7 @@ export function InboxLayout({ initialSelectedId = null }: InboxLayoutProps = {})
               respondendo={respondendo}
               onCancelarResposta={() => setRespondendo(null)}
               currentContactId={selectedConversation.contact_id}
+              autorId={user.id}
             />
           </>
         ) : selectionNotFound ? (

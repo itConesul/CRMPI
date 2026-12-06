@@ -15,6 +15,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      fn_agenda_ocupacao: {
+        Args: { p_ate: string; p_de: string; p_org: string; p_owner: string }
+        Returns: { ends_at: string; starts_at: string; status: string }[]
+      }
+      fn_criar_api_token: {
+        Args: {
+          p_created_by: string
+          p_department_ids: string[]
+          p_department_scope: string
+          p_expires_at: string
+          p_name: string
+          p_organization_id: string
+          p_prefix: string
+          p_scopes: Json
+          p_token_hash: string
+        }
+        Returns: string
+      }
       graphql: {
         Args: {
           extensions?: Json
@@ -544,6 +562,7 @@ export type Database = {
         Row: {
           appointment_revision: number | null
           body: string | null
+          conversation_id: string | null
           created_at: string
           id: string
           legacy_recovery_code: string | null
@@ -559,6 +578,7 @@ export type Database = {
         Insert: {
           appointment_revision?: number | null
           body?: string | null
+          conversation_id?: string | null
           created_at?: string
           id?: string
           legacy_recovery_code?: string | null
@@ -574,6 +594,7 @@ export type Database = {
         Update: {
           appointment_revision?: number | null
           body?: string | null
+          conversation_id?: string | null
           created_at?: string
           id?: string
           legacy_recovery_code?: string | null
@@ -587,6 +608,13 @@ export type Database = {
           title?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "agent_inbox_items_conversation_fkey"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "agent_inbox_items_organization_id_fkey"
             columns: ["organization_id"]
@@ -1864,10 +1892,29 @@ export type Database = {
           },
         ]
       }
+      api_token_departments: {
+        Row: {
+          api_token_id: string
+          department_id: string
+          organization_id: string
+        }
+        Insert: {
+          api_token_id: string
+          department_id: string
+          organization_id: string
+        }
+        Update: {
+          api_token_id?: string
+          department_id?: string
+          organization_id?: string
+        }
+        Relationships: []
+      }
       api_tokens: {
         Row: {
           created_at: string
           created_by: string
+          department_scope: string
           expires_at: string | null
           id: string
           last_used_at: string | null
@@ -1884,6 +1931,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by: string
+          department_scope?: string
           expires_at?: string | null
           id?: string
           last_used_at?: string | null
@@ -1900,6 +1948,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string
+          department_scope?: string
           expires_at?: string | null
           id?: string
           last_used_at?: string | null
@@ -3164,6 +3213,7 @@ export type Database = {
       }
       contacts: {
         Row: {
+          address_complement: string | null
           ai_authorized_at: string | null
           ai_authorized_reason: string | null
           anonymized_at: string | null
@@ -3172,6 +3222,8 @@ export type Database = {
           birthdate: string | null
           blocked_at: string | null
           blocked_reason: string | null
+          city: string | null
+          company_id: string | null
           consent: Json
           cpf_encrypted: string | null
           custom_fields: Json
@@ -3179,6 +3231,7 @@ export type Database = {
           created_at: string
           created_by_user_id: string | null
           display_name: string | null
+          district: string | null
           email: string | null
           email_normalized: string | null
           force_human: boolean
@@ -3193,14 +3246,19 @@ export type Database = {
           organization_id: string
           phone_lookup_at: string | null
           phone_number: string | null
+          postal_code: string | null
           source: string
           source_metadata: Json
+          state: string | null
+          street: string | null
+          street_number: string | null
           tags: string[]
           updated_at: string
           wa_identity: string | null
           wa_lid: string | null
         }
         Insert: {
+          address_complement?: string | null
           ai_authorized_at?: string | null
           ai_authorized_reason?: string | null
           anonymized_at?: string | null
@@ -3209,6 +3267,8 @@ export type Database = {
           birthdate?: string | null
           blocked_at?: string | null
           blocked_reason?: string | null
+          city?: string | null
+          company_id?: string | null
           consent?: Json
           cpf_encrypted?: string | null
           custom_fields?: Json
@@ -3216,6 +3276,7 @@ export type Database = {
           created_at?: string
           created_by_user_id?: string | null
           display_name?: string | null
+          district?: string | null
           email?: string | null
           email_normalized?: string | null
           force_human?: boolean
@@ -3230,14 +3291,19 @@ export type Database = {
           organization_id: string
           phone_lookup_at?: string | null
           phone_number?: string | null
+          postal_code?: string | null
           source?: string
           source_metadata?: Json
+          state?: string | null
+          street?: string | null
+          street_number?: string | null
           tags?: string[]
           updated_at?: string
           wa_identity?: string | null
           wa_lid?: string | null
         }
         Update: {
+          address_complement?: string | null
           ai_authorized_at?: string | null
           ai_authorized_reason?: string | null
           anonymized_at?: string | null
@@ -3246,6 +3312,8 @@ export type Database = {
           birthdate?: string | null
           blocked_at?: string | null
           blocked_reason?: string | null
+          city?: string | null
+          company_id?: string | null
           consent?: Json
           cpf_encrypted?: string | null
           custom_fields?: Json
@@ -3253,6 +3321,7 @@ export type Database = {
           created_at?: string
           created_by_user_id?: string | null
           display_name?: string | null
+          district?: string | null
           email?: string | null
           email_normalized?: string | null
           force_human?: boolean
@@ -3267,14 +3336,25 @@ export type Database = {
           organization_id?: string
           phone_lookup_at?: string | null
           phone_number?: string | null
+          postal_code?: string | null
           source?: string
           source_metadata?: Json
+          state?: string | null
+          street?: string | null
+          street_number?: string | null
           tags?: string[]
           updated_at?: string
           wa_identity?: string | null
           wa_lid?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "contacts_company_fk"
+            columns: ["organization_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "crm_companies"
+            referencedColumns: ["organization_id", "id"]
+          },
           {
             foreignKeyName: "contacts_is_merged_into_fkey"
             columns: ["is_merged_into"]
@@ -3399,6 +3479,7 @@ export type Database = {
           channel_session_id: string
           contact_id: string
           created_at: string
+          department_id: string | null
           current_demanda_id: string | null
           group_chat_id: string | null
           id: string
@@ -3442,6 +3523,7 @@ export type Database = {
           channel_session_id: string
           contact_id: string
           created_at?: string
+          department_id?: string | null
           current_demanda_id?: string | null
           group_chat_id?: string | null
           id?: string
@@ -3485,6 +3567,7 @@ export type Database = {
           channel_session_id?: string
           contact_id?: string
           created_at?: string
+          department_id?: string | null
           current_demanda_id?: string | null
           group_chat_id?: string | null
           id?: string
@@ -3515,6 +3598,12 @@ export type Database = {
           usable_for_rag_marked_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "conversations_department_fk"
+            columns: ["department_id", "organization_id"]
+            referencedRelation: "departments"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "conversations_active_ai_agent_id_fkey"
             columns: ["active_ai_agent_id"]
@@ -3552,11 +3641,92 @@ export type Database = {
           },
         ]
       }
+      crm_companies: {
+        Row: {
+          address_complement: string | null
+          city: string | null
+          cnpj: string | null
+          created_at: string
+          created_by_user_id: string | null
+          district: string | null
+          email: string | null
+          id: string
+          legal_name: string | null
+          municipal_registration: string | null
+          name: string
+          notes: string | null
+          organization_id: string
+          phone: string | null
+          postal_code: string | null
+          state: string | null
+          state_registration: string | null
+          street: string | null
+          street_number: string | null
+          updated_at: string
+          website: string | null
+        }
+        Insert: {
+          address_complement?: string | null
+          city?: string | null
+          cnpj?: string | null
+          created_at?: string
+          created_by_user_id?: string | null
+          district?: string | null
+          email?: string | null
+          id?: string
+          legal_name?: string | null
+          municipal_registration?: string | null
+          name: string
+          notes?: string | null
+          organization_id: string
+          phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          state_registration?: string | null
+          street?: string | null
+          street_number?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          address_complement?: string | null
+          city?: string | null
+          cnpj?: string | null
+          created_at?: string
+          created_by_user_id?: string | null
+          district?: string | null
+          email?: string | null
+          id?: string
+          legal_name?: string | null
+          municipal_registration?: string | null
+          name?: string
+          notes?: string | null
+          organization_id?: string
+          phone?: string | null
+          postal_code?: string | null
+          state?: string | null
+          state_registration?: string | null
+          street?: string | null
+          street_number?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_companies_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       crm_lead_activities: {
         Row: {
           actor_agent_id: string | null
           actor_kind: string | null
           contact_id: string | null
+          conversation_id: string | null
           created_at: string
           evidence: Json | null
           id: string
@@ -3575,6 +3745,7 @@ export type Database = {
           actor_agent_id?: string | null
           actor_kind?: string | null
           contact_id?: string | null
+          conversation_id?: string | null
           created_at?: string
           evidence?: Json | null
           id?: string
@@ -3593,6 +3764,7 @@ export type Database = {
           actor_agent_id?: string | null
           actor_kind?: string | null
           contact_id?: string | null
+          conversation_id?: string | null
           created_at?: string
           evidence?: Json | null
           id?: string
@@ -3621,6 +3793,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "contacts"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_lead_activities_conversation_fkey"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
           },
           {
             foreignKeyName: "crm_lead_activities_lead_id_fkey"
@@ -4350,6 +4529,77 @@ export type Database = {
             columns: ["version_id"]
             isOneToOne: false
             referencedRelation: "disclosure_template_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      department_members: {
+        Row: {
+          created_at: string
+          department_id: string
+          organization_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          department_id: string
+          organization_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          department_id?: string
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "department_members_department_id_organization_id_fkey"
+            columns: ["department_id", "organization_id"]
+            referencedRelation: "departments"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "department_members_organization_id_fkey"
+            columns: ["organization_id"]
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "department_members_organization_id_user_id_fkey"
+            columns: ["organization_id", "user_id"]
+            referencedRelation: "user_organizations"
+            referencedColumns: ["organization_id", "user_id"]
+          },
+        ]
+      }
+      departments: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "departments_organization_id_fkey"
+            columns: ["organization_id"]
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -7641,6 +7891,10 @@ export type Database = {
         Args: { p_contact: string; p_org: string }
         Returns: Json
       }
+      fn_pode_ver_lead_do_contato: {
+        Args: { p_contact: string; p_org: string }
+        Returns: boolean
+      }
       fn_service_boundary: {
         Args: { p_conversation: string; p_org: string }
         Returns: Json
@@ -7841,7 +8095,7 @@ export type Database = {
         }[]
       }
       fn_can_view_conversation: {
-        Args: { p_assigned_to_user_id: string; p_org: string }
+        Args: { p_assigned_to_user_id: string; p_department_id: string; p_org: string }
         Returns: boolean
       }
       fn_can_view_lead: {
@@ -7956,6 +8210,10 @@ export type Database = {
       fn_estampar_atribuicao_de_anuncio: {
         Args: { p_contact: string; p_metadata: Json; p_platform: string }
         Returns: undefined
+      }
+      fn_demanda_visivel: {
+        Args: { p_demanda: string; p_org: string }
+        Returns: boolean
       }
       fn_expurgar_auditoria_vencida: {
         Args: { p_limite?: number; p_retencao_dias?: number }

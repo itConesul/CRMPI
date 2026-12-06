@@ -143,10 +143,19 @@ export interface ListConversationsResult {
   has_more: boolean;
 }
 
+export interface ListConversationsOptions {
+  /**
+   * Filtro PostgREST (`.or(...)`) do ALCANCE de quem pergunta, aplicado na CONSULTA (#67, T3.6): o `limit` e o cursor
+   * contam só o que ele enxerga. Só o MCP o passa; a sessão (REST) segue pela RLS e não o usa. `null` ou ausente = sem filtro.
+   */
+  filtroDeAlcance?: string | null;
+}
+
 export async function listConversationsHandler(
   supabase: SB,
   ctx: HandlerCtx,
   q: ListConversationsQuery,
+  opcoes: ListConversationsOptions = {},
 ): Promise<ListConversationsResult> {
   // Fila (assigned_to=unassigned): ordena por TEMPO DE ESPERA — quem espera há
   // mais tempo primeiro. `last_inbound_at` = última mensagem do cliente = "há
@@ -168,6 +177,10 @@ export async function listConversationsHandler(
     .order(sortCol, { ascending: asc, nullsFirst: false })
     .order("id", { ascending: asc })
     .limit(q.limit + 1);
+
+  // O alcance de quem pergunta, NA MESMA consulta do `limit` e do cursor. O PostgREST combina os `.or()` por E, então
+  // o da busca e o do cursor, mais abaixo, somam com este em vez de o substituírem.
+  if (opcoes.filtroDeAlcance) query = query.or(opcoes.filtroDeAlcance);
 
   // `.in` e não `.eq`: o filtro agora chega como LISTA (um valor vira lista de um,
   // e o SQL resultante é equivalente). É o que deixa a aba Fila pedir os dois
@@ -507,17 +520,38 @@ export async function markConversationReadHandler(
   ctx: HandlerCtx,
   conversationId: string,
 ): Promise<Conversation> {
-  const { data, error } = await supabase
-    .from("conversations")
-    .update({ unread_count_for_assignee: 0 })
-    .eq("id", conversationId)
-    .eq("organization_id", ctx.organization_id)
-    .select(SELECT_COLS)
-    .maybeSingle();
-
-  if (error) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
+  // #70 (RF-1, RF-6): o contador é do TITULAR. Só ele zera; quem abre a conversa de outro, ou sem
+  // dono, recebe a conversa sem escrita. O filtro vai no próprio UPDATE, para o dono não mudar entre
+  // a conferência e a escrita.
+  let data: unknown = null;
+  if (ctx.actor.type === "user") {
+    const escrita = await supabase
+      .from("conversations")
+      .update({ unread_count_for_assignee: 0 })
+      .eq("id", conversationId)
+      .eq("organization_id", ctx.organization_id)
+      .eq("assigned_to_user_id", ctx.actor.id)
+      .select(SELECT_COLS)
+      .maybeSingle();
+    if (escrita.error) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, escrita.error.message);
+    }
+    data = escrita.data;
   }
+
+  if (!data) {
+    const leitura = await supabase
+      .from("conversations")
+      .select(SELECT_COLS)
+      .eq("id", conversationId)
+      .eq("organization_id", ctx.organization_id)
+      .maybeSingle();
+    if (leitura.error) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, leitura.error.message);
+    }
+    data = leitura.data;
+  }
+
   if (!data) {
     throw new ApiError(
       404,

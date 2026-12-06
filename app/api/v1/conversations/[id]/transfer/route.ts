@@ -17,11 +17,15 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { roleAtLeast, type Role } from "@/lib/auth/types";
+import { decidirTransferenciaEntreSetores } from "@/lib/departamentos/transferencia-entre-setores";
+import { logger } from "@/lib/logger";
 import { transferConversationSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Conversation } from "@/lib/types/messaging";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { carregarAtores, carregarContexto } from "@/lib/visibilidade/carregar";
 
 export const dynamic = "force-dynamic";
 
@@ -60,8 +64,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // Destino tem que ser membro ativo agent+ da MESMA org (a RLS de
   // user_organizations só mostra o próprio membership a um agent — por isso o
   // admin client, filtrado pela org resolvida acima).
-  if (isServiceRoleConfigured()) {
-    const admin = createAdminClient();
+  const erro500 = (mensagem: string, detalhe: string) => {
+    logger.error("[transfer] falha", { requestId, organizationId: orgId, detalhe });
+    return fail("internal_error", t(mensagem), 500, { requestId });
+  };
+  const admin = isServiceRoleConfigured() ? createAdminClient() : null;
+  let papelDoDestino: Role | null = null;
+  if (admin) {
     const { data: member, error: memberErr } = await admin
       .from("user_organizations")
       .select("role")
@@ -70,12 +79,67 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .is("revoked_at", null)
       .maybeSingle();
     if (memberErr) {
-      return fail("internal_error", memberErr.message, 500, { requestId });
+      return erro500("Não foi possível transferir a conversa.", memberErr.message);
     }
     if (!member || member.role === "viewer") {
       return fail("unprocessable_entity", t("Destino não é um atendente desta organização."), 422, {
         requestId,
       });
+    }
+
+    papelDoDestino = member.role as Role;
+  }
+
+  // REGRA B do dono (RF-15, #67, T5c-2): o `agent` não passa conversa para quem é de FORA do setor dela. `manager` e
+  // `admin` passam para qualquer um e nem chegam a ler os setores. FALHA FECHADA: se o `agent` não consegue ser decidido
+  // (conversa, interruptor ou setores ilegíveis), a conversa NÃO é transferida. A leitura da conversa é inline, com o
+  // client de sessão criado aqui (`tests/unit/visibilidade-varredura.test.ts` só aceita esse); a trava no banco é da T4b.
+  // Sem a chave de serviço o papel do destino é desconhecido: a regra segue valendo, e conversa com setor dá 500.
+  if (!roleAtLeast(authz.org.role, "manager")) {
+    // Vale para QUALQUER destino: o `agent` só transfere conversa que ele enxerga.
+    const { data: conv, error: convErr } = await supabase
+      .from("conversations")
+      .select("department_id")
+      .eq("organization_id", orgId)
+      .eq("id", id)
+      .maybeSingle();
+    const erroDoSetor = (detalhe: string) => erro500("Não foi possível verificar o setor da conversa.", detalhe);
+    if (convErr) return erroDoSetor(convErr.message);
+    // A RLS devolve vazio para a conversa que o `agent` não enxerga: não há o que transferir.
+    if (!conv) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+    const setorDaConversa = (conv as { department_id: string | null }).department_id;
+
+    // Destino `manager`/`admin` recebe de qualquer setor (dono, 2026-12-02): não há setores a ler.
+    if (!(papelDoDestino && roleAtLeast(papelDoDestino, "manager"))) {
+      let setorLigado = false;
+      let setoresDoDestino: readonly string[] = [];
+      try {
+        // Sem setor na conversa não há "fora do setor": nada mais a ler.
+        if (setorDaConversa !== null) {
+          // Falha fechada também sem a chave de serviço: não há como ler o interruptor nem os setores do destino.
+          if (!admin || !papelDoDestino) return erroDoSetor("sem SUPABASE_SERVICE_ROLE_KEY");
+          setorLigado = (await carregarContexto(admin, orgId)).setorLigado;
+          if (setorLigado) {
+            const ator = (await carregarAtores(admin, orgId, [input.to_user_id])).get(input.to_user_id);
+            setoresDoDestino = ator?.tipo === "usuario" ? ator.setores : [];
+          }
+        }
+      } catch (err) {
+        return erroDoSetor(err instanceof Error ? err.message : String(err));
+      }
+
+      const decisao = decidirTransferenciaEntreSetores({
+        papel: authz.org.role,
+        setorLigado,
+        setorDaConversa,
+        setoresDoDestino,
+        papelDoDestino: papelDoDestino ?? "viewer",
+      });
+      if (!decisao.permitida) {
+        return fail("forbidden_role", t("Só gerente ou administrador passa a conversa para fora do setor."), 403, {
+          requestId,
+        });
+      }
     }
   }
 
@@ -89,7 +153,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
 
   if (error) {
-    return fail("internal_error", error.message, 500, { requestId });
+    return erro500("Não foi possível transferir a conversa.", error.message);
   }
   const row = data?.[0];
   if (!row) {

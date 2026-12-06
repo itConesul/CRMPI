@@ -1,7 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
-import type { ActivityType } from "@/lib/leads/activity-vocabulary";
+import {
+  ATIVIDADES_DE_CONVERSA,
+  type ActivityType,
+  type TipoEConversa,
+} from "@/lib/leads/activity-vocabulary";
+import { logger } from "@/lib/logger";
 
 /** Os cinco atores que `crm_lead_activities.actor_kind` aceita (migration 0071). */
 export type ActivityActorKind = "user" | "ai" | "system" | "rule" | "contact";
@@ -21,16 +26,12 @@ export interface ActivityEvidence {
   llm_call_ids?: string[];
 }
 
-export interface EmitLeadActivityInput {
+export type EmitLeadActivityInput = TipoEConversa & DadosDaAtividade;
+
+interface DadosDaAtividade {
   organizationId: string;
   leadId: string;
   contactId?: string | null;
-  /**
-   * Tipo da atividade — do vocabulário fechado (activity-vocabulary.ts). É
-   * `ActivityType` e não `string` de propósito: foi escrevendo tipo livre que a
-   * tela e o banco divergiram sem ninguém perceber.
-   */
-  type: ActivityType;
   /** O QUE ORIGINOU (um ponteiro) — não confundir com evidence. */
   sourceModule: string;
   sourceId?: string | null;
@@ -62,6 +63,7 @@ export interface LeadActivityRow {
   type: ActivityType;
   source_module: string;
   source_id: string | null;
+  conversation_id: string | null;
   actor_kind: ActivityActorKind;
   actor_agent_id: string | null;
   performed_by_user_id: string | null;
@@ -92,6 +94,21 @@ export function buildLeadActivityRow(input: EmitLeadActivityInput): LeadActivity
   // agente estava envolvido. Mesma regra do backfill da 0071.
   const actorKind: ActivityActorKind = kind === "ai" && !temLastro ? "system" : kind;
 
+  // Os sete tipos de conversa não compilam sem ela; isto pega o que escapar do compilador (cast, dado de fora). A linha
+  // é gravada mesmo assim — a timeline não derruba a operação — e sem conversa a regra de setor a dá só a manager+.
+  // `followup_scheduled` fica de fora: o caminho do CRM não tem conversa por natureza e geraria ruído.
+  const conversationId = input.conversationId ?? null;
+  if (
+    conversationId === null &&
+    input.type !== "followup_scheduled" &&
+    (ATIVIDADES_DE_CONVERSA as readonly string[]).includes(input.type)
+  ) {
+    logger.warn("atividade_conversacional_sem_conversa", {
+      type: input.type,
+      source_module: input.sourceModule,
+    });
+  }
+
   return {
     organization_id: input.organizationId,
     lead_id: input.leadId,
@@ -99,6 +116,7 @@ export function buildLeadActivityRow(input: EmitLeadActivityInput): LeadActivity
     type: input.type,
     source_module: input.sourceModule,
     source_id: input.sourceId ?? null,
+    conversation_id: conversationId,
     actor_kind: actorKind,
     actor_agent_id: agentId,
     performed_by_user_id: userId,

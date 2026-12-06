@@ -85,6 +85,7 @@ export const AUDIT_ACTIONS = [
   "tenant.onboarded",
   "conversation.created",
   "conversation.claimed",
+  "conversation.spy_viewed",
   "conversation.transferred",
   "conversation.released",
   "conversation.closed",
@@ -373,6 +374,21 @@ export const AUDIT_ACTIONS = [
   "ai.budget_enforcement_armed",
   "ai.budget_enforcement_disarmed",
   "contact.deleted",
+
+  // Empresas dos contatos (#171).
+  "company.created",
+  "company.updated",
+  "company.deleted",
+
+  // Departamentos (PRD-01 / #67, T5a): quem cadastrou, renomeou ou apagou um setor.
+  "department.created",
+  "department.updated",
+  "department.deleted",
+  // Reatribuição em massa das conversas de um setor (T5c-1): metadata com origem, destino e quantas conversas.
+  "department.conversations_reassigned",
+  // O admin ligou ou desligou o isolamento por setor (`settings.department_isolation.enabled`, T5d): antes e depois no metadata.
+  "department_isolation.changed",
+  "department.members_changed",
 
   // A poda do histórico (issue #261). UMA linha por rodada que de fato
   // apagou algo — rodada que não apagou nada não é mutação e não ocupa

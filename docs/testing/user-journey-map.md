@@ -156,6 +156,7 @@ fonte só (`lib/onboarding/passos.ts`) — eram três listas que discordavam. Ga
 | J4.27 | Anonimizar um contato (LGPD) | mesma causa da J4.26 na rota `/api/v1/lgpd/anonymize` — **a anonimização não acontecia**. Corrigido; guardado pelo invariante de colunas geradas, ainda **sem prova de tela** |
 | J4.25 | ⚠️ O funil de entrada de uma org nova é de **e-commerce** | `fn_seed_default_pipeline_for_org` semeia "Pedidos" com *Carrinho abandonado · Pago · Em separação…*. Numa clínica ou imobiliária, o lead nasce em **"Carrinho abandonado"**. Achado em 2026-08-06 ao provar J4.22; conserto é decisão de produto (spec 17 passo 4) |
 | J4.36 | **Editar campos do funil pela barra da conversa** | só os customizados (`settings.fields`) aparecem como inputs; título/valor ficam no dossiê. Salvar grava `custom_fields` no mesmo PATCH do quadro e a seção relê · `tests/unit/inbox-campos-lead.test.tsx` |
+| J4.37 | **Excluir contato: só manager+, e o histórico não se apaga** | `agent`/`viewer` não têm o botão (nem no DOM) e a rota dá 403; `manager` vê o diálogo que manda anonimizar; contato COM conversa ou compromisso dá 409 explicado e conversa e mensagens ficam no banco; sem histórico, some da lista e do banco. Antes (até a migration 0240): `agent` apagava a conversa inteira pelo PostgREST e um `viewer` editava mensagem (#99) · `tests/e2e/contato-excluir-so-manager.spec.ts` + `tests/invariants/conversa-nao-se-apaga-pela-api.test.ts`; o `admin` (TOTP) é coberto pelo predicado em unit |
 
 ## J5 — Time: convites e atuação de atendentes `[P0]` (convite) / `[P1]` (rotina)
 
@@ -1962,3 +1963,162 @@ Produto `7f1d0f3e`, integrado à main `ca895850`: as dez specs de organizações
 Evidência local preservada em `.superpowers/evidence/comunidade-360/final-qa-targeted-r4/` e log `.superpowers/sdd/comunidade-360/final-qa-targeted-r4.log`. A rodada inclui atualização concorrente da interface sem perder formulário, sugestão obsoleta sem confirmação antiga de sucesso e encerramento de suporte com retorno ao contexto original.
 
 Validação integral do mesmo produto: 733 arquivos unitários / 7.911 casos aprovados + 1 falha esperada; 184 arquivos de banco / 1.466 casos aprovados + 1 falha esperada e 1 ignorado, com INSTALL e UPDATE; tipos, lint (0 erros, 344 avisos) e build aprovados. `lint:channels`, validadores shell e conferência de release também passaram. Os checks remotos continuam sendo condição do merge pelo revisor da PR #613.
+
+---
+
+## J22 — O admin define o horário de atendimento da empresa `[P0]` (2026-11-25)
+
+**Por que P0:** o expediente (#67) é a regra que faz o atendente consultar mas não agir fora do
+horário. Até a T6 ele só podia ser gravado **pela API**: o gate, a faixa e a distribuição existiam,
+e nenhuma tela os ligava. Num produto self-host, quem instala nunca configurava, e a regra ficava
+dormente para sempre.
+
+**Onde:** Configurações › Atendimento › "Expediente da empresa" (logo depois da distribuição; a primeira
+versão ficou depois dos cartões de canais e foi subida por causa da evidência: ~2000 px de rolagem).
+
+Prova pela tela, num build de produção local contra o Supabase local (sem Redis, como o primeiro
+deploy de um cliente). Spec: `tests/e2e/expediente-tela-de-configuracao.spec.ts`; evidência em
+`.superpowers/evidence/expediente-tela-de-configuracao/`.
+
+| # | Caso | Resultado |
+|---|---|---|
+| J22.1 | Sem expediente, a tela diz que **ninguém é barrado** e não mostra contador | **PASS** — local |
+| J22.2 | O admin escolhe o fuso, abre um dia, salva: o PATCH do produto devolve 200 e o `settings.business_hours` do banco é exatamente o que a tela montou, **sem apagar** o resto das configurações | **PASS** — local |
+| J22.3 | Recarregar traz o que ficou gravado; a tela mostra "fora do expediente" e **quando abre** | **PASS** — local |
+| J22.4 | O contador mostra **"—"** (e não "0") quando o Redis não responde | **PASS** — local, sem Redis |
+| J22.5 | Noutra sessão, o **atendente** passa a ver a faixa "fora do expediente" com a janela | **PASS** — local |
+| J22.6 | O **manager** lê o horário e não tem botão de salvar, atalhos nem campos editáveis | **PASS** — local |
+| J22.7 | Fuso inexistente (com acento) e `início = fim` são recusados **na tela**, sem nenhum PATCH; a virada de dia (22:00–06:00) é aceita | **PASS** — local |
+| J22.8 | No celular (390 px) nenhum campo ou botão da seção passa da borda; menor controle com 44 px | **PASS** — local |
+
+**Não provado:** o **número** do contador com Redis real (o e2e do CI e o local não têm Redis; o número
+é provado no unitário da rota, #121); a seção **Departamentos** (T4a → T5 → T6); a tela em espanhol
+pelo browser (o guarda de i18n cobre as chaves, mas ninguém abriu a tela em `es`); tela do **viewer**
+e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento que já existia).
+
+### J22b — Cadastrar os setores da empresa (#67, T6)
+
+| Caso | O que se prova | Resultado |
+|---|---|---|
+| J22b.1 | O admin cria um setor, define quem atende, renomeia e apaga, pela tela | spec `departamentos-tela`: **passou** no CI do PR #218 |
+| J22b.2 | O manager vê o setor e o botão de pessoas; não vê o de criar nem o de apagar | spec `departamentos-tela`: **passou** no CI do PR #218 |
+
+| J22b.3 | O admin liga o isolamento depois de ver o que muda, e desliga; o manager não vê o interruptor | spec `departamentos-tela`: **ainda não executada** |
+
+**Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.
+
+### J22d — Duas equipes pela tela (#67, T8)
+| # | Caso | Prova |
+|---|---|---|
+| J22d.1 | Com o isolamento ligado, o operador de Suporte vê Suporte e a conversa sem setor, nunca a de Comercial; o de Comercial vê o inverso | spec `expediente-e-setor`: **ainda não executada** |
+| J22d.2 | O gerente vê as três conversas | spec `expediente-e-setor`: **ainda não executada** |
+| J22d.3 | O link direto e a API para a conversa do outro setor não entregam nada | spec `expediente-e-setor`: **ainda não executada** |
+| J22d.4 | Conversa nova aparece sozinha só para quem vê o setor; a transferida some de quem perdeu o acesso | spec `expediente-e-setor-tempo-real`: **fora do gate, ainda não executada** |
+
+**Não provado:** o RF-9 (Realtime) fica sem prova até a J22d.4 rodar; se a perda de INSERT da T0(c) reaparecer, investigar antes de declarar.
+
+### J22c — Integração com token restrito a um departamento (#67, T3.6)
+
+Sem tela: a jornada é de uma integração externa que chama `/api/mcp`. O token com alcance nasce pela API.
+
+| Caso | O que se prova | Resultado |
+|---|---|---|
+| J22c.1 | Com o isolamento ligado, o token do setor A não lista nem abre conversa do setor B, e escrever nela não muda nada | spec `mcp-token-por-setor` (CA-1 e CA-2): **passou** no CI do PR #238 |
+| J22c.2 | Casos, compromissos, retornos, marcadores e radar não entregam o que vem de conversa de outro setor | spec `mcp-token-por-setor`: **passou** no CI do PR #238 |
+| J22c.3 | Com o isolamento desligado, o token restrito vê como antes | spec `mcp-token-por-setor`: **passou** no CI do PR #238 |
+
+| J22c.4 | O admin cria o token pela tela: sem escolher o alcance o botão fica desabilitado; com o departamento escolhido, o token nasce com ele e a lista o mostra | spec `api-tokens-alcance`: **ainda não executada** |
+
+**Não provado:** a edição do alcance de um token que já existe (não há).
+
+## J23 — Mencionar um colega numa nota interna, escolhendo-o numa lista `[P1]` (2026-11-25)
+
+**Por que importa:** a nota interna é onde o time passa o caso adiante, e a menção é o que faz o colega
+saber. Até a #69 quem escrevia a nota tinha de adivinhar como o servidor casa o nome — e errar **não
+avisava ninguém, em silêncio**. Medido para a spec: `@João D'Ávila` é cortado no apóstrofo e o João nunca
+é avisado; `@Ana` avisa toda "Ana" da organização, por primeiro nome.
+
+**Onde:** Inbox › conversa › aba "Nota interna" › digitar `@`.
+
+Prova pela tela, num build de produção local contra o Supabase local (sem Redis, como o primeiro deploy de
+um cliente), com **quatro atendentes `agent` simulados em contextos de navegador separados**: Ana Silva (a
+autora), Beto, Beto Santos (colide com o Beto por primeiro nome) e João D'Ávila (apóstrofo). Spec:
+`tests/e2e/nota-mencao.spec.ts`; evidência em `.superpowers/evidence/nota-mencao/`.
+
+| # | Caso | Resultado |
+|---|---|---|
+| J23.1 | Em **nota**, `@` abre a lista e a autora **não** aparece; em **mensagem**, `@` é só texto e a lista nunca abre | **PASS** — local |
+| J23.2 | `@be` lista Beto e Beto Santos. Escolher "Beto" por **clique** insere `@<user_id>` (o nome sozinho atingiria também o Beto Santos); escolher "João D'Ávila" por **teclado** também insere o id (o apóstrofo cortaria o nome). **Enter com a lista aberta seleciona e não salva a nota** | **PASS** — local |
+| J23.3 | Salvar a nota faz **1** `POST …/notes` (201) e **nenhum** `POST /api/v1/messages`: nada vai ao cliente | **PASS** — local |
+| J23.4 | O servidor emite `user.mentioned` **só** para Beto e João; o Beto Santos não recebe (conferido no `event_log`) | **PASS** — local |
+| J23.5 | A lista fica dentro da janela e acima do campo, sem rolagem lateral, a 1440 px **e a 390 px** (`getBoundingClientRect`) | **PASS** — local |
+| J23.6 | O mencionado recebe o aviso **ao vivo**, sem recarregar, e o clique nele abre a conversa | **PASS** — CI (`1c9b915`, PR #161), com o botão "Abrir conversa" do aviso; não executado localmente |
+
+**J23.6 — histórico da dívida (#137, resolvida no #156 pela migration 0244):** em 2026-11-25, `conversation_notes` **não está** na publicação `supabase_realtime`:
+nem no `baseline.sql` nem em nenhuma migration (`select tablename from pg_publication_tables where
+pubname='supabase_realtime'` não a lista num banco montado só com o baseline). A tabela já constava em
+`DIVIDA_CONHECIDA` de `tests/unit/realtime-assinatura-tem-publicacao.test.ts`; o e2e da #69 só a expôs, ao
+exigir o CA-2. O aviso in-app de menção (`useCrmAlerts`) e a nota aparecendo ao vivo na conversa
+(`useConversationNotes`) dependem de Realtime nessa tabela, então **não funcionam em nenhuma instalação**, e
+isso é anterior à #69. A página do Beto, logado e com a conversa aberta, ficou 30 s sem toast, e o servidor
+tinha emitido o evento.
+
+Consertar é mudança de schema (migration + apêndice do baseline + MANIFEST), que a spec #69 proíbe nesta
+issue (`02-design.md` §4). O que segue neste parágrafo descreve o estado de antes do #156. Medido num experimento local em 2026-11-25: publicar a tabela faz este caso
+passar, e tirá-la da publicação o faz falhar de novo. **Publicar sozinho não basta e vaza:** a política de
+leitura das notas só exige ser membro da organização, e a `FOR ALL` de escrita também concede SELECT, então
+um agente que não vê a conversa passaria a receber o texto da nota por Realtime. A #137 propõe apertar a
+leitura, separar a `FOR ALL` e só então publicar. Quando ela for resolvida, trocar `test.fixme` por `test`
+em `nota-mencao.spec.ts`.
+
+**Não provado:** a **bandeja do sistema operacional** (o Playwright não a alcança; o spec substitui só a
+classe `Notification` e dispararia o `onclick` real do produto); a acessibilidade com **leitor de tela**
+(só por papéis/ARIA nos testes unitários); a tela em **espanhol** pelo browser (o guarda de i18n cobre as
+chaves). **Visível na evidência:** a nota salva mostra o `@<user_id>` cru no `NoteCard` — é o custo da Q1
+(o id é o único token inequívoco), e destacar a menção no cartão ficou fora de escopo (Q4).
+
+## J24 — Gestor acompanha a conversa de outro sem zerar as não lidas `[P1]` (2026-11-30)
+
+**Por que importa:** o contador é como o atendente sabe que há cliente esperando. Até a #70, quem abria a
+conversa o zerava, inclusive um gestor que só olhava.
+
+**Onde:** Inbox › conversa de outro atendente (selo "Conversa de <nome>" no cabeçalho).
+
+Spec: `tests/e2e/modo-espiao.spec.ts`. Passou no CI em 2026-11-30 (`a82922f`, PR #163); **não** foi executada localmente.
+
+| # | Caso | Resultado |
+|---|---|---|
+| J24.1 | A gerente abre a conversa do atendente: vê o selo, nenhum `mark-read` sai e o contador segue 3 | PASSOU no CI |
+| J24.2 | A leitura dela gera 1 linha `conversation.spy_viewed`, e reler na janela não soma | PASSOU no CI |
+| J24.3 | O titular abre: sem selo, e o contador zera | PASSOU no CI |
+| J24.4 | A gerente vira titular: o selo some e o contador volta a zerar para ela | PASSOU no CI |
+| J24.5 | A gerente responde a conversa do atendente: o contador dele se mantém (#176) | NÃO PROVADO pela tela; coberto por teste unitário e de banco |
+
+**Limites:** o J24.2 foi provado com o Redis inalcançável (reserva em memória). No J24.4 a troca de titular é
+feita direto no banco, não pelos botões de assumir ou transferir.
+
+## J25 — Cadastrar a empresa do cliente e achá-la pelo contato `[P1]` (2026-12-02)
+
+**Por que importa:** quem vende para empresa precisa do CNPJ, do endereço e das inscrições num lugar só, e de saber quem
+trabalha em cada uma. Sem isso o cadastro vive em planilha ao lado do CRM.
+
+**Onde:** CRM › Empresas (`/app/companies`, também pelo ⌘K) e o contato (campo Empresa e bloco Endereço).
+
+Spec: `tests/e2e/empresas.spec.ts` (6 testes). Passou no CI em 2026-12-02 (`67cf2e1`, PR #198, parte 3 do `e2e`); **não** foi
+executada localmente.
+
+| # | Caso | Resultado |
+|---|---|---|
+| J25.1 | O manager cadastra a empresa pela tela; CNPJ com dígito errado nem sai do diálogo; a lista acha pelo CNPJ com máscara | PASSOU no CI |
+| J25.2 | O mesmo CNPJ numa segunda empresa é recusado dizendo qual empresa o usa | PASSOU no CI |
+| J25.3 | A página da empresa mostra endereço e inscrições | PASSOU no CI |
+| J25.4 | No contato: escolhe a empresa, preenche o endereço; as duas páginas se enxergam; tirar a empresa desfaz o vínculo | PASSOU no CI |
+| J25.5 | O admin anonimiza o contato; a empresa fica, e a Central abre o aviso (sem o nome da pessoa), que leva à empresa | PASSOU no CI |
+| J25.6 | O agent edita e não vê Excluir (a API responde 403); o manager exclui | PASSOU no CI |
+
+**Limites:** o contato de partida é criado pela API (a criação do contato não é o que está sob teste). O aviso da Q7
+também é medido no banco (`tests/invariants/empresas-isolamento-e-papel.test.ts`), onde as duas funções de
+anonimização reais são chamadas. O idioma espanhol é coberto pelo guarda de tradução, não por esta spec.
+
+**Depois do #198:** os blocos "Endereço" e "Inscrições" passaram a começar recolhidos quando vazios (design §2.5), e a spec
+J25.1 e J25.4 abrem o bloco antes de preencher.

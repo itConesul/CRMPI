@@ -62,7 +62,8 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     });
   const delivery = meetingDeliverySchema.safeParse(data.meeting_delivery);
   const deliveryJob = delivery.success && delivery.data.state === "queued" && data.meeting_delivery_job_id
-    ? await db.from("job_queue").select("status").eq("organization_id",org).eq("id",data.meeting_delivery_job_id).maybeSingle()
+    // A fila é do servidor (#67, T4b, Q-7): a sessão não a lê. O compromisso já foi provado pela sessão, acima.
+    ? await createAdminClient().from("job_queue").select("status").eq("organization_id",org).eq("id",data.meeting_delivery_job_id).maybeSingle()
     : {data:null,error:null};
   if (deliveryJob.error) return fail("internal_error","Não foi possível conferir o envio do link.",500,{requestId});
   const deliveryState = delivery.success ? delivery.data.state === "queued" && !["pending","running"].includes(deliveryJob.data?.status ?? "") ? "failed" : delivery.data.state : "none";

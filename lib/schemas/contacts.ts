@@ -9,6 +9,8 @@
  */
 import { z } from "zod";
 
+import { enderecoShape } from "./endereco";
+
 const PHONE_REGEX = /^\+\d{8,15}$/;
 const CPF_DIGITS = /^\d{11}$/;
 
@@ -63,6 +65,10 @@ export const contactCreateSchema = z.object({
   source_metadata: z.record(z.string(), z.unknown()).optional(),
   consent: z.record(z.string(), z.unknown()).optional(),
   custom_fields: customFieldsSchema.optional(),
+  /** Empresa do contato (#171). `null` desvincula; a FK recusa empresa de outra organização. */
+  company_id: z.string().uuid().nullable().optional(),
+  /** Endereço do contato (#171, RF-7): sete partes de texto; `null` limpa a parte. O contato não tem inscrições. */
+  ...enderecoShape,
 });
 export type ContactCreate = z.infer<typeof contactCreateSchema>;
 

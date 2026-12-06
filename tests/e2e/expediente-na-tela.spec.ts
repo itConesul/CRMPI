@@ -6,8 +6,9 @@
  * desabilitados — e que o `manager` e quem está dentro do horário NÃO veem nada disso.
  *
  * ## O que ele NÃO prova
- * A tela de CONFIGURAÇÃO do expediente (T6) ainda não existe: o expediente é gravado por service role,
- * como o `expediente-barra-a-acao.spec.ts` faz. O contador de barrados (`barrados_hoje`, T2d) só é
+ * A tela de CONFIGURAÇÃO do expediente (T6) é provada em `expediente-tela-de-configuracao.spec.ts`; aqui o
+ * expediente é gravado por service role para montar o cenário do atendente, como o
+ * `expediente-barra-a-acao.spec.ts` faz. O contador de barrados (`barrados_hoje`, T2d) só é
  * provado aqui no caminho `null`, porque o e2e do CI NÃO tem Redis; o número é provado no unitário da
  * rota (`route.test.ts`) e com um Redis real, com a saída colada no PR.
  *
@@ -213,13 +214,9 @@ test.describe("expediente na tela do atendente", () => {
     expect(resposta.status(), "mark-read é isento do gate de expediente").toBe(200);
     expect(respostas.map((x) => x.codigo)).not.toContain("OUT_OF_WORK_HOURS");
 
-    // E o efeito é real: o contador zerou no banco.
-    await expect
-      .poll(async () => {
-        const { data } = await admin.from("conversations").select("unread_count_for_assignee").eq("id", conversationId).single();
-        return (data as { unread_count_for_assignee: number } | null)?.unread_count_for_assignee;
-      }, { timeout: 15_000 })
-      .toBe(0);
+    // A conversa é SEM DONO, e desde a #70 (Q2) ninguém zera o contador dela até alguém assumir.
+    const { data: depois } = await admin.from("conversations").select("unread_count_for_assignee").eq("id", conversationId).single();
+    expect((depois as { unread_count_for_assignee: number } | null)?.unread_count_for_assignee).toBe(1);
 
     // Enquanto isso o resto continua travado: a leitura abriu, a escrita ao cliente não.
     await expect(page.getByTestId("composer-barrado-por-expediente")).toBeVisible();
