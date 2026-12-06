@@ -11,6 +11,4 @@ O alcance só vale com o isolamento por setor ligado, que vem desligado. Quando 
 passam a ver apenas as conversas sem departamento: uma integração que precisa de mais tem de ganhar um token novo com o
 alcance certo.
 
-**Não ligue o isolamento ainda:** a equipe de outro setor continua lendo as conversas pela aplicação.
-
 A atualização não pede nada de você.
