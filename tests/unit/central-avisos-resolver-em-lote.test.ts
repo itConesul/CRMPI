@@ -7,9 +7,12 @@
  * `["organization_id", org]` está na lista. Isso guarda a CHAMADA, não o
  * efeito: um `.eq("organization_id", …)` aplicado ao lugar errado, ou um
  * `.or()` acrescentado depois dele, satisfaz a asserção e continua resolvendo o
- * aviso do vizinho. O `admin` daqui é service role — ele bypassa RLS, então o
- * único filtro que existe é o que a rota escreve, e o teste tem de medir o que
- * SOBROU na tabela.
+ * aviso do vizinho. O `admin` daqui é service role — ele bypassa RLS, então na
+ * escrita o único filtro que existe é o que a rota escreve, e o teste tem de medir
+ * o que SOBROU na tabela.
+ *
+ * Desde a T4b da #67 os ids saem da consulta pela SESSÃO (a RLS decide o que a
+ * pessoa vê) e o admin só atualiza esses.
  *
  * Por isso a fixture é uma tabelinha em memória que APLICA os predicados: se a
  * rota perder o filtro de organização, a linha da outra org muda de status e o
@@ -31,9 +34,11 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
@@ -50,28 +55,40 @@ interface Linha {
 let tabela: Linha[];
 let erroDoBanco: { message: string } | null;
 
-/** Cliente de mentira que APLICA os `.eq()` — o efeito é o que se mede. */
-function adminFalso() {
+/** O que a RLS deixa a sessão ver. `null` = tudo o que a consulta pedir. */
+let visiveis: string[] | null;
+
+/** Cliente de mentira que APLICA os `.eq()` e o `.in()` — o efeito é o que se mede. */
+function clienteFalso(daSessao: boolean) {
   return {
     from(nome: string) {
       expect(nome).toBe("agent_inbox_items");
-      const filtros: Array<[keyof Linha, unknown]> = [];
+      const filtros: Array<(l: Linha) => boolean> = [];
       let patch: Partial<Linha> | null = null;
+      const rodar = () => {
+        if (erroDoBanco) return { data: null, error: erroDoBanco };
+        let alvo = tabela.filter((linha) => filtros.every((f) => f(linha)));
+        if (daSessao && visiveis) alvo = alvo.filter((l) => visiveis!.includes(l.id));
+        if (patch) for (const linha of alvo) Object.assign(linha, patch);
+        return { data: alvo.map((l) => ({ id: l.id })), error: null };
+      };
       const cadeia = {
         update(p: Partial<Linha>) {
+          expect(daSessao, "a sessão não tem UPDATE nesta tabela").toBe(false);
           patch = p;
           return cadeia;
         },
         eq(coluna: keyof Linha, valor: unknown) {
-          filtros.push([coluna, valor]);
+          filtros.push((l) => l[coluna] === valor);
           return cadeia;
         },
-        select() {
-          if (erroDoBanco) return Promise.resolve({ data: null, error: erroDoBanco });
-          const alvo = tabela.filter((linha) => filtros.every(([c, v]) => linha[c] === v));
-          if (patch) for (const linha of alvo) Object.assign(linha, patch);
-          return Promise.resolve({ data: alvo.map((l) => ({ id: l.id })), error: null });
+        in(coluna: keyof Linha, valores: unknown[]) {
+          filtros.push((l) => valores.includes(l[coluna]));
+          return cadeia;
         },
+        select: () => cadeia,
+        limit: () => cadeia,
+        then: (ok: (v: unknown) => unknown) => ok(rodar()),
       };
       return cadeia;
     },
@@ -84,6 +101,7 @@ const abertosDe = (org: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   erroDoBanco = null;
+  visiveis = null;
   tabela = [
     { id: "a1", organization_id: ORG, status: "open" },
     { id: "a2", organization_id: ORG, status: "open" },
@@ -97,8 +115,9 @@ beforeEach(() => {
     user: { id: ATOR, idioma: "pt-BR" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createAdminClient).mockReturnValue(
-    adminFalso() as unknown as ReturnType<typeof createAdminClient>,
+    clienteFalso(false) as unknown as ReturnType<typeof createAdminClient>,
   );
+  vi.mocked(createClient).mockResolvedValue(clienteFalso(true) as unknown as Awaited<ReturnType<typeof createClient>>);
 });
 
 describe("POST /api/v1/ai/inbox/resolve-all", () => {
@@ -114,6 +133,14 @@ describe("POST /api/v1/ai/inbox/resolve-all", () => {
     ).toEqual(["b1"]);
     // A linha já resolvida não entra na conta: `status = 'open'` é predicado, não enfeite.
     expect(tabela.find((l) => l.id === "a3")!.status).toBe("resolved");
+  });
+
+  it("resolve só o que a sessão enxerga: o aviso fora do alcance continua aberto", async () => {
+    visiveis = ["a1"];
+    const resposta = await POST();
+
+    expect((await resposta.json()).data).toEqual({ resolved_count: 1 });
+    expect(abertosDe(ORG)).toEqual(["a2"]);
   });
 
   it("audita UMA vez, com a contagem, sem resource_id e correlacionado ao X-Request-Id", async () => {
