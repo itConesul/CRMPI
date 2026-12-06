@@ -2027,7 +2027,9 @@ Sem tela: a jornada é de uma integração externa que chama `/api/mcp`. O token
 | J22c.2 | Casos, compromissos, retornos, marcadores e radar não entregam o que vem de conversa de outro setor | spec `mcp-token-por-setor`: **passou** no CI do PR #238 |
 | J22c.3 | Com o isolamento desligado, o token restrito vê como antes | spec `mcp-token-por-setor`: **passou** no CI do PR #238 |
 
-**Não provado:** a escolha do alcance pela tela, que ainda não existe (T7).
+| J22c.4 | O admin cria o token pela tela: sem escolher o alcance o botão fica desabilitado; com o departamento escolhido, o token nasce com ele e a lista o mostra | spec `api-tokens-alcance`: **ainda não executada** |
+
+**Não provado:** a edição do alcance de um token que já existe (não há).
 
 ## J23 — Mencionar um colega numa nota interna, escolhendo-o numa lista `[P1]` (2026-11-25)
 
