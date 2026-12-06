@@ -71,13 +71,14 @@ test.beforeAll(async () => {
   // Como o produto grava (0250 e os emissores): a conversa vai na coluna. A da outra organização não pode (FK composta).
   for (const [i, id] of conversations.entries()) await insert("agent_inbox_items", { organization_id: orgs[0], kind: "handoff", severity: "warn", title: `Conversa ${titles[i]}`, ref_kind: "conversation", ref_id: id, conversation_id: i < 3 ? id : null });
   for (const [i, id] of leads.entries()) await insert("agent_inbox_items", { organization_id: orgs[0], kind: "other", severity: "warn", title: `Negócio ${titles[i]}`, ref_kind: "lead", ref_id: id });
-  for (const [title, kind, ref_kind, ref_id] of [
-    ["Contato para conferir", "handoff", "contact", contacts[0]],
+  // O handoff por contato também grava a conversa (T3.3b); sem ela o aviso é só de gerente.
+  for (const [title, kind, ref_kind, ref_id, conversa] of [
+    ["Contato para conferir", "handoff", "contact", contacts[0], conversations[0]],
     ["Referência removida", "other", "conversation", randomUUID()],
     ["Conexão para revisar", "qr_rescan", "channel_session", channel],
     ["Orçamento para revisar", "budget_warning", "ai_budget", orgs[0]],
     ["Modelo do canal mudou", "channel_template_review", null, null],
-  ]) await insert("agent_inbox_items", { organization_id: orgs[0], kind, severity: "warn", title, ref_kind, ref_id });
+  ]) await insert("agent_inbox_items", { organization_id: orgs[0], kind, severity: "warn", title, ref_kind, ref_id, ...(conversa ? { conversation_id: conversa } : {}) });
 });
 test.afterAll(async () => {
   // As páginas/contextos de cada teste já foram fechados pelo runner.
