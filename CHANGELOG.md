@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.1.0] — 2026-12-06
+
+### Adicionado
+
+- **Claude Haiku 5.5, Sonnet 5.5 e Opus 5.5 para escolher nos agentes** O catálogo de modelos e o editor de agentes passam a oferecer a geração 5.5 da Anthropic. O Haiku 5.5 custa um décimo do
+  Haiku 4.5 (US$0,10 de entrada e US$0,50 de saída por milhão de tokens) e serve para atendimento de alto volume. O Opus 5.5
+  sai mais barato que o Opus 5. O modelo padrão continua o mesmo: nenhum agente que já existe muda de modelo sozinho.
+
+  A atualização não pede nada de você.
+
 ## [2.0.0] — 2026-12-06
 
 ### ⚠️ Requer atenção
@@ -4001,7 +4011,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v2.0.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/itConesul/CRMPI/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/itConesul/CRMPI/compare/v1.25.0...v2.0.0
 [1.25.0]: https://github.com/itConesul/CRMPI/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/itConesul/CRMPI/compare/v1.23.7...v1.24.0
