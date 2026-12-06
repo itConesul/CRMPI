@@ -211,8 +211,10 @@ beforeAll(() => {
         -- entre o tenant A e o e-mail do cliente do tenant B é a policy.
         if not exists (select 1 from public.contact_field_proposals where organization_id = v_org) then
           insert into public.contact_field_proposals
-            (organization_id, contact_id, campo, valor_proposto, expires_at)
-            values (v_org, v_contact, 'email', 'rls-invariant@exemplo.test', now() + interval '7 days');
+            (organization_id, contact_id, conversation_id, campo, valor_proposto, expires_at)
+            -- com conversa: sem ela, a proposta é só de manager+ (T4b, Q-2) e o controle com agent não leria.
+            values (v_org, v_contact, (select id from public.conversations where organization_id = v_org limit 1),
+                    'email', 'rls-invariant@exemplo.test', now() + interval '7 days');
         end if;
 
         if not exists (select 1 from public.catalog_products where organization_id = v_org) then

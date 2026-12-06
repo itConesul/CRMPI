@@ -15,6 +15,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      fn_agenda_ocupacao: {
+        Args: { p_ate: string; p_de: string; p_org: string; p_owner: string }
+        Returns: { ends_at: string; starts_at: string; status: string }[]
+      }
       fn_criar_api_token: {
         Args: {
           p_created_by: string
@@ -7887,6 +7891,10 @@ export type Database = {
         Args: { p_contact: string; p_org: string }
         Returns: Json
       }
+      fn_pode_ver_lead_do_contato: {
+        Args: { p_contact: string; p_org: string }
+        Returns: boolean
+      }
       fn_service_boundary: {
         Args: { p_conversation: string; p_org: string }
         Returns: Json
@@ -8202,6 +8210,10 @@ export type Database = {
       fn_estampar_atribuicao_de_anuncio: {
         Args: { p_contact: string; p_metadata: Json; p_platform: string }
         Returns: undefined
+      }
+      fn_demanda_visivel: {
+        Args: { p_demanda: string; p_org: string }
+        Returns: boolean
       }
       fn_expurgar_auditoria_vencida: {
         Args: { p_limite?: number; p_retencao_dias?: number }

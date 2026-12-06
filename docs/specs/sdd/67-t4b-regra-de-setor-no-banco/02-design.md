@@ -106,6 +106,24 @@ comportamento no dia da atualização e vai para o changelog.
 
 `before_send_traces` fica fora (a T3.2 não achou texto de conversa). Nenhuma coluna nova.
 
+### Desvios na implementação (PR 2)
+- `crm_lead_activities`: a regra de conversa vale só na **leitura**. A transferência grava a atividade pela sessão depois
+  de transferir, quando quem transferiu pode já não ver a conversa; exigir na inserção perderia o registro.
+- Duas funções `security definer` que o §4 não cita: `fn_demanda_visivel` (a ponte `demanda_conversas` deixa de ser
+  legível pela sessão) e `fn_pode_ver_lead_do_contato` (para "não há lead" não se confundir com "não vejo o lead").
+  **Aprovados pelo dono em 2026-12-05 ([#67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7444907572)), assim como a regra só na leitura.**
+
+- **Revisão dos desvios (2026-12-05, aprovada pelo dono, [#67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7445575033)), depois dos testes vizinhos:** `demanda_conversas` **não** é revogada; segue a
+  conversa (`fn_atrito_metrics` a lê com a sessão: a premissa "só o servidor lê" estava errada, o que altera a Q-7 só
+  nesse ponto). `agent_inbox_items`, `crm_lead_activities` e `lead_checkpoints` **não** restringem a inserção. Fica em
+  aberto: pela API ainda se insere nessas três uma linha que aponte para conversa invisível, como antes desta tarefa.
+  A retomada passa a gravar a conversa no checkpoint.
+
+- **Ajustes depois do e2e (2026-12-05, [#67](https://github.com/itConesul/CRMPI/issues/67#issuecomment-7446228982); decididos sob autorização geral do dono, a confirmar na revisão):**
+  o checkpoint da devolução volta a ser gravado **sem** conversa (substitui a frase acima sobre a retomada) e a memória
+  anterior é lida no servidor; função `fn_agenda_ocupacao` para o cálculo de horários livres contar os compromissos que
+  quem marca não vê, devolvendo só início, fim e situação.
+
 ## 5. Rotas com client admin
 `ai/inbox` (GET), `ai/inbox/[id]`, `ai/inbox/resolve-all` e `demandas/[id]` aplicam `lib/visibilidade` na consulta, antes
 de ler ou escrever. `resolve-all` passa a resolver só o que quem chama enxerga. Cada uma sai da lista `pessoa` da
