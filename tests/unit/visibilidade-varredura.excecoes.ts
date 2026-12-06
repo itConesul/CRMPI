@@ -90,24 +90,10 @@ export const GLOBS: readonly EntradaPorGlob[] = [
   { prefixo: "app/api/v1/admin/", categoria: "plataforma", motivo: "`requirePlatformAdmin`: a função SQL já devolve `true` para platform admin" },
 ];
 
-const T35 = "T3.5 (aplicar a função na rota de pessoa)";
 const CHAMADOR = "classificar o chamador: quem passa o client decide se é pessoa, sistema ou MCP";
 
 /** DÍVIDA. Por arquivo. Só diminui. */
 export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
-  // ── pessoa: rota que serve uma pessoa com client admin. A T3.5 classifica por CHAMADA e migra o que lê.
-  ...[
-    "app/api/v1/ai/inbox/[id]/route.ts",
-    "app/api/v1/ai/inbox/resolve-all/route.ts",
-    "app/api/v1/ai/inbox/route.ts",
-    "app/api/v1/demandas/[id]/route.ts",
-  ].map((arquivo): EntradaPorArquivo => ({
-    arquivo,
-    categoria: "pessoa",
-    motivo: "rota que serve uma pessoa e lê tabela protegida com client admin (ou com tabela em variável)",
-    destino: T35,
-  })),
-
   // ── indeterminado: o client chega por parâmetro (ou é criado no arquivo, sem se saber quem chama). NÃO é seguro.
   ...[
     "app/api/v1/agenda/agendamentos/_handler.ts",
@@ -217,7 +203,7 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
     motivo: "le calendar_appointments pela SESSAO (a RLS vale) e so depois usa admin para o recibo e o followup, por id de uma linha que a pessoa provou ver",
     propriedade: "sessao-primeiro",
     teste: "app/api/v1/agenda/agendamentos/[id]/route.test.ts",
-    leituras: [{ forma: "admin", tabela: "followup_enrollments" }],
+    leituras: [{ forma: "admin", tabela: "followup_enrollments" }, { forma: "admin", tabela: "job_queue" }],
   },
   {
     arquivo: "app/api/v1/conversations/[id]/draft-reply/route.ts",
@@ -308,10 +294,34 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
       { forma: "indeterminado", tabela: "conversations" },
     ],
   },
+  {
+    arquivo: "app/api/v1/ai/inbox/[id]/route.ts",
+    categoria: "classificada",
+    motivo: "a sessão (RLS) prova que vê o aviso antes de o client admin atualizá-lo; a sessão não tem UPDATE na tabela",
+    propriedade: "sessao-primeiro",
+    teste: "tests/unit/rotas-admin-so-o-que-se-ve.test.ts",
+    leituras: [{ forma: "admin", tabela: "agent_inbox_items" }],
+  },
+  {
+    arquivo: "app/api/v1/ai/inbox/resolve-all/route.ts",
+    categoria: "classificada",
+    motivo: "os ids resolvidos saem da consulta pela sessão (RLS); o client admin só atualiza esses",
+    propriedade: "sessao-primeiro",
+    teste: "tests/unit/rotas-admin-so-o-que-se-ve.test.ts",
+    leituras: [{ forma: "admin", tabela: "agent_inbox_items" }],
+  },
+  {
+    arquivo: "app/api/v1/demandas/[id]/route.ts",
+    categoria: "classificada",
+    motivo: "a sessão (RLS) prova que vê a demanda antes de o client admin escrever ou encerrar",
+    propriedade: "sessao-primeiro",
+    teste: "tests/unit/rotas-admin-so-o-que-se-ve.test.ts",
+    leituras: [{ forma: "admin", tabela: "demandas" }],
+  },
 ];
 
 /**
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 4, mcp: 0, indeterminado: 25 } as const;
+export const TETO = { pessoa: 0, mcp: 0, indeterminado: 25 } as const;

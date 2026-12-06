@@ -55,6 +55,7 @@ const UPDATE_DE_COLUNA: Record<string, string[]> = { lead_state: ["next_action"]
 
 /** Tabelas do laço que perderam também a LEITURA por outra tarefa da #67, compatível com esta. */
 const SEM_LEITURA_DE_SESSAO = [
+  "job_queue", // T4b, Q-7, migration 0256: a rota do compromisso lê com o client admin
   "lead_state_transitions", // T3.1, migration 0242 (#147)
   "outbound_copies", // T3.0, migration 0241 (#145)
 ];

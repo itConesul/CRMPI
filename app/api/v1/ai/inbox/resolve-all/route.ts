@@ -35,8 +35,12 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+
+/** Ids por volta: cabe no teto de linhas do PostgREST e no tamanho da URL do `.in()`. */
+const LOTE = 200;
 
 export async function POST(req?: Request): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -54,21 +58,41 @@ export async function POST(req?: Request): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user: authUser, org } = authz;
 
-  // Service role bypassa RLS: o filtro por organização é EXPLÍCITO e vem da org
-  // ativa resolvida do cookie, nunca do corpo. Sem ele o update alcançaria os
-  // avisos de todos os tenants da instalação.
+  // Resolve só o que quem chama ENXERGA (#67, T4b): os ids saem da consulta pela sessão, em lotes (a resposta do
+  // PostgREST tem teto de linhas), e a escrita vai com o client admin, porque a sessão não tem UPDATE aqui. O filtro por
+  // organização é explícito nas duas pontas e vem do cookie, nunca do corpo.
+  const supabase = await createClient();
   const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("agent_inbox_items")
-    .update({ status: "resolved" })
-    .eq("organization_id", org.orgId)
-    .eq("status", "open")
-    .select("id");
-  if (error) {
-    return fail("internal_error", t("Falha ao resolver os avisos."), 500, { requestId });
+  let count = 0;
+  for (;;) {
+    const { data: visiveis, error: erroDeLeitura } = await supabase
+      .from("agent_inbox_items")
+      .select("id")
+      .eq("organization_id", org.orgId)
+      .eq("status", "open")
+      .limit(LOTE);
+    if (erroDeLeitura) {
+      return fail("internal_error", t("Falha ao resolver os avisos."), 500, { requestId });
+    }
+    const ids = ((visiveis ?? []) as Array<{ id: string }>).map((l) => l.id);
+    if (ids.length === 0) break;
+
+    const { data, error } = await admin
+      .from("agent_inbox_items")
+      .update({ status: "resolved" })
+      .eq("organization_id", org.orgId)
+      .eq("status", "open")
+      .in("id", ids)
+      .select("id");
+    if (error) {
+      return fail("internal_error", t("Falha ao resolver os avisos."), 500, { requestId });
+    }
+    const resolvidos = data?.length ?? 0;
+    count += resolvidos;
+    // Nada mudou apesar de haver linha aberta (outra aba resolveu antes): sair evita laço sem fim.
+    if (resolvidos === 0) break;
   }
 
-  const count = data?.length ?? 0;
   if (count > 0) {
     await audit({
       action: "ai.inbox_item_status_changed",

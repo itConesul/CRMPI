@@ -388,6 +388,8 @@
     {"id":"tokenalcance","lane":"dados","col":15,"type":"database","label":"api_tokens.department_scope e api_token_departments","sublabel":"T3.6: o alcance do token; só o servidor escreve, por fn_criar_api_token (migration 0252)"},
     {"id":"rotatokens","lane":"servidor","col":15,"type":"service","label":"/settings/api-tokens","sublabel":"T3.6: admin cria o token com alcance por departamento; audit token.created; ainda sem escolha na tela (T7)"},
     {"id":"mcpalcance","lane":"servidor","col":16,"type":"service","label":"MCP: ator token e visibilidade-das-ferramentas","sublabel":"T3.6: o ator sai da linha do token; as ferramentas filtram na consulta ou guardam antes do efeito"},
+    {"id":"rlsderivadas","lane":"dados","col":17,"type":"database","label":"RLS das tabelas ligadas à conversa","sublabel":"T4b (migrations 0253 a 0257): fn_can_view_conversation com departamento; políticas restritivas nas derivadas; fila só do servidor"},
+    {"id":"rotassessaoprimeiro","lane":"servidor","col":17,"type":"service","label":"Central de avisos e demandas (rotas)","sublabel":"T4b: provam pela sessão o que a pessoa vê antes de escrever com o client admin"},
     {"id":"telainterruptor","lane":"humano","col":18,"type":"service","label":"Interruptor do isolamento na tela","sublabel":"T6b: só admin; confirma e mostra quantos tokens ficam restritos"}
   ],
   "edges": [
@@ -470,8 +472,12 @@
     {"id":"e79","from":"tokenalcance","to":"departamentos","label":"vincula o token a setores"},
     {"id":"e80","from":"mcpalcance","to":"visregra","label":"decide com a mesma regra"},
     {"id":"e81","from":"mcpalcance","to":"viscarregar","label":"lê o interruptor da organização"},
-    {"id":"e82","from":"telainterruptor","to":"rotainterruptor","label":"liga e desliga"},
-    {"id":"e83","from":"telainterruptor","to":"secaodepartamentos","label":"mora na seção"}
+    {"id":"e82","from":"rlsderivadas","to":"departamentos","label":"lê o departamento da pessoa"},
+    {"id":"e83","from":"rotassessaoprimeiro","to":"rlsderivadas","label":"consulta pela sessão"},
+    {"id":"e84","from":"rotainterruptor","to":"rlsderivadas","label":"liga a regra de setor"},
+    {"id":"e85","from":"rlsderivadas","to":"visregra","label":"espelhada no TypeScript"},
+    {"id":"e86","from":"telainterruptor","to":"rotainterruptor","label":"liga e desliga"},
+    {"id":"e87","from":"telainterruptor","to":"secaodepartamentos","label":"mora na seção"}
   ],
   "cards": [
     {

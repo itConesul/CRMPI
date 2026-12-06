@@ -83,7 +83,8 @@ test.beforeAll(async () => {
   for (let i = 0; i < QUANTOS; i += 1) {
     await insert("agent_inbox_items", {
       organization_id: orgs[0],
-      kind: "handoff",
+      kind: "other", // aviso da organização: handoff sem conversa é só de manager+ (#67, T4b)
+
       severity: "warn",
       title: TITULO(i),
       body: `Motivo: contrato. Cliente: Fernando Rocha ${i}.`,
@@ -92,7 +93,8 @@ test.beforeAll(async () => {
   }
   await insert("agent_inbox_items", {
     organization_id: orgs[1],
-    kind: "handoff",
+    kind: "other", // aviso da organização: handoff sem conversa é só de manager+ (#67, T4b)
+
     severity: "warn",
     title: TITULO_VIZINHA,
     status: "open",
