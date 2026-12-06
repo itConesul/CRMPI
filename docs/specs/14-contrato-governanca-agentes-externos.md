@@ -305,7 +305,7 @@ não tem `user_id`: `api_tokens.created_by` é o admin que o criou, não quem o 
 | ligado | `department_scope = 'departments'` | só a conversa sem departamento ou de um dos departamentos do token; sem nenhum, só a sem departamento |
 
 - O alcance nasce em `POST /api/v1/settings/api-tokens` (`department_scope` e `department_ids`; omitidos, o token fica
-  restrito ao que não tem departamento). Token antigo também é `departments`. Ainda não há tela para escolher (T7).
+  restrito ao que não tem departamento). Token antigo também é `departments`. A tela de API tokens (Configurações › API tokens) exige escolher o alcance ao criar e o mostra na lista.
 - Conversa fora do alcance responde **como inexistente**, na leitura e na escrita. Vale também para o que é ligado a uma
   conversa (casos, compromissos, retornos); o que foi criado sem conversa segue visível.
 - Não são filtrados: negócios (a dimensão do lead não tem departamento), a base de conhecimento, a memória da

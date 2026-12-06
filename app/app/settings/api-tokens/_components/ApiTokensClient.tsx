@@ -1,6 +1,7 @@
 "use client";
 
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -10,6 +11,7 @@ import {
   useRevokeApiToken,
   type CreatedApiToken,
 } from "@/hooks/team/useApiTokens";
+import { apiClient } from "@/lib/api/client";
 import { copyToClipboard } from "@/lib/clipboard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +60,19 @@ const SCOPES: { id: string; label: string }[] = [
   { id: "audit:read", label: "Ler o log de auditoria" },
 ];
 
+/** O que a tela diz do alcance de um token (#67, T3.6, T7). */
+function descreverAlcance(
+  t: (s: string) => string,
+  tok: { department_scope: "organization" | "departments"; department_ids: string[] },
+  nomes: Map<string, string>,
+): string {
+  if (tok.department_scope === "organization") return t("Empresa inteira");
+  if (tok.department_ids.length === 0) return t("Só conversas sem departamento");
+  return tok.department_ids.map((id) => nomes.get(id) ?? "—").join(", ");
+}
+
+type Alcance = "organization" | "departments" | null;
+
 export function ApiTokensClient() {
   const tagDoIdioma = useTagDeIdioma();
   const t = useT();
@@ -70,6 +85,14 @@ export function ApiTokensClient() {
   const [scopes, setScopes] = useState<string[]>([]);
   const [expiresInDays, setExpiresInDays] = useState<string>("");
   const [created, setCreated] = useState<CreatedApiToken | null>(null);
+  // Sem opção pré-marcada: quem cria TEM de escolher (CA-11). Empresa inteira só por escolha explícita (RF-2).
+  const [alcance, setAlcance] = useState<Alcance>(null);
+  const [departamentosEscolhidos, setDepartamentosEscolhidos] = useState<string[]>([]);
+  const departamentos = useQuery({
+    queryKey: ["departamentos", "tokens"],
+    queryFn: async () => (await apiClient.get<{ data: Array<{ id: string; name: string }> }>("/api/v1/departments")).data,
+  });
+  const nomesDosDepartamentos = new Map((departamentos.data ?? []).map((d) => [d.id, d.name] as const));
 
   const tokens = data?.data ?? [];
 
@@ -79,16 +102,24 @@ export function ApiTokensClient() {
       toast.error(t("Selecione ao menos um escopo."));
       return;
     }
+    if (alcance === null) {
+      toast.error(t("Escolha o alcance do token."));
+      return;
+    }
     try {
       const res = await create.mutateAsync({
         name,
         scopes,
+        department_scope: alcance,
+        ...(alcance === "departments" ? { department_ids: departamentosEscolhidos } : {}),
         expires_in_days: expiresInDays ? Number(expiresInDays) : undefined,
       });
       setCreated(res.data);
       setName("");
       setScopes([]);
       setExpiresInDays("");
+      setAlcance(null);
+      setDepartamentosEscolhidos([]);
       setCreateOpen(false);
     } catch {
       /* noop */
@@ -119,6 +150,7 @@ export function ApiTokensClient() {
                 <TableHead>{t("Nome")}</TableHead>
                 <TableHead>{t("Prefixo")}</TableHead>
                 <TableHead>{t("Escopos")}</TableHead>
+                <TableHead>{t("Alcance")}</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>{t("Expira")}</TableHead>
                 <TableHead className="w-[120px]" />
@@ -139,6 +171,9 @@ export function ApiTokensClient() {
                         </Badge>
                       ))}
                     </div>
+                  </TableCell>
+                  <TableCell className="text-sm" data-testid="token-alcance">
+                    {descreverAlcance(t, tok, nomesDosDepartamentos)}
                   </TableCell>
                   <TableCell>
                     {tok.revoked_at ? (
@@ -213,6 +248,54 @@ export function ApiTokensClient() {
                 ))}
               </div>
             </div>
+            <fieldset className="space-y-2" data-testid="token-alcance-escolha">
+              <legend className="text-sm font-medium">{t("Alcance")}</legend>
+              <p className="text-xs text-muted-foreground">
+                {t("Vale quando o isolamento por departamento está ligado. Escolha o que este token pode enxergar.")}
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="alcance"
+                  checked={alcance === "departments"}
+                  onChange={() => setAlcance("departments")}
+                />
+                {t("Departamentos escolhidos")}
+              </label>
+              {alcance === "departments" ? (
+                <div className="ml-6 space-y-1" data-testid="token-departamentos">
+                  {(departamentos.data ?? []).length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{t("Nenhum setor cadastrado.")}</p>
+                  ) : null}
+                  {(departamentos.data ?? []).map((d) => (
+                    <label key={d.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={departamentosEscolhidos.includes(d.id)}
+                        onChange={(e) =>
+                          setDepartamentosEscolhidos((prev) =>
+                            e.target.checked ? [...prev, d.id] : prev.filter((x) => x !== d.id),
+                          )
+                        }
+                      />
+                      {d.name}
+                    </label>
+                  ))}
+                  <p className="text-xs text-muted-foreground">
+                    {t("Sem nenhum marcado, o token só enxerga as conversas sem departamento.")}
+                  </p>
+                </div>
+              ) : null}
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="alcance"
+                  checked={alcance === "organization"}
+                  onChange={() => setAlcance("organization")}
+                />
+                {t("Empresa inteira")}
+              </label>
+            </fieldset>
             <div className="space-y-2">
               <Label htmlFor="t-exp">{t("Expira em (dias) — opcional")}</Label>
               <Input
@@ -229,7 +312,7 @@ export function ApiTokensClient() {
               <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
                 {t("Cancelar")}
               </Button>
-              <Button type="submit" disabled={create.isPending}>
+              <Button type="submit" disabled={create.isPending || alcance === null}>
                 {t("Criar")}
               </Button>
             </DialogFooter>

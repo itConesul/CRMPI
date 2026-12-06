@@ -386,7 +386,7 @@
     { "id": "rotamembros", "lane": "servidor", "col": 9, "type": "service", "label": "GET e PUT /departments/[id]/members (T5b): manager+, lista inteira, só membros ativos" },
     { "id": "secaodepartamentos", "lane": "servidor", "col": 10, "type": "service", "label": "Seção Departamentos em Configurações › Atendimento (T6): admin cadastra e move; manager define pessoas" },
     {"id":"tokenalcance","lane":"dados","col":15,"type":"database","label":"api_tokens.department_scope e api_token_departments","sublabel":"T3.6: o alcance do token; só o servidor escreve, por fn_criar_api_token (migration 0252)"},
-    {"id":"rotatokens","lane":"servidor","col":15,"type":"service","label":"/settings/api-tokens","sublabel":"T3.6: admin cria o token com alcance por departamento; audit token.created; ainda sem escolha na tela (T7)"},
+    {"id":"rotatokens","lane":"servidor","col":15,"type":"service","label":"/settings/api-tokens","sublabel":"T3.6: admin cria o token com alcance por departamento; audit token.created; a tela de API tokens exige escolher o alcance (T7)"},
     {"id":"mcpalcance","lane":"servidor","col":16,"type":"service","label":"MCP: ator token e visibilidade-das-ferramentas","sublabel":"T3.6: o ator sai da linha do token; as ferramentas filtram na consulta ou guardam antes do efeito"}
   ],
   "edges": [
