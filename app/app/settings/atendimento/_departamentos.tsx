@@ -5,8 +5,8 @@
  * O `admin` cria, renomeia, apaga e move conversas; o `manager` lê os setores e define quem atende em cada um
  * (decisão A). A tela espelha as rotas: o que o papel não pode fazer não aparece.
  *
- * O isolamento por setor ainda não é ligado por aqui (T6b, depois da T4b), e a cópia diz isso: quem cadastra
- * setores não pode sair achando que um deles já esconde conversa do outro.
+ * O interruptor do isolamento (T6b, `_isolamento.tsx`) fica aqui, só para o `admin`, e a cópia diz em que estado está:
+ * quem cadastra setores não pode sair achando que um deles já esconde conversa do outro.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -20,6 +20,8 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { apiClient } from "@/lib/api/client";
+
+import { InterruptorDeIsolamento } from "./_isolamento";
 
 interface Setor {
   id: string;
@@ -56,7 +58,11 @@ function useExecutar(): { executar: Executar; ocupado: boolean } {
 export function DepartamentosSecao({
   podeAdministrar,
   conversasPorSetor,
+  isolamentoLigado = false,
+  tokensRestritos = null,
 }: {
+  isolamentoLigado?: boolean;
+  tokensRestritos?: number | null;
   /** `admin`: cria, renomeia, apaga e move conversas. */
   podeAdministrar: boolean;
   /** Contagem lida no servidor. Setor ausente = não foi possível contar (a tela mostra "—", nunca 0). */
@@ -89,11 +95,13 @@ export function DepartamentosSecao({
           {t("Departamentos")}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {t(
-            "Os setores da empresa e quem atende em cada um. O isolamento por setor ainda não está ligado: criar um setor não esconde conversas de ninguém.",
-          )}
+          {isolamentoLigado
+            ? t("Os setores da empresa e quem atende em cada um. O isolamento está ligado: cada atendente vê as conversas dos departamentos dele e as sem departamento.")
+            : t("Os setores da empresa e quem atende em cada um. O isolamento por setor ainda não está ligado: criar um setor não esconde conversas de ninguém.")}
         </p>
       </div>
+
+      {podeAdministrar ? <InterruptorDeIsolamento ligado={isolamentoLigado} tokensRestritos={tokensRestritos} /> : null}
 
       {podeAdministrar ? (
         <form onSubmit={criar} className="flex flex-wrap items-end gap-2">

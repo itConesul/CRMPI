@@ -90,6 +90,33 @@ test.describe("tela de departamentos", () => {
     expect(await setoresDoTeste()).toEqual([]);
   });
 
+  test("o admin liga o isolamento depois de confirmar, e desliga; o banco acompanha", async ({ page }) => {
+    const ligado = async () => {
+      const { data, error } = await service.from("organizations").select("settings").eq("id", orgId).single();
+      if (error) throw new Error(error.message);
+      return (data.settings as { department_isolation?: { enabled?: boolean } } | null)?.department_isolation?.enabled === true;
+    };
+    await loginComoAdmin(page, creds);
+    await page.goto(TELA);
+    const cartao = page.getByTestId("isolamento");
+    await expect(cartao.getByTestId("isolamento-estado")).toHaveText("Desligado", { timeout: 30_000 });
+    try {
+      await cartao.getByRole("button", { name: "Ligar isolamento" }).click();
+      await expect(cartao.getByTestId("isolamento-tokens")).toBeVisible();
+      expect(await ligado()).toBe(false);
+      await cartao.getByTestId("isolamento-confirmar").click();
+      await expect(cartao.getByTestId("isolamento-estado")).toHaveText("Ligado", { timeout: 20_000 });
+      expect(await ligado()).toBe(true);
+      fs.mkdirSync(EVIDENCIA, { recursive: true });
+      await page.screenshot({ path: path.join(EVIDENCIA, "02-isolamento-ligado.png"), fullPage: true });
+    } finally {
+      // As outras specs do job dependem do isolamento desligado.
+      if (await ligado()) await cartao.getByRole("button", { name: "Desligar isolamento" }).click();
+    }
+    await expect(cartao.getByTestId("isolamento-estado")).toHaveText("Desligado", { timeout: 20_000 });
+    expect(await ligado()).toBe(false);
+  });
+
   test("o manager não cria nem apaga, só define pessoas", async ({ page }) => {
     const { error } = await service.from("departments").insert({ organization_id: orgId, name: NOME });
     expect(error).toBeNull();
@@ -104,6 +131,7 @@ test.describe("tela de departamentos", () => {
     const cartao = page.getByTestId(`departamento-${NOME}`);
     await expect(cartao).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("departamento-criar")).toHaveCount(0);
+    await expect(page.getByTestId("isolamento")).toHaveCount(0);
     await expect(cartao.getByRole("button", { name: "Apagar", exact: true })).toHaveCount(0);
     await expect(cartao.getByRole("button", { name: "Pessoas", exact: true })).toBeVisible();
   });
