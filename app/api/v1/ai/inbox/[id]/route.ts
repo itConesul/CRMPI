@@ -12,6 +12,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,22 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       requestId,
       details: parsed.error.flatten(),
     });
+  }
+
+  // A sessão não tem UPDATE nesta tabela. Primeiro ela prova que vê o aviso (RLS, #67 T4b); fora do alcance responde
+  // igual a inexistente.
+  const supabase = await createClient();
+  const { data: visivel, error: erroDeLeitura } = await supabase
+    .from("agent_inbox_items")
+    .select("id")
+    .eq("id", id)
+    .eq("organization_id", org.orgId)
+    .maybeSingle();
+  if (erroDeLeitura) {
+    return fail("internal_error", t("Falha ao atualizar o aviso."), 500, { requestId });
+  }
+  if (!visivel) {
+    return fail("not_found", t("Aviso não encontrado nesta organização."), 404, { requestId });
   }
 
   const admin = createAdminClient();
