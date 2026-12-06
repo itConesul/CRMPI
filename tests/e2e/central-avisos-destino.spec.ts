@@ -68,11 +68,12 @@ test.beforeAll(async () => {
     }
   }
   const titles = ["própria", "sem responsável", "outro atendente", "outra organização"];
-  for (const [i, id] of conversations.entries()) await insert("agent_inbox_items", { organization_id: orgs[0], kind: "handoff", severity: "warn", title: `Conversa ${titles[i]}`, ref_kind: "conversation", ref_id: id });
+  // Como o produto grava (0250 e os emissores): a conversa vai na coluna. A da outra organização não pode (FK composta).
+  for (const [i, id] of conversations.entries()) await insert("agent_inbox_items", { organization_id: orgs[0], kind: "handoff", severity: "warn", title: `Conversa ${titles[i]}`, ref_kind: "conversation", ref_id: id, conversation_id: i < 3 ? id : null });
   for (const [i, id] of leads.entries()) await insert("agent_inbox_items", { organization_id: orgs[0], kind: "other", severity: "warn", title: `Negócio ${titles[i]}`, ref_kind: "lead", ref_id: id });
   for (const [title, kind, ref_kind, ref_id] of [
     ["Contato para conferir", "handoff", "contact", contacts[0]],
-    ["Referência removida", "handoff", "conversation", randomUUID()],
+    ["Referência removida", "other", "conversation", randomUUID()],
     ["Conexão para revisar", "qr_rescan", "channel_session", channel],
     ["Orçamento para revisar", "budget_warning", "ai_budget", orgs[0]],
     ["Modelo do canal mudou", "channel_template_review", null, null],
@@ -134,7 +135,10 @@ test("agent abre contexto, volta ainda aberto, resolve e reabre; RLS e menu ocul
   if (idioma.error) throw idioma.error;
   await page.reload();
   await expect(row(page, "Conversa própria").getByRole("link", { name: "Abrir conversación" })).toBeVisible();
-  await expect(row(page, "Referência removida")).toContainText("Este contexto no está disponible para ti");
+  // O negócio de outro atendente segue na Central (aviso da organização) e o destino fica indisponível para este agente.
+  await expect(row(page, "Negócio outro atendente")).toContainText("Este contexto no está disponible para ti");
+  // Aviso de conversa que perdeu a conversa só chega a gerente e administrador (#67, T4b).
+  await expect(row(page, "Referência removida")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await evidence(page, info, "mobile");
 });
