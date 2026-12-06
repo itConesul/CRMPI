@@ -2003,6 +2003,8 @@ e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento q
 | J22b.1 | O admin cria um setor, define quem atende, renomeia e apaga, pela tela | spec `departamentos-tela`: **passou** no CI do PR #218 |
 | J22b.2 | O manager vê o setor e o botão de pessoas; não vê o de criar nem o de apagar | spec `departamentos-tela`: **passou** no CI do PR #218 |
 
+| J22b.3 | O admin liga o isolamento depois de ver o que muda, e desliga; o manager não vê o interruptor | spec `departamentos-tela`: **ainda não executada** |
+
 **Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.
 
 ### J22c — Integração com token restrito a um departamento (#67, T3.6)

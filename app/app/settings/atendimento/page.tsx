@@ -24,6 +24,7 @@ import { FUSO_PADRAO_DO_EDITOR, podeEditarOExpediente } from "@/lib/expediente/e
 import { lerExpediente } from "@/lib/expediente/expediente";
 import { routingConfigSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
+import { lerSetorLigado } from "@/lib/visibilidade/carregar";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { ChannelRoutingForm } from "./_channels-form";
 import { DepartamentosSecao } from "./_departamentos";
@@ -85,6 +86,21 @@ export default async function AtendimentoSettingsPage() {
     }),
   );
 
+  // Tokens que o isolamento restringe (T6b). Só o admin os lê (RLS) e só ele vê o interruptor. Os efêmeros do agente
+  // (`dsk_run_`) ficam de fora: duram minutos e não são integração de ninguém.
+  let tokensRestritos: number | null = null;
+  if (activeOrg.role === "admin") {
+    const { count, error } = await supabase
+      .from("api_tokens")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", activeOrg.orgId)
+      .eq("department_scope", "departments")
+      .is("revoked_at", null)
+      .not("prefix", "like", "dsk_run_%")
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
+    if (!error && count !== null) tokensRestritos = count;
+  }
+
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
       <header>
@@ -105,7 +121,12 @@ export default async function AtendimentoSettingsPage() {
       {/* O expediente vem ANTES dos responsáveis por número: a lista de canais cresce com a instalação, e
           uma configuração que fica depois dela some para quem não rola até o fim. */}
       <ExpedienteSecao initial={expediente} podeEditar={podeEditarExpediente} gravadoIlegivel={ilegivel} />
-      <DepartamentosSecao podeAdministrar={activeOrg.role === "admin"} conversasPorSetor={conversasPorSetor} />
+      <DepartamentosSecao
+        podeAdministrar={activeOrg.role === "admin"}
+        conversasPorSetor={conversasPorSetor}
+        isolamentoLigado={lerSetorLigado(settings as Record<string, unknown>)}
+        tokensRestritos={tokensRestritos}
+      />
       <ChannelRoutingForm initial={channels} />
     </div>
   );
