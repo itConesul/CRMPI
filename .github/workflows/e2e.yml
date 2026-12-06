@@ -293,7 +293,7 @@ jobs:
         agenda-tela-do-produto.spec.ts
         notificacoes-diz-o-que-falta.spec.ts expediente-barra-a-acao.spec.ts expediente-na-tela.spec.ts
         expediente-audit-fora-do-horario.spec.ts
-        expediente-tela-de-configuracao.spec.ts departamentos-tela.spec.ts
+        expediente-tela-de-configuracao.spec.ts departamentos-tela.spec.ts api-tokens-alcance.spec.ts
         relogio-http-cron-externo.spec.ts
         j20-elegibilidade-respondi.spec.ts j20-elegibilidade-followup.spec.ts
         j20-elegibilidade-atendimento-manual.spec.ts
@@ -609,10 +609,17 @@ jobs:
         contato-excluir-so-manager.spec.ts
         modo-espiao.spec.ts
         push-so-para-quem-pode-ver.spec.ts
+        expediente-e-setor.spec.ts
 
+      # `expediente-e-setor-tempo-real` (PRD-01 / #67, T8) está fora pelo mesmo motivo do
+      # `inbox-tempo-real`: depende do socket Realtime e do foco da janela, e a sonda da T0(c)
+      # já perdeu um INSERT sem causa conhecida. Escrita sem Supabase local de pé, ainda NÃO
+      # medida: a primeira execução local é a medição, e só depois ela volta ao gate.
+      # A parte determinística (CA-2 pela tela) roda no gate, em `expediente-e-setor`.
       FORA_DO_CI: >-
         vps-fresh-onboarding.spec.ts
         inbox-tempo-real.spec.ts
+        expediente-e-setor-tempo-real.spec.ts
         cadastro-sem-confirmacao-de-email.spec.ts
     steps:
       - uses: actions/checkout@v7

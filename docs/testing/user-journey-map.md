@@ -2007,6 +2007,16 @@ e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento q
 
 **Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.
 
+### J22d — Duas equipes pela tela (#67, T8)
+| # | Caso | Prova |
+|---|---|---|
+| J22d.1 | Com o isolamento ligado, o operador de Suporte vê Suporte e a conversa sem setor, nunca a de Comercial; o de Comercial vê o inverso | spec `expediente-e-setor`: **ainda não executada** |
+| J22d.2 | O gerente vê as três conversas | spec `expediente-e-setor`: **ainda não executada** |
+| J22d.3 | O link direto e a API para a conversa do outro setor não entregam nada | spec `expediente-e-setor`: **ainda não executada** |
+| J22d.4 | Conversa nova aparece sozinha só para quem vê o setor; a transferida some de quem perdeu o acesso | spec `expediente-e-setor-tempo-real`: **fora do gate, ainda não executada** |
+
+**Não provado:** o RF-9 (Realtime) fica sem prova até a J22d.4 rodar; se a perda de INSERT da T0(c) reaparecer, investigar antes de declarar.
+
 ### J22c — Integração com token restrito a um departamento (#67, T3.6)
 
 Sem tela: a jornada é de uma integração externa que chama `/api/mcp`. O token com alcance nasce pela API.
@@ -2017,7 +2027,9 @@ Sem tela: a jornada é de uma integração externa que chama `/api/mcp`. O token
 | J22c.2 | Casos, compromissos, retornos, marcadores e radar não entregam o que vem de conversa de outro setor | spec `mcp-token-por-setor`: **passou** no CI do PR #238 |
 | J22c.3 | Com o isolamento desligado, o token restrito vê como antes | spec `mcp-token-por-setor`: **passou** no CI do PR #238 |
 
-**Não provado:** a escolha do alcance pela tela, que ainda não existe (T7).
+| J22c.4 | O admin cria o token pela tela: sem escolher o alcance o botão fica desabilitado; com o departamento escolhido, o token nasce com ele e a lista o mostra | spec `api-tokens-alcance`: **ainda não executada** |
+
+**Não provado:** a edição do alcance de um token que já existe (não há).
 
 ## J23 — Mencionar um colega numa nota interna, escolhendo-o numa lista `[P1]` (2026-11-25)
 
