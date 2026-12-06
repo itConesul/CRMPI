@@ -8,10 +8,17 @@ import { z } from "zod";
 // Models permitidos (Vercel AI Gateway)
 // ---------------------------------------------------------------------------
 
+// Os três primeiros continuam porque há agentes gravados com eles: tirá-los da
+// lista faria o editor reescrever o modelo de quem já está em produção. Os 5.5
+// são a geração atual (catálogo na migration 0258); o Haiku 5.5 custa um décimo
+// do Haiku 4.5, e é a escolha óbvia para atendimento de alto volume.
 export const AGENT_MODELS = [
   "anthropic/claude-sonnet-4-6",
   "anthropic/claude-haiku-4-5",
   "anthropic/claude-opus-4-7",
+  "anthropic/claude-haiku-5-5",
+  "anthropic/claude-sonnet-5-5",
+  "anthropic/claude-opus-5-5",
 ] as const;
 
 export const agentModelSchema = z.enum(AGENT_MODELS);
