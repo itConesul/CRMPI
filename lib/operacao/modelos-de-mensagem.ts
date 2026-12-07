@@ -13,6 +13,10 @@
  * seria deixá-lo publicar a própria voz como se fosse a da empresa, e nenhuma
  * tela hoje distingue um do outro. Escrever mensagem o agente já sabe — o que
  * ele ganha aqui é PARAR de inventar quando a empresa já decidiu como diz.
+ *
+ * ⚠️ SÓ AS COMPARTILHADAS. Quem chama aqui (token e agente) usa o cliente
+ * administrador, que ignora a RLS: sem o filtro `owner_user_id is null`, a
+ * resposta pessoal de um atendente sairia para quem não é ele.
  */
 import { ApiError } from "@/lib/api/types";
 import { renderTemplate } from "@/lib/automation/template";
@@ -23,7 +27,7 @@ export interface ModeloVisivel {
   titulo: string;
   corpo: string;
   atalho: string | null;
-  /** `true` = da empresa inteira; `false` = pessoal de quem o criou. */
+  /** Sempre `true`: a pessoal não sai por aqui. Fica por ser parte da resposta da ferramenta. */
   compartilhado: boolean;
 }
 
@@ -32,6 +36,7 @@ export async function listarModelosDeMensagem(deps: DepsDaOperacao): Promise<Mod
     .from("message_templates")
     .select("id, title, body, shortcut, owner_user_id")
     .eq("organization_id", deps.organizationId)
+    .is("owner_user_id", null)
     .order("updated_at", { ascending: false });
   if (error) throw new ApiError(500, "internal_error", undefined, deps.requestId, error.message);
 
@@ -70,6 +75,7 @@ export async function preencherModeloDeMensagem(
     .select("id, title, body")
     .eq("id", input.templateId)
     .eq("organization_id", deps.organizationId)
+    .is("owner_user_id", null)
     .maybeSingle();
   if (error) throw new ApiError(500, "internal_error", undefined, deps.requestId, error.message);
   if (!modelo) {
