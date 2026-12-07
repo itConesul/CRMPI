@@ -6,6 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
+import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
+import { BEFORE_SEND_GATES, messagingWindowGate, type GateContext } from "@/lib/agent-engine/guardrails/before-send";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
 
@@ -184,6 +186,27 @@ describe("o que TEM de continuar saindo", () => {
     const { cliente } = montar({ ultimaDoCliente: haHoras(1), existente: { id: JA_SAIU, status: "sent" }, colide: true });
     const mensagem = await sendMessageHandler(cliente, ctx(PESSOA, { internalMessageId: JA_SAIU }), texto());
     expect(mensagem).toMatchObject({ id: JA_SAIU, status: "sent" });
+    expect(rede).not.toHaveBeenCalled();
+  });
+});
+
+describe("no motor do agente a trava é a rede da nova tentativa", () => {
+  it("CA-20: o que o handler recusou, o before_send veta na tentativa seguinte, antes do canal", async () => {
+    const ultimaDoCliente = haHoras(25);
+    const { cliente } = montar({ ultimaDoCliente });
+    await expect(
+      sendMessageHandler(cliente, ctx({ type: "ai_agent", id: "run", role: "manager" }), texto()),
+    ).rejects.toMatchObject(FORA);
+
+    // A nova tentativa é um envio novo, e todo envio novo do motor passa pela cadeia antes do canal.
+    expect(BEFORE_SEND_GATES).toContain(messagingWindowGate);
+    const veredito = messagingWindowGate.evaluate({
+      now: new Date(),
+      provider: "meta_cloud",
+      messagingWindow: { lastInboundAt: new Date(ultimaDoCliente) },
+      pacing: { knobs: PACING_DEFAULTS },
+    } as unknown as GateContext);
+    expect(veredito).toMatchObject({ pass: false, code: "messaging_window_closed" });
     expect(rede).not.toHaveBeenCalled();
   });
 });
