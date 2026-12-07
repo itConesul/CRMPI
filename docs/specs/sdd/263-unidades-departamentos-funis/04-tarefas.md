@@ -27,12 +27,12 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 ### PR0 — motor escuta ganho/perda/atribuição
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 0.1 | Medir o `entity_kind` que `fn_emit_event_on_lead_change` grava para `lead.won/lost/assigned` (consulta ao banco de teste) e registrar em `02-design.md` | NÃO VERIFICADO 2 | [ ] |
-| 0.2 | Teste: regra com gatilho `lead.won` dispara quando o card é marcado ganho; `lead.lost` e `lead.assigned` idem | RF-12 | [ ] |
-| 0.3 | Acrescentar os três eventos em `engine.handler.ts` e `EXPECTED_ENTITY_KIND`; `buildContext` | RF-12 | [ ] |
-| 0.4 | Teste do anti-laço: evento de card criado por regra não dispara regra | RF-13 | [ ] |
-| 0.5 | Aviso na tela de regras para regra antiga com esses gatilhos; i18n; fragmento | RF-16 | [ ] |
-| 0.6 | CLAUDE.md e PRD-01: registrar que `user_pipeline_access` passou a ser pedido por cliente real (referência a esta spec) | RF-3 | [ ] |
+| 0.1 | Medir o `entity_kind` que `fn_emit_event_on_lead_change` grava para `lead.won/lost/assigned` (consulta ao banco de teste) e registrar em `02-design.md` | NÃO VERIFICADO 2 | [x] (PR #265) |
+| 0.2 | Teste: regra com gatilho `lead.won` dispara quando o card é marcado ganho; `lead.lost` e `lead.assigned` idem | RF-12 | [x] (PR #265) |
+| 0.3 | Acrescentar os três eventos em `engine.handler.ts` e `EXPECTED_ENTITY_KIND`; `buildContext` | RF-12 | [x] (PR #265) |
+| 0.4 | Teste do anti-laço: evento de card criado por regra não dispara regra | RF-13 | [x] (PR #265) |
+| 0.5 | Aviso na tela de regras para regra antiga com esses gatilhos; i18n; fragmento | RF-16 | [x] (PR #265) |
+| 0.6 | CLAUDE.md e PRD-01: registrar que `user_pipeline_access` passou a ser pedido por cliente real (referência a esta spec) | RF-3 | [x] (PR #265) |
 
 ### PR1 — Unidades
 | # | Tarefa | Cobre | Feito |

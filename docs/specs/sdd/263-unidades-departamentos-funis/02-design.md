@@ -24,7 +24,7 @@
 
 **NÃO VERIFICADO** (a primeira tarefa de cada PR afetado verifica antes de escrever código):
 1. Se `crm_pipelines` e `crm_stages` têm `unique (id, organization_id)` (as FKs compostas precisam). Se não, a migration do PR3 cria.
-2. O `entity_kind` que o trigger `fn_emit_event_on_lead_change` grava para `lead.won/lost/assigned` (o motor compara com `EXPECTED_ENTITY_KIND`).
+2. ~~O `entity_kind` do trigger~~ **MEDIDO no PR0 (#265): `'lead'`**, não `'crm_lead'` (o trigger `fn_emit_event_on_lead_change` chama `fn_log_event`, que deriva o `entity_kind` do prefixo do evento; os eventos emitidos pelos handlers da aplicação usam `'crm_lead'`). Comando: `bash scripts/test-db.sh tests/invariants/automation-gatilhos-de-desfecho.test.ts` (o teste "MEDIÇÃO" falha se o trigger mudar). Efeito: `EXPECTED_ENTITY_KIND` usa `'lead'` para `lead.won/lost/assigned`. Esses eventos também não carregam `caused_by_rule`, o que motivou o disjuntor de rajada por negócio (`lib/event-log/rajada.ts`).
 3. As tabelas de nota interna, nota de contato, consentimento, atividade de contato e notificação, e a coluna que as liga a conversa/lead/contato. A regra desta spec é "herda do pai"; o inventário (primeira tarefa do PR4) lista cada uma, como `67-t3-6-mcp-com-departamento/06-inventario-t0.md`.
 4. Se `api_tokens` tem dono (usuário). Define a pergunta Q-9.
 5. Custo das funções novas em tabelas grandes (RNF-2): `EXPLAIN` num banco com volume antes de ligar o interruptor.
