@@ -71,7 +71,8 @@ test("cadastra a empresa pela tela, e o CNPJ repetido ou inválido é recusado",
 
   await page.goto("/app/companies");
   await expect(page.getByRole("heading", { name: "Empresas", level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Nova empresa" }).click();
+  // Lista vazia tem um segundo "Nova empresa", no estado vazio; `first()` é o do cabeçalho, que está sempre lá.
+  await page.getByRole("button", { name: "Nova empresa" }).first().click();
   const dialogo = page.getByRole("dialog");
 
   await dialogo.getByLabel("Nome", { exact: true }).fill(EMPRESA);
