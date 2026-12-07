@@ -21,3 +21,19 @@ describe("interpolateTemplate", () => {
     expect(interpolateTemplate("Cupom {{codigo}}", { name: "X" })).toBe("Cupom {{codigo}}");
   });
 });
+
+describe("variáveis do PRD-05 (spec #71)", () => {
+  it("CA-04: substitui as quatro variáveis conhecidas", () => {
+    expect(
+      interpolateTemplate("{{nome}}|{{nome_cliente}}|{{primeiro_nome}}|{{nome_atendente}}", {
+        name: "Ana Souza",
+        attendantName: "Bruno Lima",
+      }),
+    ).toBe("Ana Souza|Ana Souza|Ana|Bruno Lima");
+  });
+  it("CA-05: atendente sem nome → mantém o literal", () => {
+    expect(interpolateTemplate("Aqui é {{nome_atendente}}", { name: "Ana", attendantName: "  " })).toBe(
+      "Aqui é {{nome_atendente}}",
+    );
+  });
+});
