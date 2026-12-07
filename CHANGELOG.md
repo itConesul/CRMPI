@@ -8,6 +8,58 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.2.0] — 2026-12-07
+
+### Adicionado
+
+- **Automações que disparam quando um negócio é ganho, perdido ou muda de responsável** Em Automações, "Quando um negócio for ganho", "Quando um negócio for perdido" e "Quando um negócio mudar de responsável"
+  passam a ser gatilhos que funcionam: a regra roda assim que a mudança acontece, com o negócio, o contato, o funil e a
+  etapa disponíveis para as condições e para as ações, inclusive "Avisar outro sistema (webhook)". Na perda, o motivo vem
+  junto.
+
+  O motor não escutava esses três eventos até aqui. Se você tem uma regra criada direto no banco com um desses gatilhos,
+  ela nunca rodou e **passa a rodar** com esta atualização; a lista de regras marca essas regras. Por segurança, um mesmo
+  negócio que gere mais de cinco eventos iguais em um minuto (duas regras se contradizendo, por exemplo) tem os eventos
+  seguintes ignorados e registrados no log.
+
+  A atualização não pede nada de você.
+
+- **Reabrir a conversa por um modelo aprovado, preenchendo as variáveis ali mesmo** Quando a janela de 24 horas fecha, o atendente escolhe o modelo aprovado, preenche cada variável (texto, link de
+  imagem, vídeo ou documento, cupom, final de link), vê como a mensagem vai ficar e envia sem sair da conversa.
+
+  Antes, no canal oficial, só quem era administrador recebia a lista de modelos, e modelo com variável não dava para
+  enviar por tela nenhuma. A lista agora mostra apenas os modelos do número daquela conversa.
+
+  A atualização não pede nada de você.
+
+- **Respostas rápidas pelo teclado, com o seu nome e o do cliente** Na caixa de entrada, depois de digitar `/`, dá para escolher a resposta rápida com as setas e Enter, e fechar a lista
+  com Esc. As respostas passam a aceitar também `{{nome_cliente}}` e `{{nome_atendente}}`, além de `{{nome}}` e
+  `{{primeiro_nome}}`.
+
+  Se uma dessas variáveis ficar sem valor (um cliente sem nome cadastrado, por exemplo), a mensagem **não é enviada** e a
+  tela mostra qual falta preencher. Nota interna continua sendo salva normalmente.
+
+  A atualização não pede nada de você.
+
+- **Unidades: um nível acima dos departamentos** Em Configurações › Atendimento há uma seção nova, "Unidades", para agrupar departamentos (por exemplo, cada empresa do
+  grupo). O administrador cria, renomeia e apaga unidades e escolhe, em cada departamento, a que unidade ele pertence.
+  Apagar uma unidade que ainda tem departamentos é recusado.
+
+  Por enquanto a unidade só organiza: ela não esconde nada de ninguém. Quem vê o quê continua como antes.
+
+### Corrigido
+
+- **O CPF do contato passa a ser gravado, editado e mostrado com segurança** Informar o CPF de um contato falhava: o cadastro não conseguia gravá-lo cifrado. Agora o CPF é cifrado no
+  servidor com a `CPF_ENCRYPTION_KEY` que o instalador já gera, aparece mascarado na ficha
+  (`•••.•••.•••-25`), pode ser corrigido ali e nunca é gravado em duplicidade: um CPF que já é de outro
+  contato oferece juntar os dois cadastros. Revelar o CPF completo é só para gerente ou administrador, exige
+  um motivo e fica na auditoria, inclusive a tentativa negada.
+
+  Guarde a `CPF_ENCRYPTION_KEY` fora da VPS: sem ela os CPFs cifrados não abrem
+  (`docs/runbooks/backup-da-vps.md`). O app sobe mesmo com uma chave curta (menos de 32
+  caracteres) e avisa no log de início; nesse caso, informar um CPF responde com um erro claro para o administrador (`cpf_key_invalid`, nada é gravado) e a ficha mostra o CPF como "não abre" até a chave ser trocada. A que o
+  instalador gera tem 44.
+
 ## [2.1.0] — 2026-12-06
 
 ### Adicionado
@@ -4011,7 +4063,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v2.1.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/itConesul/CRMPI/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/itConesul/CRMPI/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/itConesul/CRMPI/compare/v1.25.0...v2.0.0
 [1.25.0]: https://github.com/itConesul/CRMPI/compare/v1.24.0...v1.25.0
