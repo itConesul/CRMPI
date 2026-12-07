@@ -324,6 +324,9 @@ export async function DELETE(
     archived_at: now,
     status: "STOPPED",
     last_status_change_at: now,
+    // Canal arquivado some de Conexões e o PATCH do departamento responde 404 para ele; se ficasse preso ao setor,
+    // a FK passaria a barrar a exclusão do setor ("Desligue o número do setor") sem haver onde desligar.
+    department_id: null,
   };
 
   if (session.provider === CHANNEL_PROVIDER_WAHA) {
@@ -413,13 +416,15 @@ export async function PATCH(
   const pedido = parsed.data;
 
   const admin = createAdminClient();
-  const { data: antes } = await admin
+  const { data: antes, error: erroAntes } = await admin
     .from("channel_sessions")
     .select("department_id, entry_pipeline_id, entry_stage_id")
     .eq("organization_id", auth.org.orgId)
     .eq("id", id)
     .is("archived_at", null)
     .maybeSingle();
+  // Falha de banco não é "canal não encontrado": o 404 mandaria o operador procurar um canal que existe.
+  if (erroAntes) return fail("internal_error", "Não foi possível ler o canal.", 500, { requestId });
   if (!antes) return fail("not_found", "Canal não encontrado.", 404, { requestId });
 
   const invalido = (texto: string) => fail("validation_failed", t(texto), 422, { requestId });

@@ -49,7 +49,7 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 | 2.1 | Migration: `channel_sessions.department_id` + FK composta | RF-9 | [x] (PR2) |
 | 2.2 | Teste que falha: mensagem num número com departamento cria conversa sem setor (estado atual) → depois a ingestão grava `department_id` | CA-6 | [x] (PR2) |
 | 2.3 | Tela de canais: seletor de departamento; `PATCH /channel-sessions/{id}` (o caminho real da rota) | RF-16 | [x] (PR2) |
-| 2.4 | Grupo (`@g.us`) e conversa aberta manualmente: decisão registrada (Q-12) e coberta por teste | RF-9 | [x] (PR2) |
+| 2.4 | Grupo (`@g.us`) e conversa aberta manualmente: decisão registrada (Q-12) e coberta por teste | RF-9 | [ ] decisão registrada (Q-12); **falta o teste** de grupo e de conversa aberta à mão (achado da revisão do #268) |
 | 2.5 | Corrigir o texto da #67 (`02-design.md` §2.2: "nasce sem setor") | doutrina 16 | [x] (PR2) |
 
 ### PR3 — Funil ↔ departamento, acesso por pessoa, gerente por unidade

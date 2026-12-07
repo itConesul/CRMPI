@@ -44,6 +44,7 @@ export const ApiErrorCodes = {
   department_name_taken: "department_name_taken",
   // Spec 263 / PR2: setor ligado a um número (WhatsApp) não se apaga; desligue o número do setor antes.
   department_has_channels: "department_has_channels",
+  department_has_pipelines: "department_has_pipelines",
 
   // 409 — contato por CPF (spec 263, PR5 / D7). `contact_exists_out_of_scope` é o contrato ÚNICO de quem procura ou cadastra um
   // CPF que já existe fora do seu alcance: o corpo NUNCA traz id, nome nem detalhe (só "já existe"). `contact_already_exists` é o
