@@ -7679,6 +7679,7 @@ export const DICIONARIO: Traducoes = {
   "Setor não encontrado.": { es: "Sector no encontrado." },
   "Esta Idempotency-Key já foi usada com outro corpo.": { es: "Esta Idempotency-Key ya se usó con otro cuerpo." },
   "Já existe um setor com este nome.": { es: "Ya existe un sector con este nombre." },
+  "A chave de cifra de CPF desta instalação não está configurada ou é curta demais. Quem administra o servidor precisa definir CPF_ENCRYPTION_KEY com pelo menos 32 caracteres (openssl rand -base64 32) e reiniciar o aplicativo.": { es: "La clave de cifrado de CPF de esta instalación no está configurada o es demasiado corta. Quien administra el servidor debe definir CPF_ENCRYPTION_KEY con al menos 32 caracteres (openssl rand -base64 32) y reiniciar la aplicación." },
   "O setor tem conversas. Reatribua as conversas antes de apagá-lo.": { es: "El sector tiene conversaciones. Reasigna las conversaciones antes de eliminarlo." },
   "O setor de destino é o próprio setor.": { es: "El sector de destino es el mismo sector." },
   "Setor de destino não encontrado.": { es: "Sector de destino no encontrado." },

@@ -420,9 +420,7 @@ export async function revealCpfHandler(
         traduzir("Não foi possível abrir o CPF guardado. Informe o CPF de novo.", ctx.idioma ?? "pt-BR"),
       );
     }
-    if (err instanceof CpfChaveInvalidaError) {
-      throw new ApiError(500, "internal_error", undefined, ctx.requestId, err.message);
-    }
+    if (err instanceof CpfChaveInvalidaError) throw erroDeChaveDeCpf(ctx);
     throw err;
   }
 
@@ -454,13 +452,29 @@ function throwSeEmpresaInexistente(err: { code?: string; message: string }, ctx:
  * Cifra e calcula o hash do CPF. Chave ausente/curta é defeito da INSTALAÇÃO (o boot já recusa em
  * produção): vira 500 com a causa, em vez de gravar o contato sem CPF em silêncio.
  */
+/**
+ * Chave de cifra do CPF ausente ou curta: ERRO DE CONFIGURAÇÃO, não falha do servidor. A resposta é `422 cpf_key_invalid`, com a
+ * instrução para quem administra a instalação (a mensagem técnica da cifra fica de fora), e NADA é gravado: gravar o contato sem o
+ * CPF, em silêncio, perderia o documento que a pessoa acabou de digitar.
+ */
+export function erroDeChaveDeCpf(ctx: HandlerCtx): ApiError {
+  return new ApiError(
+    422,
+    "cpf_key_invalid",
+    undefined,
+    ctx.requestId,
+    traduzir(
+      "A chave de cifra de CPF desta instalação não está configurada ou é curta demais. Quem administra o servidor precisa definir CPF_ENCRYPTION_KEY com pelo menos 32 caracteres (openssl rand -base64 32) e reiniciar o aplicativo.",
+      ctx.idioma ?? "pt-BR",
+    ),
+  );
+}
+
 function gravarCpf(cpf: string, ctx: HandlerCtx): { cpf_hash: string; cpf_encrypted: string } {
   try {
     return prepararCpfParaGravar(cpf, ctx.organization_id);
   } catch (err) {
-    if (err instanceof CpfChaveInvalidaError) {
-      throw new ApiError(500, "internal_error", undefined, ctx.requestId, err.message);
-    }
+    if (err instanceof CpfChaveInvalidaError) throw erroDeChaveDeCpf(ctx);
     throw err;
   }
 }

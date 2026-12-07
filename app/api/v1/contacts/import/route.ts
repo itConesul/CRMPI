@@ -201,7 +201,14 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
   } catch (err) {
     if (err instanceof CpfChaveInvalidaError) {
-      return fail("internal_error", err.message, 500, { requestId });
+      return fail(
+        "cpf_key_invalid",
+        t(
+          "A chave de cifra de CPF desta instalação não está configurada ou é curta demais. Quem administra o servidor precisa definir CPF_ENCRYPTION_KEY com pelo menos 32 caracteres (openssl rand -base64 32) e reiniciar o aplicativo.",
+        ),
+        422,
+        { requestId },
+      );
     }
     throw err;
   }
