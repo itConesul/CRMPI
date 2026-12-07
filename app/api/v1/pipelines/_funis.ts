@@ -81,15 +81,15 @@ export async function lerDependencias(
   // Spec 263 (PR6): o funil de entrada de um número não se arquiva nem se apaga; o banco recusaria (NO ACTION) e a API avisa antes.
   const { data: numeros, error: numerosErr } = await supabase
     .from("channel_sessions")
-    .select("display_name, waha_session_name")
+    .select("display_name, phone_number")
     .eq("organization_id", orgId)
     .eq("entry_pipeline_id", pipelineId)
     .is("archived_at", null);
   if (numerosErr) throw new Error(numerosErr.message);
 
   return {
-    numerosDeEntrada: ((numeros ?? []) as Array<{ display_name: string | null; waha_session_name: string | null }>).map(
-      (n) => n.display_name ?? n.waha_session_name ?? "número",
+    numerosDeEntrada: ((numeros ?? []) as Array<{ display_name: string | null; phone_number: string | null }>).map(
+      (n) => n.display_name ?? n.phone_number ?? "número",
     ),
     negocios: count ?? 0,
     fontesDeWebhook: ((fontes ?? []) as Array<{ name: string }>).map((f) => f.name),
