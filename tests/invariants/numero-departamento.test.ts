@@ -89,8 +89,12 @@ describe("0260 · a integridade é constraint", () => {
   });
 
   it("departamento com número não se apaga (NO ACTION) e o número fica", () => {
-    expect(falhaCom(`delete from public.departments where id = '${DEPT_A2}'`)).toMatch(/channel_sessions_department_fk/);
-    expect(sql(`select department_id::text from public.channel_sessions where id = '${SESSAO_COM}'`)).toBe(DEPT_A2);
+    // Setor SÓ com número (sem conversa), para a recusa vir da FK do número e não da das conversas.
+    const solo = "0260aaaa-4444-4000-8000-0000000000aa";
+    sql(`insert into public.departments (id, organization_id, name) values ('${solo}', '${ORG_A}', 'So numero') on conflict do nothing;
+         update public.channel_sessions set department_id = '${solo}' where id = '${SESSAO_SEM}'`);
+    expect(falhaCom(`delete from public.departments where id = '${solo}'`)).toMatch(/channel_sessions_department_fk/);
+    expect(sql(`select department_id::text from public.channel_sessions where id = '${SESSAO_SEM}'`)).toBe(solo);
   });
 
   it("a função continua fechada: sem EXECUTE para anon, authenticated e public", () => {
