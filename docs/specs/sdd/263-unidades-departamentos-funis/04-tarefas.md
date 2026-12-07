@@ -76,10 +76,10 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 ### PR5 — Contatos
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 5.1 | Verificar `contacts.created_by_*` (para Q-6) e índices existentes | Q-6 | [ ] |
-| 5.2 | Migration: `fn_can_view_contact`, `fn_contact_exists_by_document`, políticas de `contacts` e filhos, índices | RF-7, RF-8 | [ ] |
-| 5.3 | Handler de contato: filtro por ator; tradução do `23505` para `409 contact_exists_out_of_scope`; MCP | RF-8 | [ ] |
-| 5.4 | Invariante e teste de contrato do CA-4 e CA-5 | CA-4, CA-5 | [ ] |
+| 5.1 | Verificar `contacts.created_by_*` (para Q-6) e índices existentes | Q-6 | [x] (PR5: `contacts.created_by_user_id` já existe; `idx_crm_leads_org_contact` já existia, faltava `idx_conversations_org_contact`) |
+| 5.2 | Migration: `fn_can_view_contact`, `fn_contact_exists_by_document`, políticas de `contacts` e filhos, índices | RF-7, RF-8 | [x] (PR5: migration 0263 para `contacts`; os filhos por `contact_id` seguem as políticas de card e conversa que já têm. Tabelas filhas com política só por organização ficam no inventário) |
+| 5.3 | Handler de contato: filtro por ator; tradução do `23505` para `409 contact_exists_out_of_scope`; MCP | RF-8 | [x] REST (PR5: 409 no cadastro e na busca por CPF). **MCP pendente**: a busca de contato do token não passa pela RLS |
+| 5.4 | Invariante e teste de contrato do CA-4 e CA-5 | CA-4, CA-5 | [x] (PR5: `contato-por-alcance.test.ts` e `contatos-cpf-fora-do-alcance.test.ts`) |
 
 ### PR6 — Entrada do número e do agente
 | # | Tarefa | Cobre | Feito |

@@ -87,6 +87,44 @@ export interface ListContactsResult {
   has_more: boolean;
 }
 
+function contatoForaDoAlcance(ctx: HandlerCtx): ApiError {
+  return new ApiError(
+    409,
+    "contact_exists_out_of_scope",
+    undefined,
+    ctx.requestId,
+    traduzir("Já existe um contato com este documento.", ctx.idioma ?? "pt-BR"),
+  );
+}
+
+/** `fn_contact_exists_by_document` devolve só `exists`: sem id, sem nome. Erro de leitura não vira "existe" nem "não existe". */
+async function cpfExisteForaDoAlcance(supabase: SB, ctx: HandlerCtx, digits: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("fn_contact_exists_by_document", {
+    p_org: ctx.organization_id,
+    p_cpf_hash: hashCpf(digits),
+  });
+  if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, traduzir("Erro interno. Tente de novo em instantes.", ctx.idioma ?? "pt-BR"));
+  return data === true;
+}
+
+async function conflitoDeCpf(supabase: SB, ctx: HandlerCtx, cpfHash: string): Promise<ApiError> {
+  const { data } = await supabase
+    .from("contacts")
+    .select("id")
+    .eq("organization_id", ctx.organization_id)
+    .eq("cpf_hash", cpfHash)
+    .is("is_merged_into", null)
+    .maybeSingle();
+  if (!data) return contatoForaDoAlcance(ctx);
+  return new ApiError(
+    409,
+    "contact_already_exists",
+    { contact_id: (data as { id: string }).id },
+    ctx.requestId,
+    traduzir("Já existe um contato com este documento.", ctx.idioma ?? "pt-BR"),
+  );
+}
+
 export async function listContactsHandler(
   supabase: SB,
   ctx: HandlerCtx,
@@ -195,6 +233,13 @@ export async function listContactsHandler(
   }
 
   const rows = (data ?? []) as Contact[];
+  // D7 (spec 263): quem procura um CPF e não acha nada pode estar diante de um contato FORA do seu alcance. A resposta é o
+  // contrato único `409 contact_exists_out_of_scope`, sem nenhum campo do contato. Só na primeira página e só para busca
+  // que é um CPF inteiro; com o acesso por unidade desligado todo contato é visível e esta rota nunca dispara.
+  if (rows.length === 0 && !q.cursor && q.search) {
+    const digits = q.search.replace(/\D/g, "");
+    if (digits.length === 11 && (await cpfExisteForaDoAlcance(supabase, ctx, digits))) throw contatoForaDoAlcance(ctx);
+  }
   const hasMore = rows.length > q.limit;
   const page = hasMore ? rows.slice(0, q.limit) : rows;
   const last = page[page.length - 1];
@@ -421,6 +466,11 @@ export async function createContactHandler(
     .single();
 
   if (insErr) {
+    // `23505` do índice único de CPF: o contato JÁ EXISTE. Quem pode vê-lo recebe o id; quem não pode recebe só "já existe"
+    // (D7). Antes isto virava `500` com o nome do índice na mensagem, que já confirmava a existência por si só.
+    if (insErr.code === "23505" && /uniq_contacts_org_cpf/.test(insErr.message ?? "") && input.cpf) {
+      throw await conflitoDeCpf(supabase, ctx, hashCpf(input.cpf));
+    }
     throwSeEmpresaInexistente(insErr, ctx);
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, insErr.message);
   }
