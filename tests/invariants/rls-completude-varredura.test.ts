@@ -96,6 +96,18 @@ const PROVA_PROPRIA: readonly Excecao[] = [
       "departamento ligado a unidade de outra organização.",
   },
   {
+    tabela: "user_pipeline_access",
+    razao:
+      "tests/invariants/acesso-por-funil-estrutura.test.ts — JWT do admin da org B lê zero da org A e não escreve nela; " +
+      "o atendente lê só a própria linha; manager e agent não escrevem; a FK composta recusa pessoa e funil de outra organização.",
+  },
+  {
+    tabela: "manager_units",
+    razao:
+      "tests/invariants/acesso-por-funil-estrutura.test.ts — JWT do admin da org B lê zero da org A; agent lê zero; " +
+      "manager e agent não escrevem; a FK composta recusa unidade de outra organização.",
+  },
+  {
     tabela: "api_token_departments",
     razao:
       "tests/invariants/token-com-departamento.test.ts — JWT do admin da org A lê o vínculo dela, o admin da org B lê " +
