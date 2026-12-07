@@ -1,0 +1,108 @@
+# 04 — Tarefas e divisão em PRs
+
+Cada PR é pequeno, independente e deixa o repo verde. Só começa depois que o estado do `README.md` for `aprovada`. Todo PR de schema leva a **tripla** (migration + apêndice no `baseline.sql` antes do bloco de varredura anon + linha no `MANIFEST.md`), os testes de invariante de isolamento descritos em [`03-testes.md`](03-testes.md), a prova pela tela quando toca UI, e o fragmento `.changes/` (`pnpm release:conferir`).
+
+**Princípio de ordem** (o mesmo da #67, "T3 antes da T4b"): **primeiro as rotas passam a respeitar a regra, depois o banco a impõe, por último o interruptor liga.** Rota com client admin que contorna a RLS é o vazamento mais provável.
+
+## Ordem de entrega
+
+| PR | Conteúdo | Depende de | Schema | Efeito para quem já instalou | Fragmento |
+|---|---|---|---|---|---|
+| **PR0** | **O motor escuta `lead.won`, `lead.lost`, `lead.assigned`.** Mede o `entity_kind` do trigger; `EXPECTED_ENTITY_KIND`; `buildContext` para os três; aviso na tela de regras se existir regra antiga com esses gatilhos; teste do anti-laço (`caused_by_rule`). Atualiza o CLAUDE.md na parte que diz que a permissão por funil está fora do MVP (registro de que o cliente pediu). | — | não | **Regras já criadas com esses gatilhos passam a disparar** (antes nunca disparavam) | `capacidade_nova` |
+| **PR1** | **Unidades**: `organization_units`, `departments.unit_id`; rotas `/units`; tela Unidades; campo "Unidade" em Departamentos; auditoria. Nenhuma regra de visibilidade muda. | — | sim | nenhum | `nada_mudou` (capacidade escondida atrás de tela nova: `capacidade_nova`) |
+| **PR2** | **Número pertence a um departamento (#135)**: `channel_sessions.department_id`; ingestão põe `conversations.department_id`; tela de canais; conversas existentes não mudam (ato explícito, Q-12). Atualiza `02-design.md` §2.2 da #67 e o texto da #135. | PR1 (só para a tela mostrar a unidade; não é dependência de schema) | sim | número sem departamento: igual a hoje | `capacidade_nova` |
+| **PR3** | **Funil pertence a um departamento + acesso por pessoa + gerente por unidade**: `crm_pipelines.department_id`, `user_pipeline_access`, `manager_units`, telas (bloco "Quem acessa", "Unidades que gerencia"), rotas `/pipelines/{id}/access`, `/users/{id}/units`. **Sem enforcement**: só guarda. | PR1 | sim | nenhum | `capacidade_nova` |
+| **PR4a** | **Filtro no servidor**: `lib/visibilidade` ganha funil/unidade/contato (`podeVerFunil`, `podeVerContato`, alcance do gerente); aplicado em toda rota REST e ferramenta MCP que toca funil, card, contato, métricas, busca e notificação; varredura de AST. **Inventário (T-inventário)** das tabelas, rotas, Realtime e notificações (preenche o NÃO VERIFICADO 3). Ainda inerte com o interruptor desligado. | PR3 | não | nenhum | `nada_mudou` |
+| **PR4b** | **Regra no banco**: `fn_can_view_pipeline`, `fn_can_view_lead` (3 args), degrau do gerente em `fn_can_view_conversation`, políticas de `crm_pipelines`, `crm_stages`, `crm_leads` e filhos; interruptor `unit_access` (lido, ainda sem tela). `tests/invariants/duas-unidades-nao-se-veem`, `acesso-por-funil`, `unit-access-desligado-igual-a-hoje`. **Medição de desempenho.** | PR4a | sim | desligado de fábrica: igual a hoje | `nada_mudou` |
+| **PR4c** | Descarta a sobrecarga antiga de 2 argumentos de `fn_can_view_lead` depois de provar que nenhum chamador a usa (`fn-can-view-conversation-chamadores`, versão para lead). | PR4b | sim | nenhum | `nada_mudou` |
+| **PR5** | **Contatos**: `fn_can_view_contact`, políticas de `contacts` e filhos, índices de apoio, `fn_contact_exists_by_document`, contrato `409 contact_exists_out_of_scope`, MCP. `tests/invariants/contato-so-pelo-vinculo`. | PR4b | sim | desligado: igual a hoje | `nada_mudou` |
+| **PR6** | **Entrada do número e do agente**: `channel_sessions.entry_pipeline_id/entry_stage_id` com FKs compostas; `nascimento-do-lead` usa a entrada do número; 409 ao arquivar funil de entrada; aviso `entry_funnel_invalid`; aviso na publicação do agente. | PR2, PR3 | sim | sem entrada configurada: `is_default`, como hoje | `capacidade_nova` |
+| **PR7** | **Passagem A→B**: `crm_lead_handoffs`, `fn_handoff_lead`, ação `handoff_to_pipeline`, validação de ciclo ao salvar, assistente na tela de regras, atividades, avisos `handoff_failed`. | PR0, PR3 (PR4b para o teste de visibilidade) | sim | nenhum até criar a regra | `capacidade_nova` |
+| **PR8** | **Assistente de ativação**: tela "Acesso por unidade", pré-visualização em modo sombra, atalho explícito de liberação, `PATCH /organization/unit-access`, avisos `access_removed_with_cards` e `pipeline_moved_department`; mapa vivo `unidades-e-acesso.architecture.json`; jornada J23 no mapa de jornadas; specs e2e; documentação operacional (`docs/runbooks`). **É o único PR que permite ligar.** | PR4b, PR5, PR6, PR7 | não | nenhum até o admin ligar | `capacidade_nova` |
+
+PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo, em branches separadas, cada uma atualizada com a `develop` antes de começar. Nenhum deles muda quem vê o quê.
+
+## Tarefas por PR (tarefa pequena: teste que falha primeiro, depois o código)
+
+### PR0 — motor escuta ganho/perda/atribuição
+| # | Tarefa | Cobre | Feito |
+|---|---|---|---|
+| 0.1 | Medir o `entity_kind` que `fn_emit_event_on_lead_change` grava para `lead.won/lost/assigned` (consulta ao banco de teste) e registrar em `02-design.md` | NÃO VERIFICADO 2 | [ ] |
+| 0.2 | Teste: regra com gatilho `lead.won` dispara quando o card é marcado ganho; `lead.lost` e `lead.assigned` idem | RF-12 | [ ] |
+| 0.3 | Acrescentar os três eventos em `engine.handler.ts` e `EXPECTED_ENTITY_KIND`; `buildContext` | RF-12 | [ ] |
+| 0.4 | Teste do anti-laço: evento de card criado por regra não dispara regra | RF-13 | [ ] |
+| 0.5 | Aviso na tela de regras para regra antiga com esses gatilhos; i18n; fragmento | RF-16 | [ ] |
+| 0.6 | CLAUDE.md e PRD-01: registrar que `user_pipeline_access` passou a ser pedido por cliente real (referência a esta spec) | RF-3 | [ ] |
+
+### PR1 — Unidades
+| # | Tarefa | Cobre | Feito |
+|---|---|---|---|
+| 1.1 | Migration + apêndice + MANIFEST: `organization_units`, `departments.unit_id`, RLS, `revoke` de qualquer função | RF-1 | [ ] |
+| 1.2 | Rotas `/api/v1/units` (Zod, audit, 409 `unit_not_empty`) e `PATCH /departments/{id}` com `unit_id` | RF-1 | [ ] |
+| 1.3 | Tela Unidades + porta em `registry.ts` + campo "Unidade" em Departamentos + i18n | RF-16 | [ ] |
+| 1.4 | Invariante: unidade só liga a departamento da mesma organização; apagar unidade com departamento falha | RF-1 | [ ] |
+| 1.5 | Prova pela tela (admin cria unidade e liga departamento) | RF-16 | [ ] |
+
+### PR2 — Número ↔ departamento (#135)
+| # | Tarefa | Cobre | Feito |
+|---|---|---|---|
+| 2.1 | Migration: `channel_sessions.department_id` + FK composta | RF-9 | [ ] |
+| 2.2 | Teste que falha: mensagem num número com departamento cria conversa sem setor (estado atual) → depois a ingestão grava `department_id` | CA-6 | [ ] |
+| 2.3 | Tela de canais: seletor de departamento; `PATCH /channels/{id}` | RF-16 | [ ] |
+| 2.4 | Grupo (`@g.us`) e conversa aberta manualmente: decisão registrada (Q-12) e coberta por teste | RF-9 | [ ] |
+| 2.5 | Corrigir o texto da #67 (`02-design.md` §2.2: "nasce sem setor") | doutrina 16 | [ ] |
+
+### PR3 — Funil ↔ departamento, acesso por pessoa, gerente por unidade
+| # | Tarefa | Cobre | Feito |
+|---|---|---|---|
+| 3.1 | Verificar `unique (id, organization_id)` em `crm_pipelines`/`crm_stages` (NÃO VERIFICADO 1, `02-design.md` §1) | — | [ ] |
+| 3.2 | Migration: `crm_pipelines.department_id`, `user_pipeline_access`, `manager_units` (FKs compostas, índices, RLS de escrita só `admin`) | RF-2, RF-3, RF-4 | [ ] |
+| 3.3 | Rotas `PATCH /pipelines/{id}` (`department_id`), `PUT /pipelines/{id}/access`, `PUT /users/{id}/units`, com audit antes/depois | RF-16 | [ ] |
+| 3.4 | Telas: "Quem acessa este funil", "Unidades que gerencia", "Funis liberados" | RF-16 | [ ] |
+| 3.5 | Invariantes: papel que escreve; usuário de outra organização recusado pela FK | RF-3, RF-4 | [ ] |
+
+### PR4a/b/c — Regra de visibilidade
+| # | Tarefa | Cobre | Feito |
+|---|---|---|---|
+| 4.1 | **Inventário** (como `06-inventario-t0.md` da T3.6): toda tabela com `contact_id`/`lead_id`/`conversation_id`, toda rota com client admin, todo canal Realtime, toda fonte de notificação | RNF-1 | [ ] |
+| 4.2 | `lib/visibilidade`: `AtorDeVisibilidade` ganha funis e unidades; `podeVerFunil/Lead/Contato`; testes de tabela papel × objeto da §4 | RF-3 a RF-7 | [ ] |
+| 4.3 | Aplicar nas rotas e ferramentas MCP do inventário; varredura de AST reprova rota sem ator | RNF-1 | [ ] |
+| 4.4 | Migration (PR4b): funções da §3.2, políticas da §3.3, interruptor; `revoke` das duas origens | RF-3 a RF-6, RF-14 | [ ] |
+| 4.5 | Invariantes `duas-unidades-nao-se-veem` e `acesso-por-funil` (com ramo negativo) | CA-1, CA-2, CA-3 | [ ] |
+| 4.6 | `unit-access-desligado-igual-a-hoje`: varredura de combinações; baseline install e update sobre banco antigo | CA-10 | [ ] |
+| 4.7 | Medição de desempenho; resultado em `03-testes.md` | RNF-2 | [ ] |
+| 4.8 | (PR4c) descartar a sobrecarga antiga | RNF-3 | [ ] |
+
+### PR5 — Contatos
+| # | Tarefa | Cobre | Feito |
+|---|---|---|---|
+| 5.1 | Verificar `contacts.created_by_*` (para Q-6) e índices existentes | Q-6 | [ ] |
+| 5.2 | Migration: `fn_can_view_contact`, `fn_contact_exists_by_document`, políticas de `contacts` e filhos, índices | RF-7, RF-8 | [ ] |
+| 5.3 | Handler de contato: filtro por ator; tradução do `23505` para `409 contact_exists_out_of_scope`; MCP | RF-8 | [ ] |
+| 5.4 | Invariante e teste de contrato do CA-4 e CA-5 | CA-4, CA-5 | [ ] |
+
+### PR6 — Entrada do número e do agente
+| # | Tarefa | Cobre | Feito |
+|---|---|---|---|
+| 6.1 | Migration: colunas e FKs compostas; teste que a FK recusa funil de outro departamento | RF-10 | [ ] |
+| 6.2 | `nascimento-do-lead`: resolução número → `is_default` → aviso; teste do CA-7 | RF-10, RF-11 | [ ] |
+| 6.3 | 409 ao arquivar funil de entrada; aviso `entry_funnel_invalid` | RF-17 | [ ] |
+| 6.4 | Tela de canais (funil e etapa de entrada) e aviso na publicação do agente | RF-16 | [ ] |
+
+### PR7 — Passagem A→B
+| # | Tarefa | Cobre | Feito |
+|---|---|---|---|
+| 7.1 | Migration: `crm_lead_handoffs`, `fn_handoff_lead` (transação única), `revoke` | RF-12 | [ ] |
+| 7.2 | Ação `handoff_to_pipeline` + testes de idempotência e de `skip/link/create` | RF-12, RF-13 | [ ] |
+| 7.3 | Validação de ciclo ao salvar; corte de 5 saltos | RF-13 | [ ] |
+| 7.4 | Autorização de quem configura (alcance de A e B) | RNF-1 | [ ] |
+| 7.5 | Assistente na tela de regras; atividades; aviso `handoff_failed` | RF-16, RF-17 | [ ] |
+
+### PR8 — Assistente de ativação
+| # | Tarefa | Cobre | Feito |
+|---|---|---|---|
+| 8.1 | Pré-visualização em modo sombra (aplica a regra nova sem ligar) | RF-14 | [ ] |
+| 8.2 | Atalho explícito "liberar todos os funis atuais aos atendentes atuais" | RF-15 | [ ] |
+| 8.3 | `PATCH /organization/unit-access` (exige `department_isolation`), audit | RF-14 | [ ] |
+| 8.4 | Avisos `access_removed_with_cards`, `pipeline_moved_department` | RF-17 | [ ] |
+| 8.5 | Mapa vivo, jornada J23, specs e2e, runbook; `pnpm test:shell` | todos | [ ] |
