@@ -85,6 +85,7 @@ function GrupoDeDuplicados({
   const merge = useMergeContacts();
   const [principal, setPrincipal] = useState(grupo.principal_sugerido);
   const [confirmando, setConfirmando] = useState(false);
+  const [copiarCpf, setCopiarCpf] = useState(false);
 
   const secundarios = grupo.contatos.map((c) => c.id).filter((id) => id !== principal);
   const contatoPrincipal = grupo.contatos.find((c) => c.id === principal);
@@ -94,19 +95,29 @@ function GrupoDeDuplicados({
     .map((c) => rotuloDoContato(c, t))
     .join(", ");
 
+  // O CPF NÃO passa sozinho para quem fica (é do cadastro de origem). Se quem fica não tem CPF e um
+  // absorvido tem, juntar oferece COPIAR — um ato à parte, desligado por padrão.
+  const absorvidoComCpf = contatoPrincipal?.cpf_available
+    ? undefined
+    : grupo.contatos.find((c) => c.id !== principal && c.cpf_available);
+
   async function juntar() {
     setConfirmando(false);
     try {
       const res = await merge.mutateAsync({
         primary_contact_id: principal,
         secondary_contact_ids: secundarios,
+        ...(copiarCpf && absorvidoComCpf ? { copy_cpf_from_contact_id: absorvidoComCpf.id } : {}),
       });
       const pendentes = Object.values(res.data.nao_repontado).reduce((a, b) => a + b, 0);
       // O parcial tem voz própria. Uma fusão que deixou linhas na lápide (por
       // colisão com um índice único de runtime) não é a mesma coisa que uma
       // fusão limpa, e dizer "pronto" nas duas esconderia justamente o caso em
       // que alguém precisa olhar.
-      if (pendentes > 0) {
+      const cpfNaoCopiado = copiarCpf && !!absorvidoComCpf && res.data.cpf?.copiado === false;
+      if (cpfNaoCopiado) {
+        toast.warning(t("Contatos juntados, mas o CPF não foi copiado. Informe o CPF neste contato."));
+      } else if (pendentes > 0) {
         toast.warning(
           t("Contatos juntados. {n} registro(s) continuaram no cadastro antigo — veja a auditoria.").replace(
             "{n}",
@@ -194,6 +205,17 @@ function GrupoDeDuplicados({
               )}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {absorvidoComCpf && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={copiarCpf}
+                onChange={(e) => setCopiarCpf(e.target.checked)}
+                data-testid="copiar-cpf-na-fusao"
+              />
+              {`${t("Copiar o CPF de")} ${rotuloDoContato(absorvidoComCpf, t)} ${t("para quem fica")}`}
+            </label>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={merge.isPending}>{t("Cancelar")}</AlertDialogCancel>
             <Button

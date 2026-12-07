@@ -24,7 +24,7 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
-import { encryptCpfSql, hashCpf } from "@/lib/contacts/cpf";
+import { CpfChaveInvalidaError, normalizeCpf, prepararCpfParaGravar } from "@/lib/contacts/cpf";
 import { traduzir } from "@/lib/i18n/dicionario";
 import {
   CSV_MAX_BYTES,
@@ -155,6 +155,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       continue; // repetido DENTRO do arquivo — conta como duplicado, sem ruído de erro.
     }
     vistosNoArquivo.add(chave);
+    // O MESMO CPF em duas linhas do arquivo é a mesma pessoa: quem barra a segunda é o laço de inserção
+    // (`existentes` ganha o hash quando a primeira entra), onde ela conta em `skipped_duplicates`. Marcar
+    // o CPF aqui, antes do `safeParse`, descartava a linha em silêncio e deixava uma primeira linha
+    // recusada esconder a seguinte, que é válida.
 
     const parsed = contactCreateSchema.safeParse({ ...contato, source: SOURCE_IMPORT_CSV });
     if (!parsed.success) {
@@ -188,6 +192,35 @@ export async function POST(req: NextRequest): Promise<Response> {
     .filter((e): e is string => typeof e === "string");
 
   const existentes = new Set<string>();
+  // CPF já cadastrado (contato vivo): o mesmo critério do índice único `uniq_contacts_org_cpf`.
+  const hashesDeCpf = new Map<string, string>(); // cpf normalizado → hash
+  try {
+    for (const c of candidatos) {
+      const cpf = c.contato.cpf as string | undefined;
+      if (cpf) hashesDeCpf.set(normalizeCpf(cpf), prepararCpfParaGravar(cpf, orgId).cpf_hash);
+    }
+  } catch (err) {
+    if (err instanceof CpfChaveInvalidaError) {
+      return fail(
+        "cpf_key_invalid",
+        t(
+          "A chave de cifra de CPF desta instalação não está configurada ou é curta demais. Quem administra o servidor precisa definir CPF_ENCRYPTION_KEY com pelo menos 32 caracteres (openssl rand -base64 32) e reiniciar o aplicativo.",
+        ),
+        422,
+        { requestId },
+      );
+    }
+    throw err;
+  }
+  if (hashesDeCpf.size > 0) {
+    const { data } = await supabase
+      .from("contacts")
+      .select("cpf_hash")
+      .eq("organization_id", orgId)
+      .is("is_merged_into", null)
+      .in("cpf_hash", [...new Set(hashesDeCpf.values())]);
+    for (const r of data ?? []) existentes.add(`cpf:${(r as { cpf_hash: string }).cpf_hash}`);
+  }
   if (phones.length > 0) {
     const lookup = [...new Set(phones.flatMap((p) => phoneLookupVariants(p)))];
     const { data } = await supabase
@@ -218,9 +251,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   for (const { linha, contato } of candidatos) {
     const phone = contato.phone_number as string | undefined;
     const email = contato.email as string | undefined;
+    const hashDoCpf = contato.cpf ? hashesDeCpf.get(normalizeCpf(contato.cpf as string)) : undefined;
     if (
       (phone && phoneLookupVariants(phone).some((v) => existentes.has(`tel:${v}`))) ||
-      (email && existentes.has(`email:${email.toLowerCase()}`))
+      (email && existentes.has(`email:${email.toLowerCase()}`)) ||
+      (hashDoCpf && existentes.has(`cpf:${hashDoCpf}`))
     ) {
       skippedDuplicates += 1;
       continue;
@@ -240,11 +275,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       consent: {},
     };
     if (contato.cpf) {
-      insertRow.cpf_hash = hashCpf(contato.cpf as string);
-      // LGPD: além do hash (dedupe), grava a versão cifrada — igual ao create
-      // unitário, senão o contato importado nasce sem CPF recuperável.
-      const enc = await encryptCpfSql(supabase, contato.cpf as string);
-      if (enc) insertRow.cpf_encrypted = enc;
+      // Hash e cifrado SEMPRE juntos (CHECK `contacts_cpf_consistency`), iguais ao create unitário.
+      Object.assign(insertRow, prepararCpfParaGravar(contato.cpf as string, orgId));
     }
 
     const { data: criado, error: insErr } = await supabase
@@ -266,6 +298,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     imported += 1;
     if (phone) existentes.add(`tel:${phone}`);
     if (email) existentes.add(`email:${email.toLowerCase()}`);
+    if (hashDoCpf) existentes.add(`cpf:${hashDoCpf}`);
 
     // Mesmo evento do create unitário — quem consome `contact.created`
     // (workers, métricas) trata importado e manual igual.

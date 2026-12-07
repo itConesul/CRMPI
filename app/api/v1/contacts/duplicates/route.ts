@@ -55,7 +55,7 @@ export async function GET(req?: Request): Promise<Response> {
   const { data, error } = await supabase
     .from("contacts")
     .select(
-      "id, name, display_name, email, email_normalized, phone_number, is_merged_into, is_anonymized, source_metadata, created_at, last_activity_at",
+      "id, name, display_name, email, email_normalized, phone_number, cpf_hash, is_merged_into, is_anonymized, source_metadata, created_at, last_activity_at",
     )
     .eq("organization_id", org.orgId)
     .is("is_merged_into", null)
@@ -66,6 +66,12 @@ export async function GET(req?: Request): Promise<Response> {
     return fail("internal_error", error.message, 500, { requestId });
   }
 
+  // `cpf_hash` entra só para dizer "tem CPF" (a tela oferece copiá-lo na fusão); não sai na resposta.
+  const comCpf = new Set(
+    ((data ?? []) as unknown as Array<{ id: string; cpf_hash: string | null }>)
+      .filter((c) => !!c.cpf_hash)
+      .map((c) => c.id),
+  );
   const linhas = (data ?? []) as unknown as ContatoParaDeduplicar[];
   const varreuTudo = linhas.length <= TETO_DE_VARREDURA;
   const grupos = encontrarContatosDuplicados(linhas.slice(0, TETO_DE_VARREDURA));
@@ -81,6 +87,7 @@ export async function GET(req?: Request): Promise<Response> {
         display_name: c.display_name,
         email: c.email,
         phone_number: c.phone_number,
+        cpf_available: comCpf.has(c.id),
         created_at: c.created_at,
         last_activity_at: c.last_activity_at,
       })),
