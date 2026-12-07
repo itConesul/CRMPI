@@ -60,6 +60,11 @@ export const AUDIT_ACTIONS = [
   "contact.anonymized",
   "contact.merge_pending",
   "contact.merged",
+  "contact.cpf_changed",
+  "contact.cpf_revealed",
+  "contact.cpf_reveal_denied",
+  "contact.cpf_change_denied",
+  "contact.cpf_copied_on_merge",
   "lgpd.anonymize_executed",
   // A cascata retomando o que uma execução interrompida não terminou (#310).
   "lgpd.anonymize_catchup",

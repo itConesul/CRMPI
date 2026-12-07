@@ -1,21 +1,22 @@
 /**
  * Contrato do CPF fora do alcance (spec 263, PR5 / D7, CA-5): busca ou cadastro por um CPF que já existe e que a pessoa NÃO vê
- * respondem `409 contact_exists_out_of_scope`, e o corpo é só `{ code, message }`: nenhum id, nome ou detalhe do contato. Se a
- * pessoa vê o contato, o 409 é `contact_already_exists` com o id. Provado comparando o JSON INTEIRO do erro contra um contato
+ * respondem `409 cpf_in_use` (o contrato único do #266), e o corpo é só `{ code, message }`: nenhum id, nome ou detalhe do contato. Se a
+ * pessoa vê o contato, o mesmo 409 leva `details.contact_id`. Provado comparando o JSON INTEIRO do erro contra um contato
  * com campos reconhecíveis, e não por ausência de uma chave que o autor lembrou de checar.
  */
 import { describe, expect, it, vi } from "vitest";
 
 import { createContactHandler, listContactsHandler } from "@/app/api/v1/contacts/_handler";
 import { ApiError } from "@/lib/api/types";
+import { hashCpf } from "@/lib/contacts/cpf";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/contacts/cpf", () => ({ hashCpf: (c: string) => `hash:${c.replace(/\D/g, "")}`, encryptCpfSql: vi.fn(async () => null) }));
+vi.mock("@/lib/env", () => ({ env: { CPF_ENCRYPTION_KEY: "k3y-de-teste-com-mais-de-trinta-e-dois-caracteres==" } }));
 vi.mock("@/lib/automation/start-conversation", () => ({ ensureConversation: vi.fn(), sessaoProntaParaEnvio: vi.fn(async () => null) }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const ctx = { organization_id: ORG, requestId: "req-1", actor: { type: "user", id: "u1" } } as never;
+const ctx = { organization_id: ORG, requestId: "req-1", actor: { type: "user", id: "u1", role: "manager" } } as never;
 const CPF = "52998224725";
 const SEGREDO = { id: "c-secreto", display_name: "Fulano Secreto", email: "fulano@secreto.test", phone_number: "+5511999990000" };
 
@@ -27,6 +28,7 @@ function banco(opts: { lista?: unknown[]; insertError?: unknown; visivel?: unkno
     let insertendo = false;
     const resp = (): R => {
       if (tabela === "contacts" && insertendo) return { data: null, error: opts.insertError ?? null };
+      if (opts.lista === undefined && opts.visivel) return { data: [opts.visivel], error: null };
       return { data: opts.lista ?? [], error: null };
     };
     const q: Record<string, unknown> = {};
@@ -54,15 +56,15 @@ async function erroDe(p: Promise<unknown>): Promise<ApiError> {
 }
 
 describe("busca por CPF fora do alcance", () => {
-  it("zero resultados + o CPF existe → 409 contact_exists_out_of_scope SEM nenhum campo do contato", async () => {
+  it("zero resultados + o CPF existe → 409 cpf_in_use SEM nenhum campo do contato", async () => {
     const db = banco({ lista: [], existeRpc: true });
     const e = await erroDe(listContactsHandler(db.client, ctx, { search: CPF } as never));
     expect(e.status).toBe(409);
-    expect(e.code).toBe("contact_exists_out_of_scope");
+    expect(e.code).toBe("cpf_in_use");
     expect(e.details).toBeUndefined();
     const corpo = JSON.stringify({ code: e.code, message: e.message, details: e.details });
     for (const v of Object.values(SEGREDO)) expect(corpo).not.toContain(v);
-    expect(db.rpcs).toEqual([{ fn: "fn_contact_exists_by_document", args: { p_org: ORG, p_cpf_hash: `hash:${CPF}` } }]);
+    expect(db.rpcs).toEqual([{ fn: "fn_contact_exists_by_document", args: { p_org: ORG, p_cpf_hash: hashCpf(CPF) } }]);
   });
 
   it("zero resultados e o CPF NÃO existe → lista vazia, como sempre", async () => {
@@ -88,20 +90,20 @@ describe("busca por CPF fora do alcance", () => {
 describe("cadastro com CPF que já existe", () => {
   const dup = { code: "23505", message: 'duplicate key value violates unique constraint "uniq_contacts_org_cpf"' };
 
-  it("fora do alcance → 409 contact_exists_out_of_scope, sem id", async () => {
+  it("fora do alcance → 409 cpf_in_use, sem id", async () => {
     const db = banco({ insertError: dup, visivel: null });
     const e = await erroDe(createContactHandler(db.client, ctx, { name: "X", cpf: CPF, source: "manual" } as never));
     expect(e.status).toBe(409);
-    expect(e.code).toBe("contact_exists_out_of_scope");
+    expect(e.code).toBe("cpf_in_use");
     expect(e.details).toBeUndefined();
     expect(e.message).not.toMatch(/uniq_contacts_org_cpf|duplicate/);
   });
 
-  it("dentro do alcance → 409 contact_already_exists com o id que ele já pode ver", async () => {
+  it("dentro do alcance → 409 cpf_in_use com o id que ele já pode ver", async () => {
     const db = banco({ insertError: dup, visivel: { id: SEGREDO.id } });
     const e = await erroDe(createContactHandler(db.client, ctx, { name: "X", cpf: CPF, source: "manual" } as never));
     expect(e.status).toBe(409);
-    expect(e.code).toBe("contact_already_exists");
+    expect(e.code).toBe("cpf_in_use");
     expect(e.details).toEqual({ contact_id: SEGREDO.id });
   });
 });

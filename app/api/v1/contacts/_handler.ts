@@ -17,7 +17,23 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { roleAtLeast } from "@/lib/auth/types";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { hashCpf, encryptCpfSql } from "@/lib/contacts/cpf";
+import {
+  CpfChaveInvalidaError,
+  CpfIlegivelError,
+  decifrarCpfDaLinha,
+  hashCpf,
+  maskCpf,
+  prepararCpfParaGravar,
+} from "@/lib/contacts/cpf";
+import {
+  acharOutroContatoComCpf,
+  ehColisaoDeCpf,
+  erroCpfEmUso,
+  erroSemPermissaoNoCpf,
+  mascaraParaOPapel,
+  semCpfCifrado,
+} from "@/lib/contacts/cpf-no-contato";
+import { acaoDeEscritaNoCpf, podeNoCpf } from "@/lib/contacts/cpf-papeis";
 import type { Contact } from "@/lib/types/contacts";
 import { ensureConversation, sessaoProntaParaEnvio } from "@/lib/automation/start-conversation";
 import type {
@@ -31,6 +47,10 @@ import { COLUNAS_DO_ENDERECO } from "@/lib/schemas/endereco";
 
 type SB = SupabaseClient;
 
+/**
+ * Colunas lidas do banco. `cpf_hash` é lido só para dizer "tem CPF" (e `cpf_encrypted`, no GET, para
+ * montar a máscara): NENHUM handler devolve esses campos (`semCpfCifrado`).
+ */
 const SELECT_COLS =
   "id, organization_id, name, display_name, email, email_normalized, phone_number, cpf_hash, birthdate, is_blocked, blocked_reason, is_anonymized, anonymized_at, is_merged_into, merged_at, consent, tags, source, source_metadata, custom_fields, company_id, postal_code, street, street_number, address_complement, district, city, state, created_at, updated_at, last_activity_at";
 
@@ -87,16 +107,6 @@ export interface ListContactsResult {
   has_more: boolean;
 }
 
-function contatoForaDoAlcance(ctx: HandlerCtx): ApiError {
-  return new ApiError(
-    409,
-    "contact_exists_out_of_scope",
-    undefined,
-    ctx.requestId,
-    traduzir("Já existe um contato com este documento.", ctx.idioma ?? "pt-BR"),
-  );
-}
-
 /** `fn_contact_exists_by_document` devolve só `exists`: sem id, sem nome. Erro de leitura não vira "existe" nem "não existe". */
 async function cpfExisteForaDoAlcance(supabase: SB, ctx: HandlerCtx, digits: string): Promise<boolean> {
   const { data, error } = await supabase.rpc("fn_contact_exists_by_document", {
@@ -105,24 +115,6 @@ async function cpfExisteForaDoAlcance(supabase: SB, ctx: HandlerCtx, digits: str
   });
   if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, traduzir("Erro interno. Tente de novo em instantes.", ctx.idioma ?? "pt-BR"));
   return data === true;
-}
-
-async function conflitoDeCpf(supabase: SB, ctx: HandlerCtx, cpfHash: string): Promise<ApiError> {
-  const { data } = await supabase
-    .from("contacts")
-    .select("id")
-    .eq("organization_id", ctx.organization_id)
-    .eq("cpf_hash", cpfHash)
-    .is("is_merged_into", null)
-    .maybeSingle();
-  if (!data) return contatoForaDoAlcance(ctx);
-  return new ApiError(
-    409,
-    "contact_already_exists",
-    { contact_id: (data as { id: string }).id },
-    ctx.requestId,
-    traduzir("Já existe um contato com este documento.", ctx.idioma ?? "pt-BR"),
-  );
 }
 
 export async function listContactsHandler(
@@ -197,7 +189,12 @@ export async function listContactsHandler(
       }
     }
     if (digits.length === 11) {
-      orParts.push(`cpf_hash.eq.${hashCpf(digits)}`);
+      try {
+        orParts.push(`cpf_hash.eq.${hashCpf(digits)}`);
+      } catch (err) {
+        // Sem a chave não há hash para comparar; a busca segue pelos outros campos.
+        if (!(err instanceof CpfChaveInvalidaError)) throw err;
+      }
     }
     query = query.or(orParts.join(","));
   }
@@ -232,13 +229,15 @@ export async function listContactsHandler(
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
   }
 
-  const rows = (data ?? []) as Contact[];
-  // D7 (spec 263): quem procura um CPF e não acha nada pode estar diante de um contato FORA do seu alcance. A resposta é o
-  // contrato único `409 contact_exists_out_of_scope`, sem nenhum campo do contato. Só na primeira página e só para busca
-  // que é um CPF inteiro; com o acesso por unidade desligado todo contato é visível e esta rota nunca dispara.
+  const rows = ((data ?? []) as unknown as Array<Record<string, unknown>>).map(
+    (r) => semCpfCifrado(r) as unknown as Contact,
+  );
+  // D7 (spec 263): quem procura um CPF inteiro e não acha nada pode estar diante de um contato FORA do seu alcance. A resposta é o
+  // contrato único do CPF (`409 cpf_in_use`), SEM `contact_id`: nada do contato sai. Só na primeira página; com o acesso por
+  // unidade desligado todo contato é visível e esta consulta nunca dispara.
   if (rows.length === 0 && !q.cursor && q.search) {
     const digits = q.search.replace(/\D/g, "");
-    if (digits.length === 11 && (await cpfExisteForaDoAlcance(supabase, ctx, digits))) throw contatoForaDoAlcance(ctx);
+    if (digits.length === 11 && (await cpfExisteForaDoAlcance(supabase, ctx, digits))) throw erroCpfEmUso(ctx, null);
   }
   const hasMore = rows.length > q.limit;
   const page = hasMore ? rows.slice(0, q.limit) : rows;
@@ -311,13 +310,13 @@ async function withConversas(
 
 export interface GetContactInput {
   contactId: string;
-  decryptPurpose?: string | null;
 }
 
 export interface GetContactResult extends Contact {
-  cpf_available: boolean;
-  cpf_decrypted: string | null;
-  cpf_decrypt_denied?: boolean;
+  /** Máscara (`•••.•••.•••-25`) para quem pode vê-la (`lib/contacts/cpf-papeis.ts`); o CPF inteiro só pela rota de revelação. */
+  cpf_masked: string | null;
+  /** O valor guardado não abre com a chave desta instalação: peça o CPF de novo. */
+  cpf_unreadable?: boolean;
 }
 
 export async function getContactHandler(
@@ -327,7 +326,7 @@ export async function getContactHandler(
 ): Promise<GetContactResult> {
   const { data, error } = await supabase
     .from("contacts")
-    .select(SELECT_COLS)
+    .select(`${SELECT_COLS}, cpf_encrypted`)
     .eq("id", input.contactId)
     .eq("organization_id", ctx.organization_id)
     .maybeSingle();
@@ -344,48 +343,12 @@ export async function getContactHandler(
       traduzir("Contato não encontrado.", ctx.idioma ?? "pt-BR"),
     );
   }
-  const contact = data as Contact;
-
-  let cpfDecrypted: string | null = null;
-  let cpfDecryptDenied = false;
-
-  if (input.decryptPurpose && contact.cpf_hash && ctx.actor.type === "user") {
-    const { data: membership } = await supabase
-      .from("user_organizations")
-      .select("role")
-      .eq("user_id", ctx.actor.id)
-      .eq("organization_id", contact.organization_id)
-      .is("revoked_at", null)
-      .maybeSingle();
-
-    const role = membership?.role as string | undefined;
-    if (!roleAtLeast(role, "manager")) {
-      cpfDecryptDenied = true;
-    } else {
-      const { data: dec, error: decErr } = await supabase.rpc("decrypt_cpf", {
-        p_contact_id: input.contactId,
-      });
-      if (decErr) {
-        console.warn("[contacts.get] decrypt_cpf RPC unavailable", decErr.message);
-      } else if (typeof dec === "string") {
-        cpfDecrypted = dec;
-      }
-      const a = actorAuditPayload(ctx.actor);
-      await audit({
-        action: "contact.updated",
-        actorUserId: a.actorUserId,
-        organizationId: contact.organization_id,
-        resourceType: "contact",
-        resourceId: contact.id,
-        requestId: ctx.requestId,
-        metadata: {
-          ...a.metadataActor,
-          decrypt_purpose: input.decryptPurpose,
-          success: !!cpfDecrypted,
-        },
-      });
-    }
-  }
+  const linha = data as unknown as Record<string, unknown> & {
+    cpf_hash: string | null;
+    cpf_encrypted: unknown;
+  };
+  const mascara = mascaraParaOPapel(ctx.actor.type === "webhook_source" ? null : ctx.actor.role, ctx.organization_id, linha);
+  const contact = semCpfCifrado(linha) as unknown as Contact;
 
   const { contacts: enriched, error: convErr } = await withConversas(supabase, ctx.organization_id, [
     contact,
@@ -395,12 +358,91 @@ export async function getContactHandler(
   }
   const contactWithConversa = enriched[0] ?? contact;
 
-  return {
-    ...contactWithConversa,
-    cpf_available: !!contact.cpf_hash,
-    cpf_decrypted: cpfDecrypted,
-    cpf_decrypt_denied: cpfDecryptDenied || undefined,
-  };
+  return { ...contactWithConversa, ...mascara };
+}
+
+// ---------------------------------------------------------------------------
+// revelar o CPF completo
+// ---------------------------------------------------------------------------
+
+export interface RevealCpfInput {
+  contactId: string;
+  /** Motivo escrito por quem revela; vai para a auditoria. Já validado pela rota (sem CPF dentro). */
+  purpose: string;
+}
+
+/**
+ * Devolve o CPF completo de UM contato. `manager`+, com motivo, e a auditoria é gravada ANTES de o valor
+ * sair: sucesso (`contact.cpf_revealed`) e tentativa negada (`contact.cpf_reveal_denied`). O valor nunca
+ * entra em log nem em metadado de auditoria.
+ */
+export async function revealCpfHandler(
+  supabase: SB,
+  ctx: HandlerCtx,
+  input: RevealCpfInput,
+): Promise<{ cpf: string }> {
+  const a = actorAuditPayload(ctx.actor);
+  const papel = ctx.actor.type === "webhook_source" ? null : ctx.actor.role;
+  const auditar = (action: "contact.cpf_revealed" | "contact.cpf_reveal_denied", extra: Record<string, unknown>) =>
+    audit({
+      action,
+      actorUserId: a.actorUserId,
+      organizationId: ctx.organization_id,
+      resourceType: "contact",
+      resourceId: input.contactId,
+      requestId: ctx.requestId,
+      metadata: { ...a.metadataActor, purpose: input.purpose, ...extra },
+    });
+
+  if (ctx.actor.type !== "user" || ctx.actor.api_token_id || !podeNoCpf(papel, "revelar")) {
+    await auditar("contact.cpf_reveal_denied", { reason: "role", role: papel ?? null });
+    throw erroSemPermissaoNoCpf(ctx);
+  }
+
+  const { data, error } = await supabase
+    .from("contacts")
+    .select("id, organization_id, is_anonymized, cpf_hash, cpf_encrypted")
+    .eq("organization_id", ctx.organization_id)
+    .eq("id", input.contactId)
+    .maybeSingle();
+  if (error) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
+  }
+  const linha = data as {
+    is_anonymized: boolean;
+    cpf_hash: string | null;
+    cpf_encrypted: unknown;
+  } | null;
+  if (!linha || linha.is_anonymized || !linha.cpf_hash) {
+    throw new ApiError(
+      404,
+      "not_found",
+      undefined,
+      ctx.requestId,
+      traduzir("Este contato não tem CPF cadastrado.", ctx.idioma ?? "pt-BR"),
+    );
+  }
+
+  let cpf: string;
+  try {
+    cpf = decifrarCpfDaLinha(linha.cpf_encrypted, ctx.organization_id);
+  } catch (err) {
+    if (err instanceof CpfIlegivelError) {
+      await auditar("contact.cpf_reveal_denied", { reason: "unreadable" });
+      throw new ApiError(
+        409,
+        "state_conflict",
+        undefined,
+        ctx.requestId,
+        traduzir("Não foi possível abrir o CPF guardado. Informe o CPF de novo.", ctx.idioma ?? "pt-BR"),
+      );
+    }
+    if (err instanceof CpfChaveInvalidaError) throw erroDeChaveDeCpf(ctx);
+    throw err;
+  }
+
+  await auditar("contact.cpf_revealed", {});
+  return { cpf };
 }
 
 // ---------------------------------------------------------------------------
@@ -420,6 +462,37 @@ function throwSeEmpresaInexistente(err: { code?: string; message: string }, ctx:
       ctx.requestId,
       traduzir("Empresa não encontrada.", ctx.idioma ?? "pt-BR"),
     );
+  }
+}
+
+/**
+ * Cifra e calcula o hash do CPF. Chave ausente/curta é defeito da INSTALAÇÃO (o boot já recusa em
+ * produção): vira 500 com a causa, em vez de gravar o contato sem CPF em silêncio.
+ */
+/**
+ * Chave de cifra do CPF ausente ou curta: ERRO DE CONFIGURAÇÃO, não falha do servidor. A resposta é `422 cpf_key_invalid`, com a
+ * instrução para quem administra a instalação (a mensagem técnica da cifra fica de fora), e NADA é gravado: gravar o contato sem o
+ * CPF, em silêncio, perderia o documento que a pessoa acabou de digitar.
+ */
+export function erroDeChaveDeCpf(ctx: HandlerCtx): ApiError {
+  return new ApiError(
+    422,
+    "cpf_key_invalid",
+    undefined,
+    ctx.requestId,
+    traduzir(
+      "A chave de cifra de CPF desta instalação não está configurada ou é curta demais. Quem administra o servidor precisa definir CPF_ENCRYPTION_KEY com pelo menos 32 caracteres (openssl rand -base64 32) e reiniciar o aplicativo.",
+      ctx.idioma ?? "pt-BR",
+    ),
+  );
+}
+
+function gravarCpf(cpf: string, ctx: HandlerCtx): { cpf_hash: string; cpf_encrypted: string } {
+  try {
+    return prepararCpfParaGravar(cpf, ctx.organization_id);
+  } catch (err) {
+    if (err instanceof CpfChaveInvalidaError) throw erroDeChaveDeCpf(ctx);
+    throw err;
   }
 }
 
@@ -453,10 +526,12 @@ export async function createContactHandler(
     ...Object.fromEntries(COLUNAS_DO_ENDERECO.filter((c) => input[c] != null).map((c) => [c, input[c]])),
   };
 
+  const papelDeQuemCria = ctx.actor.type === "webhook_source" ? null : ctx.actor.role;
   if (input.cpf) {
-    insertRow.cpf_hash = hashCpf(input.cpf);
-    const enc = await encryptCpfSql(supabase, input.cpf);
-    if (enc) insertRow.cpf_encrypted = enc;
+    if (!podeNoCpf(papelDeQuemCria, "informar")) throw erroSemPermissaoNoCpf(ctx);
+    Object.assign(insertRow, gravarCpf(input.cpf, ctx));
+    const dono = await acharOutroContatoComCpf(supabase, ctx.organization_id, insertRow.cpf_hash as string);
+    if (dono) throw erroCpfEmUso(ctx, dono);
   }
 
   const { data: created, error: insErr } = await supabase
@@ -466,16 +541,13 @@ export async function createContactHandler(
     .single();
 
   if (insErr) {
-    // `23505` do índice único de CPF: o contato JÁ EXISTE. Quem pode vê-lo recebe o id; quem não pode recebe só "já existe"
-    // (D7). Antes isto virava `500` com o nome do índice na mensagem, que já confirmava a existência por si só.
-    if (insErr.code === "23505" && /uniq_contacts_org_cpf/.test(insErr.message ?? "") && input.cpf) {
-      throw await conflitoDeCpf(supabase, ctx, hashCpf(input.cpf));
-    }
+    // Corrida: outro cadastro gravou o mesmo CPF entre a checagem e o INSERT. Vira o mesmo 409.
+    if (ehColisaoDeCpf(insErr)) throw erroCpfEmUso(ctx, null);
     throwSeEmpresaInexistente(insErr, ctx);
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, insErr.message);
   }
 
-  const contact = created as Contact;
+  const contact = semCpfCifrado(created as unknown as Record<string, unknown>) as unknown as Contact;
   if (contact.phone_number) {
     try {
       const sessionId = await sessaoProntaParaEnvio(supabase, ctx.organization_id);
@@ -496,7 +568,7 @@ export async function createContactHandler(
         source: contact.source,
         has_email: !!contact.email,
         has_phone: !!contact.phone_number,
-        has_cpf: !!contact.cpf_hash,
+        has_cpf: contact.cpf_available,
       },
       p_metadata: { request_id: ctx.requestId, ...a.metadataActor },
       p_organization_id: contact.organization_id,
@@ -504,6 +576,18 @@ export async function createContactHandler(
     .then(({ error }) => {
       if (error) console.error("[contacts.create] emit_event failed", error.message);
     });
+
+  if (input.cpf) {
+    await audit({
+      action: "contact.cpf_changed",
+      actorUserId: a.actorUserId,
+      organizationId: contact.organization_id,
+      resourceType: "contact",
+      resourceId: contact.id,
+      requestId: ctx.requestId,
+      metadata: { ...a.metadataActor, operation: "set", new_masked: maskCpf(input.cpf) },
+    });
+  }
 
   await audit({
     action: "contact.created",
@@ -522,6 +606,16 @@ export async function createContactHandler(
 // patch
 // ---------------------------------------------------------------------------
 
+function cpfCifradoAbre(cifrado: unknown, organizationId: string): boolean {
+  try {
+    decifrarCpfDaLinha(cifrado, organizationId);
+    return true;
+  } catch (err) {
+    if (err instanceof CpfIlegivelError) return false;
+    throw err;
+  }
+}
+
 export async function patchContactHandler(
   supabase: SB,
   ctx: HandlerCtx,
@@ -538,7 +632,7 @@ export async function patchContactHandler(
     // patch dele passou a ser MERGE (ver abaixo), e merge precisa do estado
     // anterior.
     .select(
-      "id, organization_id, is_anonymized, tags, email, phone_number, name, display_name, consent, custom_fields, company_id",
+      "id, organization_id, is_anonymized, tags, email, phone_number, name, display_name, consent, custom_fields, company_id, cpf_hash, cpf_encrypted",
     )
     .eq("organization_id", ctx.organization_id)
     .eq("id", contactId)
@@ -610,10 +704,66 @@ export async function patchContactHandler(
     >;
     patch.consent = { ...anterior, ...input.consent };
   }
+  let cpfOperacao: { operation: "set" | "replace" | "clear"; old_masked: string | null; new_masked: string | null } | null = null;
+  // O CPF enviado é o que o contato já tem e o guardado abre: não há o que gravar.
+  let cpfSemMudanca = false;
   if (input.cpf !== undefined) {
-    patch.cpf_hash = hashCpf(input.cpf);
-    const enc = await encryptCpfSql(supabase, input.cpf);
-    if (enc) patch.cpf_encrypted = enc;
+    const anterior = existing as { cpf_hash: string | null; cpf_encrypted: unknown };
+    const papel = ctx.actor.type === "webhook_source" ? null : ctx.actor.role;
+    const novoHash = input.cpf === null ? null : gravarCpf(input.cpf, ctx);
+    const mesmoHash = !!novoHash && novoHash.cpf_hash === anterior.cpf_hash;
+    // O mesmo CPF digitado de novo é o conserto de um cifrado que não abre (a tela pede isso): o hash
+    // não muda, o cifrado é regravado.
+    const cifradoAbre = mesmoHash && cpfCifradoAbre(anterior.cpf_encrypted, ctx.organization_id);
+    if (mesmoHash && cifradoAbre) {
+      cpfSemMudanca = true;
+    } else if (mesmoHash || (novoHash?.cpf_hash ?? null) !== anterior.cpf_hash) {
+      const acao = acaoDeEscritaNoCpf(!!anterior.cpf_hash, input.cpf);
+      if (!podeNoCpf(papel, acao)) {
+        const a = actorAuditPayload(ctx.actor);
+        await audit({
+          action: "contact.cpf_change_denied",
+          actorUserId: a.actorUserId,
+          organizationId: ctx.organization_id,
+          resourceType: "contact",
+          resourceId: contactId,
+          requestId: ctx.requestId,
+          metadata: { ...a.metadataActor, attempted: acao, role: papel ?? null },
+        });
+        throw erroSemPermissaoNoCpf(ctx);
+      }
+      if (novoHash) {
+        if (!mesmoHash) {
+          const dono = await acharOutroContatoComCpf(supabase, ctx.organization_id, novoHash.cpf_hash, contactId);
+          if (dono) throw erroCpfEmUso(ctx, dono);
+          patch.cpf_hash = novoHash.cpf_hash;
+        }
+        patch.cpf_encrypted = novoHash.cpf_encrypted;
+      } else {
+        patch.cpf_hash = null;
+        patch.cpf_encrypted = null;
+      }
+      const antes = mascaraParaOPapel("admin", ctx.organization_id, anterior).cpf_masked;
+      cpfOperacao = {
+        operation: acao === "informar" ? "set" : acao === "apagar" ? "clear" : "replace",
+        old_masked: antes,
+        new_masked: input.cpf === null ? null : maskCpf(input.cpf),
+      };
+    }
+  }
+
+  if (Object.keys(patch).length === 0 && cpfSemMudanca) {
+    // Só o CPF veio, e é o que já está lá: responde com o contato como está, sem evento nem auditoria.
+    const { data: atual, error: atualErr } = await supabase
+      .from("contacts")
+      .select(SELECT_COLS)
+      .eq("organization_id", ctx.organization_id)
+      .eq("id", contactId)
+      .maybeSingle();
+    if (atualErr || !atual) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, atualErr?.message);
+    }
+    return semCpfCifrado(atual as unknown as Record<string, unknown>) as unknown as Contact;
   }
 
   if (Object.keys(patch).length === 0) {
@@ -640,6 +790,7 @@ export async function patchContactHandler(
     .maybeSingle();
 
   if (updErr) {
+    if (ehColisaoDeCpf(updErr)) throw erroCpfEmUso(ctx, null);
     throwSeEmpresaInexistente(updErr, ctx);
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, updErr.message);
   }
@@ -653,9 +804,16 @@ export async function patchContactHandler(
     );
   }
 
-  const contact = updated as Contact;
+  const contact = semCpfCifrado(updated as unknown as Record<string, unknown>) as unknown as Contact;
   const a = actorAuditPayload(ctx.actor);
-  const fields = Object.keys(patch).filter((k) => k !== "updated_at");
+  // Os dois campos cifrados entram nos eventos como UM nome só: `cpf`.
+  const fields = [
+    ...new Set(
+      Object.keys(patch)
+        .filter((k) => k !== "updated_at")
+        .map((k) => (k === "cpf_hash" || k === "cpf_encrypted" ? "cpf" : k)),
+    ),
+  ];
 
   /**
    * O par ANTES/DEPOIS dos campos que a L-06 nomeia.
@@ -723,6 +881,18 @@ export async function patchContactHandler(
     requestId: ctx.requestId,
     metadata: { ...a.metadataActor, fields, ...sensiveis },
   });
+
+  if (cpfOperacao) {
+    await audit({
+      action: "contact.cpf_changed",
+      actorUserId: a.actorUserId,
+      organizationId: contact.organization_id,
+      resourceType: "contact",
+      resourceId: contact.id,
+      requestId: ctx.requestId,
+      metadata: { ...a.metadataActor, ...cpfOperacao },
+    });
+  }
 
   return contact;
 }

@@ -20,12 +20,16 @@ import { AddressFields } from "@/components/companies/AddressFields";
 import { CompanyPicker } from "@/components/companies/CompanyPicker";
 import { enderecoParaCorpo, enderecoVazio } from "@/lib/enderecos/formulario";
 import { useCreateContact } from "@/hooks/contacts/useCreateContact";
+import { CpfEmUso } from "@/components/contacts/CpfEmUso";
+import { CpfInput } from "@/components/contacts/CpfInput";
+import { ehCpfEmUso } from "@/lib/contacts/cpf-formato";
+import { isValidCpf } from "@/lib/schemas/contacts";
+import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 
 interface FormShape {
   name?: string;
   email?: string;
   phone_number?: string;
-  cpf?: string;
   tagsRaw?: string;
 }
 
@@ -40,13 +44,22 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [endereco, setEndereco] = useState(enderecoVazio);
+  const [cpf, setCpf] = useState("");
+  const [cpfErro, setCpfErro] = useState<string | null>(null);
+  const [cpfEmUso, setCpfEmUso] = useState<{ outroId: string | null } | null>(null);
+  const org = useActiveOrg();
 
   const form = useForm<FormShape>({
-    defaultValues: { name: "", email: "", phone_number: "", cpf: "", tagsRaw: "" },
+    defaultValues: { name: "", email: "", phone_number: "", tagsRaw: "" },
   });
 
   async function onSubmit(values: FormShape) {
     setServerError(null);
+    setCpfEmUso(null);
+    if (cpf.trim() && !isValidCpf(cpf)) {
+      setCpfErro(t("CPF inválido"));
+      return;
+    }
     const tags = (values.tagsRaw ?? "")
       .split(",")
       .map((s) => s.trim())
@@ -56,7 +69,7 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
     if (values.name?.trim()) payload.name = values.name.trim();
     if (values.email?.trim()) payload.email = values.email.trim();
     if (values.phone_number?.trim()) payload.phone_number = values.phone_number.trim();
-    if (values.cpf?.trim()) payload.cpf = values.cpf.trim();
+    if (cpf.trim()) payload.cpf = cpf.trim();
     if (tags.length) payload.tags = tags;
     if (companyId) payload.company_id = companyId;
     Object.assign(payload, enderecoParaCorpo(endereco, "criar"));
@@ -72,11 +85,14 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
       await create.mutateAsync(parsed.data as ContactCreate);
       toast.success(t("Contato criado"));
       form.reset();
+      setCpf("");
+      setCpfErro(null);
       setCompanyId(null);
       setEndereco(enderecoVazio());
       onOpenChange(false);
-    } catch {
-      // error toast already handled by hook
+    } catch (err) {
+      // `cpf_in_use` tem aviso próprio (abaixo do campo); os demais erros já foram para o toast do hook.
+      if (ehCpfEmUso(err)) setCpfEmUso({ outroId: err.details?.contact_id ?? null });
     }
   }
 
@@ -108,7 +124,18 @@ export function NewContactDialog({ open, onOpenChange }: Props) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="cpf">{t("CPF (opcional)")}</Label>
-            <Input id="cpf" placeholder="00000000000" {...form.register("cpf")} />
+            <CpfInput
+              id="cpf"
+              value={cpf}
+              onChange={(v) => {
+                setCpf(v);
+                setCpfEmUso(null);
+              }}
+              onBlur={() => setCpfErro(cpf && !isValidCpf(cpf) ? t("CPF inválido") : null)}
+              aria-invalid={cpfErro ? true : undefined}
+            />
+            {cpfErro && <p className="text-sm text-error-fg">{cpfErro}</p>}
+            {cpfEmUso && <CpfEmUso outroId={cpfEmUso.outroId} atualId={null} papel={org?.role} />}
           </div>
           <div className="space-y-2">
             <Label htmlFor="tagsRaw">{t("Tags (separadas por vírgula)")}</Label>
