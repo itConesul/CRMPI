@@ -17,6 +17,7 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import { camposDoFunil } from "@/lib/leads/campos-do-funil";
 import { ROLE_RANK } from "@/lib/auth/types";
+import { CpfDoContato } from "@/components/contacts/CpfDoContato";
 import { TimelineView } from "@/components/contacts/TimelineView";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
 import { AnonymizeDialog } from "@/components/contacts/AnonymizeDialog";
@@ -159,6 +160,19 @@ export function ContactDetailClient({ contactId }: Props) {
                 <dt className="text-xs uppercase text-muted-foreground">{t("Telefone")}</dt>
                 <dd className="mt-1">
                   {contact.phone_number ? phoneForDisplay(contact.phone_number) : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase text-muted-foreground">CPF</dt>
+                <dd className="mt-1">
+                  <CpfDoContato
+                    contactId={contact.id}
+                    cpfAvailable={contact.cpf_available}
+                    cpfMasked={contact.cpf_masked ?? null}
+                    cpfUnreadable={contact.cpf_unreadable}
+                    papel={activeOrg?.role}
+                    somenteLeitura={contact.is_anonymized || user.support?.access_mode === "support_readonly"}
+                  />
                 </dd>
               </div>
               <div>
