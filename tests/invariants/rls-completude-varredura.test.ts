@@ -98,14 +98,14 @@ const PROVA_PROPRIA: readonly Excecao[] = [
   {
     tabela: "user_pipeline_access",
     razao:
-      "tests/invariants/acesso-por-funil-estrutura.test.ts — o atendente lê a PRÓPRIA linha, manager e admin leem as da organização, " +
-      "o admin de B não lê nem escreve na org A, só o admin escreve, e a FK composta recusa pessoa e funil de outra organização.",
+      "tests/invariants/acesso-por-funil-estrutura.test.ts — JWT do admin da org B lê zero da org A e não escreve nela; " +
+      "o atendente lê só a própria linha; manager e agent não escrevem; a FK composta recusa pessoa e funil de outra organização.",
   },
   {
     tabela: "manager_units",
     razao:
-      "tests/invariants/acesso-por-funil-estrutura.test.ts — mesmo desenho de user_pipeline_access: leitura própria, só o admin escreve, " +
-      "ninguém lê a linha de outra organização e a FK composta recusa unidade e pessoa de outra organização.",
+      "tests/invariants/acesso-por-funil-estrutura.test.ts — JWT do admin da org B lê zero da org A; agent lê zero; " +
+      "manager e agent não escrevem; a FK composta recusa unidade de outra organização.",
   },
   {
     tabela: "api_token_departments",
