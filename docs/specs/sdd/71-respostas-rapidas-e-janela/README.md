@@ -2,7 +2,7 @@
 issue: 71
 status: em-review
 branch-spec: docs/71-spec-respostas-e-janela
-pr-spec: "-"
+pr-spec: https://github.com/itConesul/CRMPI/pull/269
 branch-impl: "-"
 pr-impl: "-"
 ---
