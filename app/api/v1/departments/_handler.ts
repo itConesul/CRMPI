@@ -31,11 +31,13 @@ export interface Department {
   id: string;
   organization_id: string;
   name: string;
+  /** Unidade do setor (spec 263). `null` = sem unidade. */
+  unit_id: string | null;
   created_at: string;
   updated_at: string;
 }
 
-const COLS = "id, organization_id, name, created_at, updated_at";
+const COLS = "id, organization_id, name, unit_id, created_at, updated_at";
 /** Teto da lista. Acima dele a resposta diz que há mais (`has_more`), e não corta em silêncio. */
 export const LIMITE_DA_LISTA = 500;
 
@@ -108,14 +110,21 @@ export async function patchDepartmentHandler(
   id: string,
   input: DepartmentPatch,
 ): Promise<Department> {
+  const campos: { name?: string; unit_id?: string | null } = {};
+  if (input.name !== undefined) campos.name = input.name;
+  if (input.unit_id !== undefined) campos.unit_id = input.unit_id;
   const { data, error } = await supabase
     .from("departments")
-    .update({ name: input.name })
+    .update(campos)
     .eq("organization_id", ctx.organizationId)
     .eq("id", id)
     .select(COLS)
     .maybeSingle();
   if (error?.code === "23505") throw nomeEmUso(ctx);
+  // A FK composta (unit_id, organization_id) recusa unidade de outra organização ou inexistente.
+  if (error?.code === "23503") {
+    throw new ApiError(422, "validation_failed", undefined, ctx.requestId, msg(ctx, "Unidade não encontrada."));
+  }
   if (error) throw interno(ctx, error.message);
   if (!data) throw naoEncontrado(ctx);
 
@@ -126,7 +135,7 @@ export async function patchDepartmentHandler(
     resourceType: "department",
     resourceId: id,
     requestId: ctx.requestId,
-    metadata: { fields: ["name"] },
+    metadata: { fields: Object.keys(campos) },
   });
   return data as Department;
 }

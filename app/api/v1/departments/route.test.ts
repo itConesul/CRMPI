@@ -400,6 +400,27 @@ describe("PATCH /departments/[id]", () => {
     expect(r.status).toBe(409);
     expect((await corpoDe(r)).error?.code).toBe("department_name_taken");
   });
+
+  it("liga o setor a uma unidade (unit_id), tira da unidade com null, e audita os campos mexidos (spec 263)", async () => {
+    const { PATCH } = await import("./[id]/route");
+    const UNIDADE = "66666666-6666-4666-8666-666666666666";
+    expect((await PATCH(patch({ unit_id: UNIDADE }), ctx())).status).toBe(200);
+    expect(primeira("departments", "update").linha).toEqual({ unit_id: UNIDADE });
+    consultas.length = 0;
+    expect((await PATCH(patch({ unit_id: null }), ctx())).status).toBe(200);
+    expect(primeira("departments", "update").linha).toEqual({ unit_id: null });
+    expect(auditadas.at(-1)).toMatchObject({ action: "department.updated", metadata: { fields: ["unit_id"] } });
+  });
+
+  it("corpo sem name nem unit_id: 422; unit_id que não é uuid: 422; unidade de outra organização (FK 23503): 422, nunca 500", async () => {
+    const { PATCH } = await import("./[id]/route");
+    expect((await PATCH(patch({}), ctx())).status).toBe(422);
+    expect((await PATCH(patch({ unit_id: "abc" }), ctx())).status).toBe(422);
+    erroDoUpdate = { code: "23503", message: "departments_unit_fk" };
+    const r = await PATCH(patch({ unit_id: "66666666-6666-4666-8666-666666666666" }), ctx());
+    expect(r.status).toBe(422);
+    expect(vi.mocked(logger.error)).not.toHaveBeenCalled();
+  });
 });
 
 describe("DELETE /departments/[id]", () => {

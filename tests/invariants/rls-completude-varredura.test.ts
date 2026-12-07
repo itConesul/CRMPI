@@ -89,6 +89,13 @@ const PROVA_PROPRIA: readonly Excecao[] = [
       "só o admin escreve, e a FK composta recusa setor e operador de outra organização.",
   },
   {
+    tabela: "organization_units",
+    razao:
+      "tests/invariants/unidades-estrutura.test.ts — JWT do admin da org A lê a unidade dela e zero da org B; " +
+      "agent não escreve; admin B não escreve com o organization_id de A (WITH CHECK); a FK composta recusa " +
+      "departamento ligado a unidade de outra organização.",
+  },
+  {
     tabela: "api_token_departments",
     razao:
       "tests/invariants/token-com-departamento.test.ts — JWT do admin da org A lê o vínculo dela, o admin da org B lê " +

@@ -386,6 +386,10 @@ export const AUDIT_ACTIONS = [
   "company.deleted",
 
   // Departamentos (PRD-01 / #67, T5a): quem cadastrou, renomeou ou apagou um setor.
+  // Unidades (spec 263, PR1): o nível acima do departamento.
+  "unit.created",
+  "unit.updated",
+  "unit.deleted",
   "department.created",
   "department.updated",
   "department.deleted",
