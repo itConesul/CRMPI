@@ -23,6 +23,7 @@ import { requestIdDe } from "@/lib/api/request-id";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
+import { copiarCpfDoAbsorvido } from "@/lib/contacts/cpf-na-mesclagem";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactsMergeSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
@@ -147,5 +148,27 @@ export async function POST(req: NextRequest): Promise<Response> {
     },
   });
 
-  return ok(resultado, { requestId });
+  // O CPF NÃO é herdado pela função (de propósito: `consent` e CPF são do cadastro de origem). Só quem
+  // pediu, e só se o principal não tem um. Depois da fusão, porque a lápide libera o índice único.
+  let cpfCopiado: { copiado: boolean; motivo?: string } | undefined;
+  if (input.copy_cpf_from_contact_id) {
+    cpfCopiado = await copiarCpfDoAbsorvido(supabase, {
+      organizationId: org.orgId,
+      principalId: input.primary_contact_id,
+      absorvidoId: input.copy_cpf_from_contact_id,
+    });
+    if (cpfCopiado.copiado) {
+      await audit({
+        action: "contact.cpf_copied_on_merge",
+        actorUserId: user.id,
+        organizationId: org.orgId,
+        resourceType: "contact",
+        resourceId: input.primary_contact_id,
+        requestId,
+        metadata: { from_contact_id: input.copy_cpf_from_contact_id },
+      });
+    }
+  }
+
+  return ok(cpfCopiado ? { ...resultado, cpf: cpfCopiado } : resultado, { requestId });
 }

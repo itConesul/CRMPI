@@ -130,8 +130,8 @@ owner: Rafael Melgaço
 ### L-07 — CPF criptografado at-rest
 - **Origem**: Sub-PRD 02 §3.1 (Risco C7)
 - **Tipo**: Hard constraint
-- **Regra**: GIVEN contact com CPF; WHEN persistido; THEN coluna usa `pgcrypto` com chave separada `CPF_ENCRYPTION_KEY` (env-only, rotação trimestral).
-- **Enforcement**: DB (coluna `cpf_encrypted bytea`; função `decrypt_cpf()` com check de role).
+- **Regra**: GIVEN contact com CPF; WHEN persistido; THEN `cpf_encrypted bytea` guarda o CPF cifrado em AES-256-GCM **pela aplicação** (`lib/contacts/cpf.ts`), com subchaves HKDF da `CPF_ENCRYPTION_KEY` (env-only), e `cpf_hash` é um HMAC-SHA256 com chave. Hash e cifrado andam juntos (CHECK `contacts_cpf_consistency`).
+- **Enforcement**: CHECK no banco (os dois campos juntos) + aplicação (`lib/contacts/cpf-papeis.ts`: só `manager`+ revela, com motivo e auditoria `contact.cpf_revealed`). **Não existe** `encrypt_cpf()`/`decrypt_cpf()` no banco: a chave não entra no banco. Rotação: o primeiro byte do valor cifrado guarda a versão; ainda não há ferramenta de rotação.
 - **Exceção**: Tenants que explicitamente desativam coleta de CPF nas regras de identity resolution (Sub-PRD 02 §3.3) não têm a coluna populada.
 
 ### L-08 — Logs nunca contêm CPF, mesmo em debug

@@ -70,7 +70,7 @@ const getInputShape = {
 export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
   name: "crm_get_contact",
   description:
-    "Retorna detalhes de um contato pelo UUID. Inclui tags, consent, source. CPF nunca retornado em plaintext via MCP (sempre mascarado).",
+    "Retorna detalhes de um contato pelo UUID. Inclui tags, consent, source. CPF nunca retornado por completo via MCP: só `cpf_available` e a máscara (últimos 2 dígitos).",
   inputSchema: getInputShape,
   category: "read",
   requiresRole: "agent",
@@ -83,7 +83,7 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
         actor: ctx.actor,
         requestId: ctx.requestId,
       },
-      { contactId: input.contact_id, decryptPurpose: null },
+      { contactId: input.contact_id },
     );
     return {
       id: contact.id,
@@ -97,6 +97,8 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
       is_blocked: contact.is_blocked,
       is_anonymized: contact.is_anonymized,
       cpf_available: contact.cpf_available,
+      // Só a máscara, e só para quem o papel permite. O CPF completo NUNCA sai pelo MCP.
+      cpf_masked: contact.cpf_masked,
       created_at: contact.created_at,
       last_activity_at: contact.last_activity_at,
     };

@@ -46,11 +46,6 @@ export const ApiErrorCodes = {
   department_has_channels: "department_has_channels",
   department_has_pipelines: "department_has_pipelines",
 
-  // 409 — contato por CPF (spec 263, PR5 / D7). `contact_exists_out_of_scope` é o contrato ÚNICO de quem procura ou cadastra um
-  // CPF que já existe fora do seu alcance: o corpo NUNCA traz id, nome nem detalhe (só "já existe"). `contact_already_exists` é o
-  // mesmo caso quando a pessoa PODE ver o contato, e então o `details.contact_id` ajuda a achá-lo.
-  contact_exists_out_of_scope: "contact_exists_out_of_scope",
-  contact_already_exists: "contact_already_exists",
 
   // 409 — funil que é a ENTRADA de um número (spec 263, PR6): não se arquiva nem se apaga enquanto algum número o usar.
   pipeline_is_entry_of_channel: "pipeline_is_entry_of_channel",
@@ -77,6 +72,8 @@ export const ApiErrorCodes = {
   // 409 — conflito
   idempotency_conflict: "idempotency_conflict",
   state_conflict: "state_conflict",
+  cpf_key_invalid: "cpf_key_invalid", // CPF_ENCRYPTION_KEY ausente ou curta (<32): nada de CPF é gravado nem aberto até o administrador corrigir (#264)
+  cpf_in_use: "cpf_in_use", // CPF já cadastrado em outro contato da organização (#264)
   invalid_state: "invalid_state", // resposta a um agent_case que saiu de awaiting_human (spec 15 §7)
   tenant_already_exists: "tenant_already_exists",
   duplicate_external_id: "duplicate_external_id",
