@@ -7739,6 +7739,9 @@ export const DICIONARIO: Traducoes = {
   "Acesso por unidade desligado.": { es: "Acceso por unidad desactivado." },
   "Não foi possível carregar o acesso por unidade.": { es: "No se pudo cargar el acceso por unidad." },
   "Com o acesso por unidade ligado, o gerente vê só as unidades dele; atendente e quem só visualiza veem só os funis liberados a eles. Desligado, nada disso vale.": { es: "Con el acceso por unidad activado, el gerente ve solo sus unidades; agentes y quienes solo visualizan ven solo los embudos habilitados para ellos. Desactivado, nada de esto aplica." },
+  "O acesso por unidade está ligado e depende do isolamento por departamento. Desligue antes o acesso por unidade.": {
+    es: "El acceso por unidad está activado y depende del aislamiento por departamento. Desactiva antes el acceso por unidad.",
+  },
   "Ligue antes o isolamento por departamento. O acesso por unidade vem um degrau acima dele.": { es: "Activa antes el aislamiento por departamento. El acceso por unidad va un escalón por encima." },
   "O que mudaria se você ligasse agora:": { es: "Qué cambiaría si lo activaras ahora:" },
   "atendentes e visualizadores ficariam sem nenhum funil liberado.": { es: "agentes y visualizadores se quedarían sin ningún embudo habilitado." },

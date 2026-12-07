@@ -57,6 +57,7 @@ export const ApiErrorCodes = {
 
   // 409 — ligar o acesso por unidade exige o isolamento por departamento já ligado (spec 263, PR8 / Q-1).
   department_isolation_required: "department_isolation_required",
+  unit_access_requires_department_isolation: "unit_access_requires_department_isolation",
 
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //

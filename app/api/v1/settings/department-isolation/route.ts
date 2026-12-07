@@ -28,7 +28,7 @@ import { validateRequest } from "@/lib/schemas";
 import { departmentIsolationSchema, type DepartmentIsolation } from "@/lib/schemas/departments";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { lerSetorLigado } from "@/lib/visibilidade/carregar";
+import { lerSetorLigado, lerUnidadesLigado } from "@/lib/visibilidade/carregar";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +93,17 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const atual = (orgRow.settings as Settings | null) ?? {};
   const anterior = lerSetorLigado(atual);
   if (anterior === input.enabled) return ok({ enabled: anterior }, { requestId });
+
+  // O acesso por unidade vem um degrau ACIMA do isolamento por setor (Q-1): ligar a unidade exige o setor ligado, então o
+  // setor não se desliga por baixo dela. A saída é desligar a unidade primeiro (Configurações › Acesso por unidade).
+  if (!input.enabled && lerUnidadesLigado(atual)) {
+    return fail(
+      "unit_access_requires_department_isolation",
+      traduzir("O acesso por unidade está ligado e depende do isolamento por departamento. Desligue antes o acesso por unidade.", user.idioma),
+      409,
+      { requestId, details: { blocked_by: ["unit_access"] } },
+    );
+  }
 
   // Merge não-destrutivo: preserva `routing`, `visibility_mode`, `business_hours`… e as outras chaves do próprio
   // `department_isolation`. Um valor malformado nessa chave (string, por exemplo) é substituído por um objeto válido.

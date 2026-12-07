@@ -56,3 +56,23 @@ begin
 end $$;
 revoke all on function public.fn_unit_access_grant_all(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.fn_unit_access_grant_all(uuid, uuid) to service_role;
+
+-- O isolamento por departamento não se desliga por baixo do acesso por unidade (revisão do #276). Ligar a unidade exige o
+-- setor ligado (Q-1, na rota); aqui o banco recusa a TRANSIÇÃO inversa: `department_isolation.enabled` deixando de ser `true`
+-- enquanto `unit_access.enabled` continua `true`. Desligar os dois de uma vez, só a unidade, ou mexer em outra chave passa.
+-- É trava de transição (e não de estado) para o `update.sh` não quebrar organização que já esteja nesse estado.
+create or replace function public.fn_guard_isolamento_sob_unidades() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if coalesce(new.settings #> '{unit_access,enabled}' = 'true'::jsonb, false)
+     and coalesce(old.settings #> '{department_isolation,enabled}' = 'true'::jsonb, false)
+     and not coalesce(new.settings #> '{department_isolation,enabled}' = 'true'::jsonb, false) then
+    raise exception 'department_isolation_required_by_unit_access' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.fn_guard_isolamento_sob_unidades() from public, anon, authenticated;
+drop trigger if exists organizations_guard_isolamento_sob_unidades on public.organizations;
+create trigger organizations_guard_isolamento_sob_unidades
+  before update of settings on public.organizations
+  for each row execute function public.fn_guard_isolamento_sob_unidades();
