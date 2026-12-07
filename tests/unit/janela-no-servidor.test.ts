@@ -25,9 +25,11 @@ interface Cenario {
   ultimaDoCliente: string | null;
   /** Mensagem já gravada com o identificador interno. */
   existente?: Record<string, unknown>;
+  /** O insert colide com o identificador já usado (23505). */
+  colide?: boolean;
 }
 
-function montar({ canal = "meta_cloud", ultimaDoCliente, existente }: Cenario) {
+function montar({ canal = "meta_cloud", ultimaDoCliente, existente, colide }: Cenario) {
   const inseridas: Record<string, unknown>[] = [];
   const conversa = {
     id: CONV,
@@ -68,6 +70,7 @@ function montar({ canal = "meta_cloud", ultimaDoCliente, existente }: Cenario) {
       if (tabela === "messages") {
         return {
           insert: (linha: Record<string, unknown>) => {
+            if (colide) return cadeia(() => ({ data: null, error: { code: "23505", message: "duplicado" } }));
             inseridas.push(linha);
             return cadeia(() => ({ data: { id: "m1", ...linha }, error: null }));
           },
@@ -175,5 +178,12 @@ describe("o que TEM de continuar saindo", () => {
     await expect(
       sendMessageHandler(cliente, ctx(PESSOA, { internalMessageId: JA_SAIU }), texto()),
     ).rejects.toMatchObject(FORA);
+  });
+
+  it("CA-12: dentro da janela, a colisão de identificador continua devolvendo a mensagem já enviada", async () => {
+    const { cliente } = montar({ ultimaDoCliente: haHoras(1), existente: { id: JA_SAIU, status: "sent" }, colide: true });
+    const mensagem = await sendMessageHandler(cliente, ctx(PESSOA, { internalMessageId: JA_SAIU }), texto());
+    expect(mensagem).toMatchObject({ id: JA_SAIU, status: "sent" });
+    expect(rede).not.toHaveBeenCalled();
   });
 });

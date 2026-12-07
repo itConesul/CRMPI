@@ -4449,6 +4449,9 @@ export const DICIONARIO: Traducoes = {
   "Nenhum modelo aprovado ainda. Crie um em": { es: "Todavía no hay ningún modelo aprobado. Crea uno en" },
   "Conexões → Templates": { es: "Conexiones → Plantillas" },
   "e envie quando a plataforma aprovar.": { es: "y envíalo cuando la plataforma lo apruebe." },
+  "A janela de 24h está fechada: só um modelo aprovado sai daqui.": {
+    es: "La ventana de 24h está cerrada: de aquí solo sale una plantilla aprobada.",
+  },
   "Modelo aprovado": { es: "Modelo aprobado" },
   "Este modelo pede": { es: "Este modelo pide" },
   "valor(es) e ainda não dá para preenchê-los aqui — envie por": {
