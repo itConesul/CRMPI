@@ -63,7 +63,12 @@ test.describe("tela de unidades", () => {
     const secao = page.getByTestId("secao-unidades");
     await expect(secao).toBeVisible({ timeout: 30_000 });
 
-    await secao.getByTestId("unidade-nova").fill(UNIDADE);
+    // A seção fica visível (HTML do servidor) antes de o React assumir o campo: um `fill` nesse intervalo
+    // é apagado e o botão nunca habilita. Repete o preenchimento até o botão enxergar o nome.
+    await expect(async () => {
+      await secao.getByTestId("unidade-nova").fill(UNIDADE);
+      await expect(secao.getByTestId("unidade-criar")).toBeEnabled({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
     await secao.getByTestId("unidade-criar").click();
     const cartao = secao.getByTestId(`unidade-${UNIDADE}`);
     await expect(cartao).toBeVisible({ timeout: 20_000 });
