@@ -28,7 +28,7 @@ const SETOR = "55555555-5555-4555-8555-555555555555";
 
 type Linha = Record<string, unknown>;
 
-function banco(opts: { linhas?: Linha[]; erroNoUpdate?: { code: string; message: string }; funis?: Linha[]; etapas?: Linha[] } = {}) {
+function banco(opts: { linhas?: Linha[]; erroNoUpdate?: { code: string; message: string }; funis?: Linha[]; etapas?: Linha[]; erroNoSelect?: boolean } = {}) {
   const tabelas: Record<string, Linha[]> = {
     channel_sessions: opts.linhas ?? [{ id: CANAL, organization_id: ORG, department_id: null, entry_pipeline_id: null, entry_stage_id: null, archived_at: null }],
     crm_pipelines: opts.funis ?? [],
@@ -47,6 +47,7 @@ function banco(opts: { linhas?: Linha[]; erroNoUpdate?: { code: string; message:
           escritas.push({ patch, filtros: [...filtros] });
           if (opts.erroNoUpdate) return { data: null, error: opts.erroNoUpdate };
         }
+        if (!patch && opts.erroNoSelect) return { data: null, error: { code: "XX000", message: "banco fora" } };
         const achada = (tabelas[tabela] ?? []).find((l) => filtros.every(([c, v]) => (l[c] ?? null) === v));
         if (achada && patch) Object.assign(achada, patch);
         return { data: achada ? { ...achada } : null, error: null };
@@ -104,6 +105,13 @@ describe("PATCH /api/v1/channel-sessions/[id]", () => {
     expect(r.status).toBe(200);
     expect(db.escritas[0]!.patch).toEqual({ department_id: null });
     expect(vi.mocked(audit)).toHaveBeenCalledWith(expect.objectContaining({ metadata: { before: SETOR, after: null } }));
+  });
+
+  it("falha de banco ao ler o canal → 500, não 404 'não encontrado'", async () => {
+    const db = banco({ erroNoSelect: true });
+    const r = await PATCH(req({ department_id: SETOR }), ctx());
+    expect(r.status).toBe(500);
+    expect(db.escritas).toHaveLength(0);
   });
 
   it("canal de OUTRA organização → 404 e nenhuma escrita", async () => {

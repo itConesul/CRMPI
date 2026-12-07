@@ -93,15 +93,20 @@ export async function POST(
     logger.warn("revogacao_nao_apagou_inscricoes_de_push", { organizationId: activeOrg.orgId, detail: pushErr.message });
   }
 
-  // Os vínculos de setor saem junto (#67, T5b): a revogação só preenche `revoked_at`, e a FK composta do vínculo não
-  // enxerga isso. Todo leitor de operadores de setor também filtra os revogados, então a falha aqui não abre acesso.
-  const { error: setorErr } = await createAdminClient()
-    .from("department_members")
-    .delete()
-    .eq("organization_id", activeOrg.orgId)
-    .eq("user_id", targetUserId);
-  if (setorErr) {
-    logger.warn("revogacao_nao_apagou_vinculos_de_setor", { organizationId: activeOrg.orgId, detail: setorErr.message });
+  // Os vínculos de setor, de funil e de unidade saem junto (#67, T5b; spec 263): a revogação só preenche `revoked_at`, e
+  // a FK composta dos vínculos não enxerga isso. Sem a limpeza, a tela "Salvar acesso" do funil reenviaria o id do ex-membro
+  // (que `invalidos` recusa, 422 para sempre) e, se a pessoa fosse reconvidada, os acessos antigos voltariam sozinhos. Todo
+  // leitor de vínculos também filtra os revogados, então a falha aqui não abre acesso.
+  const adminClient = createAdminClient();
+  for (const tabela of ["department_members", "user_pipeline_access", "manager_units"] as const) {
+    const { error: vinculoErr } = await adminClient
+      .from(tabela)
+      .delete()
+      .eq("organization_id", activeOrg.orgId)
+      .eq("user_id", targetUserId);
+    if (vinculoErr) {
+      logger.warn("revogacao_nao_apagou_vinculos", { organizationId: activeOrg.orgId, tabela, detail: vinculoErr.message });
+    }
   }
 
   await audit({
