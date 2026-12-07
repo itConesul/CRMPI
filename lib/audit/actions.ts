@@ -60,6 +60,11 @@ export const AUDIT_ACTIONS = [
   "contact.anonymized",
   "contact.merge_pending",
   "contact.merged",
+  "contact.cpf_changed",
+  "contact.cpf_revealed",
+  "contact.cpf_reveal_denied",
+  "contact.cpf_change_denied",
+  "contact.cpf_copied_on_merge",
   "lgpd.anonymize_executed",
   // A cascata retomando o que uma execução interrompida não terminou (#310).
   "lgpd.anonymize_catchup",
@@ -381,6 +386,10 @@ export const AUDIT_ACTIONS = [
   "company.deleted",
 
   // Departamentos (PRD-01 / #67, T5a): quem cadastrou, renomeou ou apagou um setor.
+  // Unidades (spec 263, PR1): o nível acima do departamento.
+  "unit.created",
+  "unit.updated",
+  "unit.deleted",
   "department.created",
   "department.updated",
   "department.deleted",

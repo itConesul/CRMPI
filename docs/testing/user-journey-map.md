@@ -192,6 +192,7 @@ fonte só (`lib/onboarding/passos.ts`) — eram três listas que discordavam. Ga
 | J6.14 | **Formulário com campos que o mapeamento não reconhece** | a captação aparece como **Não entrou**, com o motivo em português e os campos crus — antes o site recebia 400 e não sobrava rastro nenhum na tela |
 | J6.15 | `viewer` tenta abrir o histórico | redirecionado; a RLS de `webhook_lead_captures` exige `manager` (o formulário é PII) |
 | J6.16 | Ação **"Mensagem escrita pela IA"** no ENTÃO | pede agente publicado + número + o contexto do que fazer com os dados; o agente sabe que é abordagem pós-formulário |
+| J6.17 | **Regra com gatilho 'Quando um negócio for ganho'** (spec 263, PR0) | criada pela tela, ligada, o card é marcado como ganho pelo funil: a aba Atividade mostra **Sucesso** e a tag da regra está no negócio. Antes o motor não escutava `lead.won` e o gatilho nem existia na lista (`automacao-gatilho-de-ganho.spec.ts`; o corpo do webhook de `lead.won` é provado com receptor real em `tests/invariants/automation-gatilhos-de-desfecho.test.ts`) |
 
 ## J8 — O cliente não morre por falta de resposta `[P1]`
 
@@ -2003,6 +2004,8 @@ e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento q
 | J22b.1 | O admin cria um setor, define quem atende, renomeia e apaga, pela tela | spec `departamentos-tela`: **passou** no CI do PR #218 |
 | J22b.2 | O manager vê o setor e o botão de pessoas; não vê o de criar nem o de apagar | spec `departamentos-tela`: **passou** no CI do PR #218 |
 
+| J22c.1 | O admin cria uma unidade, liga um setor a ela, é impedido de apagá-la com setor dentro, e a apaga depois de tirá-lo, pela tela (spec 263, PR1) | spec `unidades-tela`: **ainda não executada** |
+| J22c.2 | O manager vê a unidade e não vê criar, renomear nem apagar | spec `unidades-tela`: **ainda não executada** |
 | J22b.3 | O admin liga o isolamento depois de ver o que muda, e desliga; o manager não vê o interruptor | spec `departamentos-tela`: **ainda não executada** |
 
 **Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.
@@ -2122,3 +2125,14 @@ anonimização reais são chamadas. O idioma espanhol é coberto pelo guarda de 
 
 **Depois do #198:** os blocos "Endereço" e "Inscrições" passaram a começar recolhidos quando vazios (design §2.5), e a spec
 J25.1 e J25.4 abrem o bloco antes de preencher.
+
+## J26 — Responder com um atalho, sem tirar a mão do teclado `[P1]` (2026-12-07)
+
+Spec `tests/e2e/respostas-rapidas-teclado.spec.ts` (PRD-05, #71).
+
+| Caso | O que prova | Estado |
+|---|---|---|
+| J26.1 | O atendente digita `/` e o atalho, o item fica marcado, Enter preenche o nome do cliente e o dele, e nada é enviado | PASSOU local (build de produção) |
+
+**Limites:** a conversa, o contato e a resposta rápida são criados direto no banco. As setas, o Esc e o bloqueio de
+variável sem valor são cobertos por teste unitário, não por esta spec.

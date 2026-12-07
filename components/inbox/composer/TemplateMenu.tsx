@@ -10,7 +10,18 @@ export function resolveSlash(text: string): { open: boolean; query: string } {
   return { open: true, query: rest };
 }
 
+/** O filtro do menu. O Composer usa o mesmo para saber quantos itens o teclado percorre. */
+export function filtrarRespostas(templates: MessageTemplate[], query: string): MessageTemplate[] {
+  const q = query.toLowerCase();
+  return templates.filter(
+    (tpl) => tpl.title.toLowerCase().includes(q) || (tpl.shortcut ?? "").toLowerCase().includes(q),
+  );
+}
+
 interface Props {
+  /** Índice do item ativo, na lista JÁ filtrada. */
+  ativo?: number;
+  onAtivo?: (indice: number) => void;
   open: boolean;
   query: string;
   templates: MessageTemplate[];
@@ -18,13 +29,10 @@ interface Props {
   onClose: () => void;
 }
 
-export function TemplateMenu({ open, query, templates, onPick, onClose: _onClose }: Props) {
+export function TemplateMenu({ open, query, templates, onPick, onClose: _onClose, ativo = 0, onAtivo }: Props) {
   const t = useT();
   if (!open) return null;
-  const q = query.toLowerCase();
-  const filtered = templates.filter(
-    (tpl) => tpl.title.toLowerCase().includes(q) || (tpl.shortcut ?? "").toLowerCase().includes(q),
-  );
+  const filtered = filtrarRespostas(templates, query);
   return (
     <div
       className="absolute bottom-14 left-3 z-20 max-h-64 w-80 overflow-y-auto rounded-2xl border border-border bg-popover p-1 shadow-lg"
@@ -34,11 +42,21 @@ export function TemplateMenu({ open, query, templates, onPick, onClose: _onClose
       {filtered.length === 0 ? (
         <div className="px-3 py-2 text-xs text-muted-foreground">{t("Nenhum template. Crie em Configurações.")}</div>
       ) : (
-        filtered.map((tpl) => (
+        filtered.map((tpl, i) => (
           <button
             key={tpl.id}
             type="button"
-            className="flex w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left hover:bg-muted"
+            role="option"
+            aria-selected={i === ativo}
+            // A lista rola: o item escolhido pelas setas precisa continuar à vista.
+            ref={i === ativo ? (el) => el?.scrollIntoView?.({ block: "nearest" }) : undefined}
+            className={
+              "flex w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left hover:bg-muted" +
+              (i === ativo ? " bg-muted" : "")
+            }
+            // Sem isto o clique tira o foco do textarea.
+            onMouseDown={(e) => e.preventDefault()}
+            onMouseEnter={() => onAtivo?.(i)}
             onClick={() => onPick(tpl)}
           >
             <span className="text-sm font-medium">{tpl.title}</span>

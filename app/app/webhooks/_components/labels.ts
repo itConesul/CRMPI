@@ -20,6 +20,9 @@ export const TRIGGER_LABELS: Record<TriggerEvent, string> = {
   "message.received": "Quando chegar mensagem no WhatsApp",
   "lead.tag_added": "Quando um lead ganhar uma tag",
   "contact.tag_added": "Quando um contato ganhar uma tag",
+  "lead.won": "Quando um negócio for ganho",
+  "lead.lost": "Quando um negócio for perdido",
+  "lead.assigned": "Quando um negócio mudar de responsável",
 };
 
 export const ACTION_LABELS: Record<ActionType, string> = {

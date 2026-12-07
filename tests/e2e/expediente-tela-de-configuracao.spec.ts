@@ -29,11 +29,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { abrirAtendimento, recarregarAtendimento } from "./helpers/atendimento";
 
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
 const EVIDENCIA = path.join(process.cwd(), ".superpowers/evidence/expediente-tela-de-configuracao");
-const TELA = "/app/settings/atendimento";
 
 let creds: CredsE2E & { org_id: string };
 let service: SupabaseClient;
@@ -90,7 +90,7 @@ test.describe("tela de configuração do expediente", () => {
     await gravarSettings(base);
 
     await loginComoAdmin(page, creds);
-    await page.goto(TELA);
+    await abrirAtendimento(page);
 
     const secao = page.getByTestId("secao-expediente");
     await expect(secao).toBeVisible({ timeout: 30_000 });
@@ -122,7 +122,7 @@ test.describe("tela de configuração do expediente", () => {
     expect({ ...gravado, business_hours: undefined }).toEqual({ ...base, business_hours: undefined });
 
     // Recarregar traz o que ficou gravado, e o estado vem do servidor: agora a empresa está FORA.
-    await page.reload();
+    await recarregarAtendimento(page);
     await expect(page.getByTestId(`expediente-inicio-${dow}-0`)).toHaveValue("08:00");
     await expect(page.getByTestId("expediente-fuso")).toHaveValue("Etc/UTC");
     const agora = page.getByTestId("expediente-agora");
@@ -154,7 +154,7 @@ test.describe("tela de configuração do expediente", () => {
   test("o manager LÊ o horário, mas não tem como editar", async ({ page }) => {
     await gravarSettings({ ...settingsOriginal, business_hours: { timezone: "Etc/UTC", windows: [{ dow: 1, start: "08:00", end: "18:00" }] } });
     await loginComum(page, creds.users.manager!.email);
-    await page.goto(TELA);
+    await abrirAtendimento(page);
 
     await expect(page.getByTestId("secao-expediente")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("expediente-somente-leitura")).toBeVisible();
@@ -172,7 +172,7 @@ test.describe("tela de configuração do expediente", () => {
       if (r.method() === "PATCH" && r.url().includes("/settings/expediente")) patches.push(r.url());
     });
     await loginComoAdmin(page, creds);
-    await page.goto(TELA);
+    await abrirAtendimento(page);
     await expect(page.getByTestId("secao-expediente")).toBeVisible({ timeout: 30_000 });
 
     // O erro que um hispanofalante comete sem querer: o acento no nome do fuso.
@@ -201,7 +201,7 @@ test.describe("tela de configuração do expediente", () => {
     // continua válido — o caso real é o fuso que não existe, como o de um clone antigo.
     await gravarSettings({ ...settingsOriginal, business_hours: { timezone: "Nao/Existe", windows: [] } });
     await loginComoAdmin(page, creds);
-    await page.goto(TELA);
+    await abrirAtendimento(page);
     await expect(page.getByTestId("secao-expediente")).toBeVisible({ timeout: 30_000 });
 
     await expect(page.getByTestId("expediente-invalido")).toBeVisible({ timeout: 20_000 });
@@ -226,7 +226,7 @@ test.describe("tela de configuração do expediente", () => {
     try {
       const page = await ctx.newPage();
       await loginComoAdmin(page, creds);
-      await page.goto(TELA);
+      await abrirAtendimento(page);
       await expect(page.getByTestId("secao-expediente")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("expediente-dia-1")).toBeVisible();
 

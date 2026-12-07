@@ -95,7 +95,7 @@ Esta camada **é invisível pro cliente final** mas governa todas as garantias d
 **Princípios.**
 - Roles vivem em `user_organizations` (junção user × org × role)
 - 1 usuário pode ter roles diferentes em orgs diferentes
-- Permissão por pipeline (`user_pipeline_access`) **NÃO entra no MVP** — adicionar quando cliente real pedir
+- Permissão por pipeline (`user_pipeline_access`) **não entrou no MVP**, "quando cliente real pedir": **o cliente real pediu** (2026-12-07). Especificada em `docs/specs/sdd/263-unidades-departamentos-funis/` (ainda não implementada)
 - Role mudança é evento auditado
 
 **ACs principais.**
@@ -300,7 +300,7 @@ A Plataforma Base é considerada **MVP-completa** quando:
 - Certificações SOC 2, ISO 27001 — entram na Fase 2+ conforme demanda comercial
 - Multi-fator avançado (WebAuthn / passkey) — Fase 1.5 ou 2
 - Self-service de criação de tenant (signup público) — Fase SaaS
-- Permissão por pipeline (`user_pipeline_access`) — adicionar quando 1º cliente real pedir
+- Permissão por pipeline (`user_pipeline_access`) — o 1º cliente real pediu em 2026-12-07; especificada em `docs/specs/sdd/263-unidades-departamentos-funis/` (ainda não implementada)
 - Localização (multi-language) — produto começa só em PT-BR
 
 ---

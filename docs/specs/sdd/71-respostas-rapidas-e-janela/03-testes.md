@@ -1,0 +1,37 @@
+# 03 — Testes e provas
+
+Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, depois o código.
+
+## Matriz de rastreabilidade
+| Requisito | Critério | Nível | Teste (arquivo::nome) | Parte | Evidência (comando) | Status |
+|---|---|---|---|---|---|---|
+| RF-01 | CA-01 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-01` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
+| RF-01 | CA-02 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-02` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
+| RF-01 | CA-03 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-03` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
+| RF-02 | CA-04 | unitário | `tests/unit/template-vars.test.ts::CA-04` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |
+| RF-02 | CA-05 | unitário | `tests/unit/template-vars.test.ts::CA-05` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |
+| RF-01, RF-02 | CA-06 | E2E | `tests/e2e/respostas-rapidas-teclado.spec.ts::CA-06` | 2 | `pnpm exec playwright test tests/e2e/respostas-rapidas-teclado.spec.ts` | provado |
+| RF-03, RNF-01 | CA-07 | unitário | `app/api/v1/conversations/[id]/templates/route.test.ts::CA-07` | 3 | `pnpm exec vitest run "app/api/v1/conversations/[id]/templates"` | provado |
+| RF-04 | CA-08 | unitário | `tests/unit/janela-fechada-modelo-com-variaveis.test.tsx::CA-08` | 3 | `pnpm exec vitest run tests/unit/janela-fechada-modelo-com-variaveis.test.tsx` | provado |
+| RF-04 | CA-09 | unitário | `tests/unit/janela-fechada-modelo-com-variaveis.test.tsx::CA-09` | 3 | `pnpm exec vitest run tests/unit/janela-fechada-modelo-com-variaveis.test.tsx` | provado |
+| RF-04 | CA-10 | unitário | `tests/unit/janela-fechada-modelo-com-variaveis.test.tsx::CA-10` | 3 | `pnpm exec vitest run tests/unit/janela-fechada-modelo-com-variaveis.test.tsx` | provado |
+| RF-05 | CA-11 | unitário | - | - | - | pendente |
+| RF-05 | CA-12 | unitário | - | - | - | pendente |
+| RF-04, RF-05 | CA-13 | E2E | - | - | - | pendente |
+| RNF-02 | CA-14 | medição | `pnpm lint:channels` | 3 | `pnpm lint:channels` | provado |
+| RF-07 | CA-15 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-15` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
+| RF-06 | CA-16 | unitário | - | - | - | pendente |
+| RF-06 | CA-17 | unitário | - | - | - | pendente |
+| RF-06 | CA-18 | unitário | - | - | - | pendente |
+| RF-06 | CA-19 | unitário | - | - | - | pendente |
+| RF-06 | CA-20 | unitário | - | - | - | pendente |
+
+## Prova pela tela
+CA-06 e CA-13 em ambiente fresco estilo VPS, com evidência em `.superpowers/evidence/`.
+Toda spec Playwright nova entra em `.github/workflows/e2e.yml` ou o gate reprova.
+
+## Gates antes de cada PR de código
+- [ ] `pnpm typecheck`
+- [ ] `pnpm lint` e `pnpm lint:channels`
+- [ ] testes da área; a suíte completa fica com o CI
+- [ ] `pnpm release:conferir`

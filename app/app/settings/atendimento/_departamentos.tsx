@@ -22,10 +22,13 @@ import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { apiClient } from "@/lib/api/client";
 
 import { InterruptorDeIsolamento } from "./_isolamento";
+import { useUnidades, type Unidade } from "./_unidades";
 
 interface Setor {
   id: string;
   name: string;
+  /** Unidade do setor (spec 263). `null`/ausente = sem unidade. */
+  unit_id?: string | null;
 }
 
 const CHAVE = ["departamentos"] as const;
@@ -76,6 +79,7 @@ export function DepartamentosSecao({
     queryFn: async () => (await apiClient.get<{ data: Setor[] }>("/api/v1/departments")).data,
   });
   const setores = data ?? [];
+  const unidades = useUnidades().data ?? [];
 
   function criar(e: React.FormEvent) {
     e.preventDefault();
@@ -138,6 +142,7 @@ export function DepartamentosSecao({
               <CartaoDoSetor
                 setor={s}
                 outros={setores.filter((o) => o.id !== s.id)}
+                unidades={unidades}
                 conversas={conversasPorSetor[s.id]}
                 podeAdministrar={podeAdministrar}
               />
@@ -152,11 +157,13 @@ export function DepartamentosSecao({
 function CartaoDoSetor({
   setor,
   outros,
+  unidades,
   conversas,
   podeAdministrar,
 }: {
   setor: Setor;
   outros: Setor[];
+  unidades: Unidade[];
   conversas: number | undefined;
   podeAdministrar: boolean;
 }) {
@@ -181,6 +188,31 @@ function CartaoDoSetor({
           <p className="text-xs text-muted-foreground">
             {t("Conversas no setor")}: <span data-testid="departamento-conversas">{conversas ?? "—"}</span>
           </p>
+          {unidades.length > 0 || setor.unit_id ? (
+            <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+              {t("Unidade")}
+              <select
+                className="rounded-md border bg-background px-2 py-1 text-xs text-foreground"
+                data-testid="departamento-unidade"
+                aria-label={t("Unidade do setor")}
+                disabled={!podeAdministrar || ocupado}
+                value={setor.unit_id ?? ""}
+                onChange={(e) =>
+                  executar(
+                    () => apiClient.patch(base, { unit_id: e.target.value || null }),
+                    "Unidade do setor salva.",
+                  )
+                }
+              >
+                <option value="">{t("Sem unidade")}</option>
+                {unidades.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-1">
           <Button type="button" variant="outline" size="sm" onClick={() => alternar("pessoas")}>
