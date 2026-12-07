@@ -28,6 +28,7 @@ import { lerSetorLigado } from "@/lib/visibilidade/carregar";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { ChannelRoutingForm } from "./_channels-form";
 import { DepartamentosSecao } from "./_departamentos";
+import { UnidadesSecao } from "./_unidades";
 import { AtendimentoForm } from "./_form";
 import { ExpedienteSecao } from "./_expediente";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -86,6 +87,21 @@ export default async function AtendimentoSettingsPage() {
     }),
   );
 
+  // Departamentos por unidade (spec 263, PR1), com o client de SESSÃO. Contagem que falhar fica de fora ("—").
+  const { data: setoresComUnidade, error: erroUnidades } = await supabase
+    .from("departments")
+    .select("unit_id")
+    .eq("organization_id", activeOrg.orgId)
+    .not("unit_id", "is", null);
+  const departamentosPorUnidade: Record<string, number> = {};
+  if (!erroUnidades) {
+    const { data: todas } = await supabase.from("organization_units").select("id").eq("organization_id", activeOrg.orgId);
+    for (const { id } of (todas ?? []) as Array<{ id: string }>) departamentosPorUnidade[id] = 0;
+    for (const { unit_id } of (setoresComUnidade ?? []) as Array<{ unit_id: string }>) {
+      departamentosPorUnidade[unit_id] = (departamentosPorUnidade[unit_id] ?? 0) + 1;
+    }
+  }
+
   // Tokens que o isolamento restringe (T6b). Só o admin os lê (RLS) e só ele vê o interruptor. Os efêmeros do agente
   // (`dsk_run_`) ficam de fora: duram minutos e não são integração de ninguém.
   let tokensRestritos: number | null = null;
@@ -121,6 +137,10 @@ export default async function AtendimentoSettingsPage() {
       {/* O expediente vem ANTES dos responsáveis por número: a lista de canais cresce com a instalação, e
           uma configuração que fica depois dela some para quem não rola até o fim. */}
       <ExpedienteSecao initial={expediente} podeEditar={podeEditarExpediente} gravadoIlegivel={ilegivel} />
+      <UnidadesSecao
+        podeAdministrar={activeOrg.role === "admin"}
+        departamentosPorUnidade={departamentosPorUnidade}
+      />
       <DepartamentosSecao
         podeAdministrar={activeOrg.role === "admin"}
         conversasPorSetor={conversasPorSetor}
