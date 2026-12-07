@@ -13,7 +13,10 @@
 | Bloqueio na tela | `InboxLayout.tsx`, `JanelaFechadaAviso.tsx`, `JanelaSelo.tsx` | Barra a resposta e oferece modelo. |
 | Envio | `app/api/v1/messages/_handler.ts` (`sendMessageHandler`) | **Não confere a janela.** É o caminho de tela, MCP, automação, follow-up e IA. |
 | Atores | `lib/api/handlers/types.ts`, `lib/mcp/auth.ts` | Token MCP externo chega como `user`; run de agente como `ai_agent`; automação como `webhook_source`. |
-| Trava da IA | `lib/agent-engine/guardrails/before-send.ts` | Já usa `isWindowOpen`. |
+| Trava da IA | `lib/agent-engine/guardrails/before-send.ts` | Já usa `isWindowOpen`. O follow-up do worker (`followup-turn.ts`) passa por ela. |
+| Automações | `lib/automation/actions/send-whatsapp.ts`, `send-ai-message.ts` | Não conferem a janela de 24 h. Exceção do envio vira ação `failed`, sem aviso na Central. |
+| Follow-up de envio imediato | `lib/followup/enviar-texto-fixo.ts` | Não confere a janela. Exceção devolve o job para `pending`. |
+| Aviso de envio que falhou | `lib/automation/desfecho-do-envio.ts` (`avisarEnvioQueFalhou`) | Abre `message_send_stuck` na Central, com a conversa; agrupa por organização em 15 min. |
 | Lista de modelos (oficial) | `app/api/v1/channels/templates/route.ts` | **Exige `admin`.** O aviso da caixa de entrada usa esta rota. Não filtra por número. |
 | Lista de modelos (parceiro) | `app/api/v1/channels/partner/templates/route.ts` | Sem checagem de papel; filtra pela conexão de parceiro, não pela da conversa; **não devolve `slots`**. |
 | Variáveis do modelo | `lib/channels/meta/template-contract.ts`, `build-components.ts` (`slotKey`) | `template_values` já é aceito pelo envio e conferido por `lib/channels/conferir-definicao.ts`. |
@@ -22,18 +25,28 @@
 
 **NÃO VERIFICADO:** comportamento em execução de cada item; o que `agent` vê hoje no aviso quando a rota
 devolve 403 (pela leitura, "Nenhum modelo aprovado ainda"); se um canal oficial de teste, sem conta Meta,
-sustenta o E2E do CA-13.
+sustenta o E2E do CA-13; o estado deixado pelo registro de envio (`send-ledger`) quando o handler recusa.
 
 ## 2. Decisão de design
 **Respostas rápidas.** O `Composer` passa a controlar o item ativo do `TemplateMenu` com `teclaNoMenu`,
 como no `@`. `interpolateTemplate` recebe também o nome do atendente, que o `InboxLayout` já tem em `useAuth`.
+Antes de enviar uma resposta (não uma nota), o `Composer` procura variável conhecida sobrando e, se achar,
+não envia e mostra qual.
 
 **Modelos.** Rota nova por conversa. O número e o canal saem da conversa, lida com o cliente de sessão
 (a RLS aplica organização e setor). Devolve só os aprovados daquele número, com os campos a preencher.
-O aviso passa a usá-la, o que vale para os dois canais com janela sem a tela saber qual é.
+O aviso passa a usá-la, o que vale para os dois canais com janela sem a tela saber qual é. Cada variável vira
+um campo; mídia pede o link. A prévia aplica o valor pela posição (cabeçalho, corpo, botão), não só pela chave.
 
-**Janela.** O handler passa a ler `last_inbound_at` e, para `actor.type = "user"` e `type` diferente de
-`template`, aplica `estadoDaJanela` antes de inserir a mensagem.
+**Janela.** O handler passa a ler `last_inbound_at` e, para `actor.type` igual a `user` ou `webhook_source` e
+`type` diferente de `template`, aplica `estadoDaJanela` antes de inserir a mensagem.
+
+**Automação recusada (W-04).** As duas ações de automação e o follow-up de envio imediato reconhecem o erro
+`outside_messaging_window`, registram o motivo e chamam `avisarEnvioQueFalhou`. O follow-up encerra o job e
+registra o desfecho `skipped`: repetir não reabre a janela (`restricao-de-canal.md`, invariante 2).
+
+**Documento.** A W-04 ainda diz que o atendente "pode tentar manualmente", texto anterior ao canal oficial.
+A entrega 3 corrige o catálogo, registrando que a exceção só vale em canal sem janela.
 
 ### Alternativas recusadas
 | Alternativa | Por que não |
@@ -59,6 +72,8 @@ continuam listadas.
 | RF-01, RF-02 | §2 Respostas rápidas |
 | RF-03, RF-04, RNF-01 | §2 Modelos, §3 |
 | RF-05 | §2 Janela, §3 |
+| RF-06 | §2 Automação recusada |
+| RF-07 | §2 Respostas rápidas |
 | RNF-02 | Derivação de campos dentro de `lib/channels` |
 
 ## 6. Living System Checklist
@@ -67,7 +82,7 @@ continuam listadas.
 - Tela: menu `/`, formulário no `JanelaFechadaAviso`.
 - Porta na navegação: nenhuma tela nova.
 - Anti-morte: a recusa diz o que fazer (usar modelo) e o texto digitado volta ao campo.
-- Laço de retorno: envio recusado mostra o motivo a quem enviou; modelo recusado pela plataforma vira mensagem `failed` na conversa.
+- Laço de retorno: automação recusada vira aviso na Central; envio recusado mostra o motivo a quem enviou; modelo recusado pela plataforma vira mensagem `failed` na conversa.
 - Mapa vivo: sem peça nova de arquitetura além de uma rota de leitura.
 - `.changes/`: um fragmento por entrega (`capacidade_nova`).
 
@@ -77,4 +92,6 @@ continuam listadas.
 | Integração por token de API que hoje envia fora da janela passa a receber 422. | A plataforma já recusa esse envio; o fragmento em `.changes/` avisa. |
 | `last_inbound_at` ausente fecha a janela (contato que nunca escreveu). | É a regra atual de `windowRemainingMs`; CA-11 e CA-12 cobrem. |
 | Entrega real de modelo não é provável sem conta Meta. | CA-13 prova tela e API; a entrega fica declarada como não provada. |
-| O nome do atendente aparece duas vezes (prefixo do canal + variável). | Q-2. |
+| O nome do atendente aparece duas vezes (prefixo do canal + variável). | Aceito na decisão Q-2. |
+| O aviso da Central agrupa por organização em 15 min: em rajada, só a primeira conversa ganha aviso. | Comportamento existente, mantido; cada execução segue registrada com o motivo. |
+| Automação que hoje falha na plataforma passa a falhar antes, com aviso crítico na Central. | É o que a W-04 pede; o fragmento em `.changes/` avisa. |
