@@ -88,7 +88,7 @@ test.describe("departamento do número", () => {
     await loginComoAdmin(page, creds);
     await page.goto("/app/connections");
     const cartao = page.locator("div").filter({ hasText: CANAL }).filter({ has: page.getByTestId("departamento-do-canal") }).last();
-    const seletor = cartao.getByTestId("departamento-do-canal").locator("select");
+    const seletor = cartao.getByTestId("departamento-do-canal").getByLabel("Departamento do número");
     await expect(seletor).toBeVisible({ timeout: 30_000 });
     await expect(seletor).toHaveValue("");
     expect((await novaConversa()).setor).toBeNull();
