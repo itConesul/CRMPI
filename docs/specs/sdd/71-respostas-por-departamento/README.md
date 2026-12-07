@@ -1,8 +1,8 @@
 ---
 issue: 71
-status: rascunho
+status: em-review
 branch-spec: docs/71-spec-respostas-por-departamento
-pr-spec: "-"
+pr-spec: https://github.com/itConesul/CRMPI/pull/284
 branch-impl: "-"
 pr-impl: "-"
 ---
@@ -10,7 +10,7 @@ pr-impl: "-"
 # Respostas rápidas por departamento (PRD-05, spec C)
 
 **Issue:** [#71](https://github.com/itConesul/CRMPI/issues/71)
-**Estado:** `rascunho`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Medido em:** `d6fcc0a`
 
 ## Resumo
