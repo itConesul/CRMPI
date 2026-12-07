@@ -19,6 +19,7 @@ Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, dep
 | RNF-12 | CA-32 | invariante | - | - | - | pendente |
 | RNF-13 | CA-33 | unitário | - | - | - | pendente |
 | RF-12, RF-13 | CA-34 | E2E | - | - | - | pendente |
+| RF-14 | CA-35 | unitário | - | - | - | pendente |
 
 O CA-27 (duas execuções simultâneas) precisa de banco real para provar a trava; o teste unitário prova a
 decisão e o invariante, em `pnpm test:db`, prova que a segunda reivindicação não pega a linha.

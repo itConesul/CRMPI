@@ -14,6 +14,7 @@
 | Janela de envio do número | `lib/automation/janela-do-canal.ts` (`knobsDoCanal`), `lib/agent-engine/pacing/engine.ts` (`janelaDeEnvioAberta`, `proximaAberturaDaJanela`) | Fuso da organização e domingo configurável. |
 | Janela de 24 h | `lib/channels/janela.ts` (`estadoDaJanela`) | Calculada de `last_inbound_at`. |
 | Visibilidade | `fn_can_view_conversation` e a policy de `conversations` | Policies dependentes usam `exists` sobre a conversa. |
+| Visibilidade sem RLS | `lib/visibilidade/carregar.ts` (`carregarContexto`, `carregarAtores`), `regra.ts` (`podeVerConversa`) | A regra para código de servidor. `carregarAtores` dá papel nulo a quem perdeu o vínculo. O #272 (aberto) acrescenta unidades e muda os parâmetros do carregamento. |
 | Chave composta | índice `conversations_id_organization_id_key` | Permite FK `(conversation_id, organization_id)`. |
 | Anonimização | triggers `after update of is_anonymized on contacts` no `baseline.sql` | Cada domínio novo pendura o seu. |
 | Avisos | `lib/inbox/aviso-de-conversa.ts`, kind `message_send_stuck` | Aviso ligado à conversa. |
@@ -31,7 +32,9 @@ o cliente admin, filtrando a organização do cookie.
 **Disparo.** Cron `app/api/v1/cron/scheduled-messages`, a cada minuto:
 1. encerra como falha o que está `sending` há mais de 5 min, sem reenviar;
 2. reivindica cada vencida com `update ... where status = 'pending'`;
-3. confere RF-14, RF-15 e RF-17;
+3. confere RF-14, RF-15 e RF-17. A visibilidade do autor sai de `carregarContexto`, `carregarAtores` e
+   `podeVerConversa`, porque o cliente admin não passa pela RLS. Se essa leitura falhar, nada é enviado e a
+   linha volta a `pending` para a próxima rodada;
 4. envia por `sendMessageHandler` com `actor = { type: "user", id: autor }`;
 5. `sent`, `delivered` ou `read` vira `sent`; o resto, inclusive `queued`, vira falha.
 
@@ -105,6 +108,7 @@ Tabela nova `public.scheduled_messages`:
 | Risco | Mitigação |
 |---|---|
 | Mensagem em `queued` fica na conversa depois de a agendada virar falha. | O aviso explica; se o canal um dia retomar texto de pessoa, revisar o CA-28. |
+| O #272 muda o carregamento do ator antes ou depois desta entrega. | A T1 começa com ele na `develop`; a varredura `carregar-ator-recebe-contexto` dele cobra o chamador novo. |
 | Disparador parado: nada sai. | Roda no mesmo `scheduler` dos demais; o atraso respeita a janela (RF-17) e RF-14 é reconferido. |
 | Envio agendado silencia a IA por 5 min, como qualquer resposta de pessoa. | Aceito: é uma resposta de pessoa. |
 | O texto fica duplicado entre a agendada e a mensagem enviada. | A anonimização alcança os dois (RF-19). |
