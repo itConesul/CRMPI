@@ -10,7 +10,7 @@ Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, dep
 | RF-01 | CA-03 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-03` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
 | RF-02 | CA-04 | unitário | `tests/unit/template-vars.test.ts::CA-04` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |
 | RF-02 | CA-05 | unitário | `tests/unit/template-vars.test.ts::CA-05` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |
-| RF-01, RF-02 | CA-06 | E2E | - | - | - | pendente |
+| RF-01, RF-02 | CA-06 | E2E | `tests/e2e/respostas-rapidas-teclado.spec.ts::CA-06` | 2 | `pnpm exec playwright test tests/e2e/respostas-rapidas-teclado.spec.ts` | provado |
 | RF-03, RNF-01 | CA-07 | unitário | - | - | - | pendente |
 | RF-04 | CA-08 | unitário | - | - | - | pendente |
 | RF-04 | CA-09 | unitário | - | - | - | pendente |
