@@ -1,4 +1,4 @@
-# 03 — Testes e provas
+# 03 — Testes e provasundefined | `tests/unit/composer-respostas-rapidas.test.tsx::CA-01` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |undefined | `tests/unit/composer-respostas-rapidas.test.tsx::CA-02` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |undefined | `tests/unit/composer-respostas-rapidas.test.tsx::CA-03` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |undefined | `tests/unit/template-vars.test.ts::CA-04` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |undefined | `tests/unit/template-vars.test.ts::CA-05` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |undefined | `tests/unit/composer-respostas-rapidas.test.tsx::CA-15` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
 
 Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, depois o código.
 
