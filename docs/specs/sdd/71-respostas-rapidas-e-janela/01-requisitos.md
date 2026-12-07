@@ -30,7 +30,7 @@ Entregar os critérios de aceite (1) e (3) da issue e cumprir a W-04. O aceite (
 | RF-03 | Quem atende (`agent` ou acima) vê, na conversa, os modelos aprovados do número daquela conversa. | #71: "oferecer template HSM aprovado" |
 | RF-04 | O atendente preenche todas as variáveis do modelo (texto, link de mídia, cupom, sufixo de URL), vê a prévia e envia; o histórico guarda o texto preenchido. | #71: "com variáveis"; `docs/doctrine/restricao-de-canal.md`, contrato de parâmetros |
 | RF-05 | Em canal com janela, passadas 24 h sem mensagem do cliente, o servidor recusa o envio que não seja modelo, venha de quem vier: pessoa, token de API, automação ou IA. | #71: "bloquear texto livre"; W-04; review do #269 |
-| RF-06 | O envio sem pessoa na tela recusado por RF-05 (automação, follow-up, aviso de passagem para humano, resposta do runtime e motor do agente) não é repetido e registra o motivo; fora o motor, abre aviso na Central ligado à conversa. | W-04; review do #269 |
+| RF-06 | O envio sem pessoa na tela recusado por RF-05 (automação, follow-up, aviso de passagem para humano e resposta do runtime) não é repetido, registra o motivo e abre aviso na Central ligado à conversa. No motor do agente o tratamento de falha não muda: a nova tentativa é barrada pela trava `before_send`. | W-04; review do #269; emenda de 2026-12-07 |
 | RF-07 | Resposta ao cliente com variável conhecida ainda por preencher não é enviada, e a tela diz qual. | `docs/prd/04-prd-pipeline-attendance.md`: "variável obrigatória vazia bloqueia envio" |
 | RNF-01 | A lista de modelos respeita a organização e a visibilidade da conversa (setor). | Doutrina de multi-tenancy (`CLAUDE.md`) |
 | RNF-02 | Nenhum nome de provedor fora de `lib/channels` (`pnpm lint:channels` verde). | #71: "Divergências" |
@@ -51,7 +51,7 @@ Variáveis conhecidas: `{{nome}}`, `{{nome_cliente}}`, `{{primeiro_nome}}`, `{{n
 | CA-09 | RF-04 | unitário | Dado `{{1}}` no cabeçalho e `{{1}}` no corpo com valores diferentes; então a prévia e o `body` mostram cada valor no seu lugar. |
 | CA-10 | RF-04 | unitário | Dado um modelo com cabeçalho de imagem; então a tela pede o link, "Enviar" só habilita com ele, e o link vai em `template_values`. |
 | CA-11 | RF-05 | unitário | Dado canal com janela e última mensagem do cliente há 25 h; quando uma pessoa, um token de API, uma automação ou a IA envia texto, mídia ou contato; então 422 `outside_messaging_window`, sem linha em `messages` e sem chamada ao canal. |
-| CA-12 | RF-05 | unitário | Dado o mesmo handler; então modelo é aceito fora da janela, e texto é aceito dentro dela e em canal sem janela. |
+| CA-12 | RF-05 | unitário | Dado o mesmo handler; então modelo é aceito fora da janela, e texto é aceito dentro dela e em canal sem janela. Envio que já saiu, reapresentado com o mesmo identificador depois de a janela fechar, devolve a mensagem em vez de recusar. |
 | CA-13 | RF-04, RF-05 | E2E | Aceite (3) da #71: conversa de canal oficial parada há 25 h não aceita texto e só reabre por modelo. |
 | CA-14 | RNF-02 | medição | `pnpm lint:channels` termina com sucesso. |
 | CA-15 | RF-07 | unitário | Dado o campo de resposta com `{{primeiro_nome}}`; quando aperto Enter ou "Enviar"; então nada é enviado e a tela cita a variável. Em nota interna, o envio segue normal. |
@@ -59,7 +59,7 @@ Variáveis conhecidas: `{{nome}}`, `{{nome_cliente}}`, `{{primeiro_nome}}`, `{{n
 | CA-17 | RF-06 | unitário | Dado um follow-up de envio imediato recusado pela janela; então o job é encerrado sem nova tentativa, a inscrição registra o pulo com o motivo e há aviso com a conversa. |
 | CA-18 | RF-06 | unitário | Dado o aviso de passagem para humano (`avisarLeadDoCrm`) recusado pela janela; então não lança, devolve `avisado: false` com o motivo `outside_messaging_window`, a passagem e a resposta do caso seguem, e há aviso com a conversa. |
 | CA-19 | RF-06 | unitário | Dado a resposta final do runtime (`sendFinalResponse`) recusada pela janela; então devolve nulo sem lançar e há aviso com a conversa. |
-| CA-20 | RF-06 | unitário | Dado um envio do motor do agente recusado pela janela; então vira recusa definitiva da ferramenta de envio, e não falha de transporte a repetir. |
+| CA-20 | RF-06 | unitário | Dado um envio do motor cuja janela fechou depois da trava, recusado pelo handler e tentado de novo; então a trava `before_send` veta com `messaging_window_closed` e nada chega ao canal. |
 
 ## Riscos
 Ver `02-design.md` §7.
