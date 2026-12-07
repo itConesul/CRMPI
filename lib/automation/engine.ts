@@ -19,6 +19,8 @@ import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { evaluateConditions, type RuleCondition } from "@/lib/automation/conditions";
 import { getAction } from "@/lib/automation/actions";
 import type { ActionResultDetail } from "@/lib/automation/types";
+import { ENTITY_KIND_DO_TRIGGER_DE_LEAD, ehGatilhoDeDesfecho } from "@/lib/automation/gatilhos-de-desfecho";
+import { rajadaDeEventos } from "@/lib/event-log/rajada";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 
@@ -30,6 +32,11 @@ const EXPECTED_ENTITY_KIND: Record<string, string> = {
   "lead.tag_added": "crm_lead",
   "contact.tag_added": "contact",
   "message.received": "message",
+  // Emitidos só pelo trigger de banco, que deriva o entity_kind do prefixo do evento (`lead`). Medido em
+  // tests/invariants/automation-gatilhos-de-desfecho.test.ts.
+  "lead.won": ENTITY_KIND_DO_TRIGGER_DE_LEAD,
+  "lead.lost": ENTITY_KIND_DO_TRIGGER_DE_LEAD,
+  "lead.assigned": ENTITY_KIND_DO_TRIGGER_DE_LEAD,
 };
 
 interface RuleRow {
@@ -45,7 +52,7 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
   // Admin client bypassa RLS — todo lookup filtra organization_id do evento
   // (doutrina multi-tenant; um FK cross-org corrompido nunca vaza pro contexto).
   const org = row.organization_id;
-  if (row.entity_kind === "crm_lead" && row.entity_id) {
+  if ((row.entity_kind === "crm_lead" || row.entity_kind === ENTITY_KIND_DO_TRIGGER_DE_LEAD) && row.entity_id) {
     const { data: lead } = await admin
       .from("crm_leads")
       .select("*")
@@ -62,6 +69,15 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
           .eq("organization_id", org)
           .maybeSingle();
         if (contact) context.contact = contact;
+      }
+      // Ganho, perda e atribuição: quem escreve a regra (e o webhook) precisa saber em QUE funil e etapa o negócio está.
+      if (ehGatilhoDeDesfecho(row.event_type)) {
+        const [{ data: pipeline }, { data: stage }] = await Promise.all([
+          admin.from("crm_pipelines").select("id, name").eq("id", lead.pipeline_id).eq("organization_id", org).maybeSingle(),
+          admin.from("crm_stages").select("id, name, is_won, is_lost").eq("id", lead.stage_id).eq("organization_id", org).maybeSingle(),
+        ]);
+        if (pipeline) context.pipeline = pipeline;
+        if (stage) context.stage = stage;
       }
     }
   } else if (row.entity_kind === "contact" && row.entity_id) {
@@ -164,6 +180,16 @@ export async function runAutomationForEvent(
   const matched = (rules ?? []) as unknown as RuleRow[];
   if (!matched.length) {
     return { consumer_key: AUTOMATION_CONSUMER_KEY, status: "ok", detail: "no_rules" };
+  }
+
+  if (ehGatilhoDeDesfecho(row.event_type) && (await rajadaDeEventos(admin, row))) {
+    logger.warn("[automation.engine] rajada de eventos iguais no mesmo negócio: evento pulado", {
+      event_id: row.id,
+      event_type: row.event_type,
+      entity_id: row.entity_id,
+      organization_id: row.organization_id,
+    });
+    return { consumer_key: AUTOMATION_CONSUMER_KEY, status: "skipped", detail: "event_burst_guard" };
   }
 
   const context = await buildContext(admin, row);
