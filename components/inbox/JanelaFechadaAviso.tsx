@@ -1,15 +1,14 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useT } from "@/hooks/i18n/useT";
 
 import { Button } from "@/components/ui/button";
-import { useQuery } from "@tanstack/react-query";
-
-import { apiClient } from "@/lib/api/client";
+import { Input } from "@/components/ui/input";
+import { useT } from "@/hooks/i18n/useT";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
-import { fonteDeTemplates, rotaDeTemplates } from "@/lib/channels/templates-fonte";
-import { lerConteudo } from "@/lib/channels/template-conteudo";
+import { apiClient } from "@/lib/api/client";
+import { textoPreenchido, type ModeloDaConversa } from "@/lib/channels/modelos-na-tela";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,99 +21,61 @@ import { cn } from "@/lib/utils";
  * aprovado sai daqui" e não tem como mandar um. A plataforma do parceiro faz
  * exatamente isto na mesma situação — barra o texto e abre o seletor.
  *
- * ─── Só as APROVADAS ────────────────────────────────────────────────────────
+ * ─── Só as APROVADAS, e só as DESTE número ──────────────────────────────────
  *
- * Listar uma em revisão ou reprovada seria oferecer um caminho que falha no
- * clique. Quem quiser criar ou acompanhar revisão tem a tela de Conexões; aqui
- * o único objetivo é reabrir a conversa agora.
+ * A lista vem da conversa (`/conversations/[id]/templates`): o servidor sabe o número e o canal, e a tela não precisa
+ * saber de quem é a regra. Listar uma em revisão, ou de outro número, seria oferecer um caminho que falha no clique.
  *
- * ─── O que este componente NÃO faz ──────────────────────────────────────────
+ * ─── As variáveis ───────────────────────────────────────────────────────────
  *
- * Não preenche `{{1}}`, `{{2}}`. Modelo com parâmetro é oferecido, mas o envio
- * vai com os valores vazios — e a plataforma recusa. Preencher direito exige a
- * tela de variáveis (que existe em Conexões) trazida para cá, com preview por
- * modelo. Por isso o seletor MARCA quais pedem parâmetro, em vez de escondê-los
- * (esconder faria o operador procurar um modelo que existe e não aparece).
+ * Um campo por variável (texto, link de mídia, cupom, final de link) e "Enviar" só com todas preenchidas. A prévia é o
+ * mesmo texto que vai no `body` do envio e fica no histórico.
  */
-interface ModeloAprovado {
-  name: string;
-  language: string;
-  status: string;
-  slots?: unknown[];
-  /** A definição aprovada. É de onde sai o texto que vai no `body` do envio. */
-  components?: unknown[];
+const TIPOS_DE_LINK = new Set(["image", "video", "document"]);
+
+type Props = { conversationId: string; motivo: string };
+
+export function JanelaFechadaAviso(props: Props) {
+  // A `key` zera o formulário na troca de conversa: o que foi digitado para um cliente não vai para outro.
+  return <Formulario key={props.conversationId} {...props} />;
 }
 
-/**
- * O texto da definição aprovada, que vai no `body` do envio.
- *
- * Cai para o nome do modelo quando a definição não trouxer corpo: um `body`
- * vazio reprovaria no mesmo schema que este conserto existe para satisfazer, e
- * a conversa mostraria uma bolha em branco. O nome é pior que o texto e melhor
- * que nada — e só acontece em definição sem BODY, que a plataforma não aprova.
- */
-function textoDoModelo(modelo: ModeloAprovado): string {
-  return lerConteudo(modelo.components ?? []).body?.trim() || modelo.name;
-}
-
-export function JanelaFechadaAviso({
-  conversationId,
-  provider,
-  motivo,
-}: {
-  conversationId: string;
-  /** Decide de ONDE vêm as definições. A tela não interpreta este valor. */
-  provider: string | null;
-  motivo: string;
-}) {
+function Formulario({ conversationId, motivo }: Props) {
   const t = useT();
   const send = useSendMessage();
   const [escolhido, setEscolhido] = useState("");
+  const [valores, setValores] = useState<Record<string, string>>({});
 
-  const fonte = fonteDeTemplates(provider);
-  const { data } = useQuery({
-    // A chave inclui a fonte: sem isso, trocar de conversa entre canais serviria
-    // a lista em cache do canal anterior, e o operador mandaria um modelo que
-    // não existe na conta desta conversa.
-    queryKey: ["templates-da-conversa", fonte],
-    enabled: fonte !== null,
+  const { data, isError, isLoading } = useQuery({
+    queryKey: ["modelos-da-conversa", conversationId],
     queryFn: async () =>
-      apiClient.get<{ data: { templates: ModeloAprovado[] } }>(rotaDeTemplates(fonte!)),
+      apiClient.get<{ data: { templates: ModeloDaConversa[] } }>(
+        `/api/v1/conversations/${conversationId}/templates`,
+      ),
     staleTime: 30_000,
   });
 
-  const aprovados = useMemo(
-    () => (data?.data.templates ?? []).filter((tpl) => tpl.status?.toUpperCase() === "APPROVED"),
-    [data],
-  );
-
-  const atual = aprovados.find((tpl) => `${tpl.name}|${tpl.language}` === escolhido) ?? null;
-  const pedeParametros = (atual?.slots?.length ?? 0) > 0;
+  const modelos = data?.data.templates ?? [];
+  const atual = modelos.find((m) => `${m.name}|${m.language}` === escolhido) ?? null;
+  const falta = atual?.slots.some((s) => !valores[s.field]?.trim()) ?? false;
+  const texto = atual ? textoPreenchido(atual.components, valores) : "";
 
   function enviar() {
-    if (!atual) return;
+    if (!atual || falta) return;
     send.mutate(
       {
         conversation_id: conversationId,
         type: "template",
         template_name: atual.name,
         template_language: atual.language,
-        // ─── O `body` NÃO é decorativo: sem ele o envio nem sai ──────────────
-        //
-        // `sendMessageSchema` exige `body`, `media_url` ou `media_storage_path`.
-        // A primeira versão desta tela mandava só o nome do modelo, e o pedido
-        // morria em 422 ANTES de tocar o transporte — o seletor aparecia, o
-        // operador escolhia, e nada acontecia. Com a janela fechada esta é a
-        // única saída que ele tem, então o botão que não envia é o pior lugar
-        // possível para um defeito silencioso.
-        //
-        // O texto renderizado é também o que a conversa mostra depois: é o
-        // mesmo caminho que o agente já usa quando manda modelo.
-        body: textoDoModelo(atual),
+        template_values: Object.fromEntries(atual.slots.map((s) => [s.field, valores[s.field]!.trim()])),
+        // O `body` não é decorativo: o envio exige um, e é o que o histórico mostra. Sem texto na definição, o nome.
+        body: texto || atual.name,
       },
       {
         onSuccess: () => {
           setEscolhido("");
+          setValores({});
           toast.success(t("Modelo enviado — a janela reabre quando o cliente responder."));
         },
         onError: (e: unknown) =>
@@ -124,49 +85,69 @@ export function JanelaFechadaAviso({
   }
 
   return (
-    <div className="border-t border-amber-300 bg-amber-50/60 px-4 py-3 dark:border-amber-800/60 dark:bg-amber-950/30">
+    <div className="max-h-[50vh] overflow-y-auto border-t border-amber-300 bg-amber-50/60 px-4 py-3 dark:border-amber-800/60 dark:bg-amber-950/30">
       <p className="mb-2 text-xs text-amber-900 dark:text-amber-200">{motivo}</p>
 
-      {aprovados.length === 0 ? (
-        // Sem modelo aprovado não há saída por aqui, e dizer isso é melhor que
-        // um seletor vazio que se lê como "ainda não carregou".
+      {isLoading ? null : isError ? (
+        // Falha de leitura não é "nenhum modelo": dizer isso mandaria criar um que já existe.
+        <p className="text-xs text-amber-900/80 dark:text-amber-200/80">{t("Não consegui carregar os modelos.")}</p>
+      ) : modelos.length === 0 ? (
+        // Sem modelo aprovado não há saída por aqui, e dizer isso é melhor que um seletor vazio.
         <p className="text-xs text-amber-900/80 dark:text-amber-200/80">
           {t("Nenhum modelo aprovado ainda. Crie um em")} <strong>{t("Conexões → Templates")}</strong>{" "}
           {t("e envie quando a plataforma aprovar.")}
         </p>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={escolhido}
-            onChange={(e) => setEscolhido(e.target.value)}
-            disabled={send.isPending}
-            aria-label={t("Modelo aprovado")}
-            className={cn(
-              "h-9 min-w-[16rem] flex-1 rounded-xl border border-input bg-background px-2 text-sm",
-              "focus:outline-hidden focus:ring-1 focus:ring-ring",
-            )}
-          >
-            <option value="">{t("Escolha um modelo aprovado…")}</option>
-            {aprovados.map((tpl) => (
-              <option key={`${tpl.name}|${tpl.language}`} value={`${tpl.name}|${tpl.language}`}>
-                {tpl.name} ({tpl.language})
-                {(tpl.slots?.length ?? 0) > 0 ? ` · ${tpl.slots!.length} ${t("parâmetro(s)")}` : ""}
-              </option>
-            ))}
-          </select>
-          <Button type="button" size="sm" onClick={enviar} disabled={!atual || send.isPending}>
-            {send.isPending ? t("Enviando…") : t("Enviar modelo")}
-          </Button>
-        </div>
-      )}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={escolhido}
+              onChange={(e) => {
+                setEscolhido(e.target.value);
+                setValores({});
+              }}
+              disabled={send.isPending}
+              aria-label={t("Modelo aprovado")}
+              className={cn(
+                "h-9 min-w-[16rem] flex-1 rounded-xl border border-input bg-background px-2 text-sm",
+                "focus:outline-hidden focus:ring-1 focus:ring-ring",
+              )}
+            >
+              <option value="">{t("Escolha um modelo aprovado…")}</option>
+              {modelos.map((m) => (
+                <option key={`${m.name}|${m.language}`} value={`${m.name}|${m.language}`}>
+                  {m.name} ({m.language})
+                  {m.slots.length > 0 ? ` · ${m.slots.length} ${t("parâmetro(s)")}` : ""}
+                </option>
+              ))}
+            </select>
+            <Button type="button" size="sm" onClick={enviar} disabled={!atual || falta || send.isPending}>
+              {send.isPending ? t("Enviando…") : t("Enviar modelo")}
+            </Button>
+          </div>
 
-      {pedeParametros && (
-        // Avisa ANTES do clique: este modelo precisa de valores e este seletor
-        // ainda não os coleta, então o envio vai falhar na plataforma.
-        <p className="mt-2 text-[11px] text-amber-900/80 dark:text-amber-200/80">
-          {t("Este modelo pede")} {atual?.slots?.length} {t("valor(es) e ainda não dá para preenchê-los aqui — envie por")}{" "}
-          <strong>{t("Conexões → Templates")}</strong>, {t("ou escolha um modelo sem parâmetros.")}
-        </p>
+          {atual?.slots.map((s) => (
+            <label key={s.field} className="block text-[11px] text-amber-900 dark:text-amber-200">
+              {s.label}
+              <Input
+                type={TIPOS_DE_LINK.has(s.expects) ? "url" : "text"}
+                value={valores[s.field] ?? ""}
+                onChange={(e) => setValores((v) => ({ ...v, [s.field]: e.target.value }))}
+                disabled={send.isPending}
+                className="mt-0.5 h-8 bg-background text-sm text-foreground"
+              />
+            </label>
+          ))}
+
+          {atual && texto && (
+            <div className="rounded-xl border border-border bg-background px-3 py-2">
+              <div className="text-[11px] font-medium text-muted-foreground">{t("Prévia")}</div>
+              <p data-testid="previa-do-modelo" className="whitespace-pre-wrap text-sm">
+                {texto}
+              </p>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

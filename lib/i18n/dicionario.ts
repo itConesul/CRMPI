@@ -4450,6 +4450,13 @@ export const DICIONARIO: Traducoes = {
   "Conexões → Templates": { es: "Conexiones → Plantillas" },
   "e envie quando a plataforma aprovar.": { es: "y envíalo cuando la plataforma lo apruebe." },
   "Modelo aprovado": { es: "Modelo aprobado" },
+  "Prévia": { es: "Vista previa" },
+  "Não consegui carregar os modelos.": { es: "No pude cargar las plantillas." },
+  "link da imagem": { es: "enlace de la imagen" },
+  "link do vídeo": { es: "enlace del video" },
+  "link do documento": { es: "enlace del documento" },
+  "código do cupom": { es: "código del cupón" },
+  "final do link": { es: "final del enlace" },
   "Este modelo pede": { es: "Este modelo pide" },
   "valor(es) e ainda não dá para preenchê-los aqui — envie por": {
     es: "valor(es) y todavía no se pueden completar aquí — envía por",

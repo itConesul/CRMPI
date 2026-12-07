@@ -13,7 +13,7 @@ const OUTRO_NUMERO = "66666666-6666-4666-8666-666666666666";
 const ORDEM = ["viewer", "agent", "manager", "admin"];
 let papel = "agent";
 let conversaVisivel = true;
-let provedor = "meta_cloud";
+let canalTemModelos = true;
 const tabelasLidas: string[] = [];
 
 const modelo = (name: string, status: string, numero: string | null, org = ORG) => ({
@@ -41,6 +41,10 @@ vi.mock("@/lib/auth/require-role", () => ({
       : { ok: false, response: new Response(null, { status: 403 }) },
   ),
 }));
+// Quais canais têm modelos é assunto do seam (testado em `templates-do-parceiro`); aqui só importa o sim ou não.
+vi.mock("@/lib/channels/templates-fonte", () => ({
+  fonteDeTemplates: () => (canalTemModelos ? "oficial" : null),
+}));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
     throw new Error("a rota não pode passar por cima da RLS");
@@ -59,7 +63,7 @@ function clienteFalso() {
       const linhas = (): Record<string, unknown>[] => {
         if (tabela === "conversations") {
           return conversaVisivel
-            ? [{ id: CONVERSA, organization_id: ORG, channel_session_id: NUMERO, channel_sessions: { provider: provedor } }]
+            ? [{ id: CONVERSA, organization_id: ORG, channel_session_id: NUMERO, channel_sessions: { provider: "o-canal" } }]
             : [];
         }
         return MODELOS.filter((linha) =>
@@ -104,7 +108,7 @@ const pedir = (id = CONVERSA) =>
 beforeEach(() => {
   papel = "agent";
   conversaVisivel = true;
-  provedor = "meta_cloud";
+  canalTemModelos = true;
   tabelasLidas.length = 0;
 });
 
@@ -135,7 +139,7 @@ describe("modelos da conversa", () => {
   });
 
   it("CA-07: canal sem modelos devolve lista vazia, mesmo havendo linha antiga sem número", async () => {
-    provedor = "waha";
+    canalTemModelos = false;
     const { data } = (await (await pedir()).json()) as { data: { templates: unknown[] } };
     expect(data.templates).toEqual([]);
   });
