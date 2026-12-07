@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { abrirAtendimento } from "./helpers/atendimento";
 
 const credentials = credenciaisSupabaseDeTeste();
 const db = createClient(credentials.url, credentials.serviceRole, {
@@ -183,7 +184,7 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
     context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const page = await context.newPage();
     await login(page, manager.email, password);
-    await page.goto("/app/settings/atendimento");
+    await abrirAtendimento(page);
     await expect(page.getByRole("heading", { name: "Distribuição de atendimento" })).toBeVisible();
 
     const northGroup = page.getByRole("group", { name: "Canal Norte" });
@@ -317,7 +318,7 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
       page.getByText("Mensagem de Cliente Canal Sul", { exact: true }).first(),
     ).toBeVisible();
 
-    await page.goto("/app/settings/atendimento");
+    await abrirAtendimento(page);
     const resetSouth = page.getByRole("group", { name: "Canal Sul" });
     await resetSouth.getByRole("button", { name: "Voltar ao padrão da organização" }).click();
     await expect(resetSouth.getByTestId("channel-routing-state")).toHaveText(

@@ -14,10 +14,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { abrirAtendimento } from "./helpers/atendimento";
 
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
-const TELA = "/app/settings/atendimento";
 const EVIDENCIA = path.join(process.cwd(), ".superpowers/evidence/departamentos-tela");
 const NOME = `Comercial ${Date.now()}`;
 const NOVO_NOME = `${NOME} B`;
@@ -58,7 +58,7 @@ test.describe("tela de departamentos", () => {
 
   test("o admin cria, define pessoas, renomeia e apaga", async ({ page }) => {
     await loginComoAdmin(page, creds);
-    await page.goto(TELA);
+    await abrirAtendimento(page);
     const secao = page.getByTestId("secao-departamentos");
     await expect(secao).toBeVisible({ timeout: 30_000 });
 
@@ -97,7 +97,7 @@ test.describe("tela de departamentos", () => {
       return (data.settings as { department_isolation?: { enabled?: boolean } } | null)?.department_isolation?.enabled === true;
     };
     await loginComoAdmin(page, creds);
-    await page.goto(TELA);
+    await abrirAtendimento(page);
     const cartao = page.getByTestId("isolamento");
     await expect(cartao.getByTestId("isolamento-estado")).toHaveText("Desligado", { timeout: 30_000 });
     try {
@@ -126,7 +126,7 @@ test.describe("tela de departamentos", () => {
     await page.locator("#password").fill(creds.password);
     await page.getByRole("button", { name: /entrar/i }).click();
     await page.waitForURL(/\/app/, { timeout: 60_000 });
-    await page.goto(TELA);
+    await abrirAtendimento(page);
 
     const cartao = page.getByTestId(`departamento-${NOME}`);
     await expect(cartao).toBeVisible({ timeout: 30_000 });
