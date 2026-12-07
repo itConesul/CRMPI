@@ -74,6 +74,8 @@ export type ContactCreate = z.infer<typeof contactCreateSchema>;
 
 export const contactPatchSchema = contactCreateSchema.partial().extend({
   source: z.string().min(1).optional(),
+  /** `null` apaga o CPF (só `manager`+; `lib/contacts/cpf-papeis.ts`). */
+  cpf: z.string().refine(isValidCpf, "CPF inválido").nullable().optional(),
 });
 export type ContactPatch = z.infer<typeof contactPatchSchema>;
 
@@ -121,6 +123,11 @@ export const contactsMergeSchema = z
   .object({
     primary_contact_id: z.string().uuid(),
     secondary_contact_ids: z.array(z.string().uuid()).min(1).max(20),
+    /**
+     * Ato EXPLÍCITO (spec 264 §2.3): a mesclagem NÃO herda CPF sozinha. Com este campo, o CPF do absorvido
+     * indicado é copiado para o principal, SE o principal não tiver um.
+     */
+    copy_cpf_from_contact_id: z.string().uuid().optional(),
   })
   .refine((v) => !v.secondary_contact_ids.includes(v.primary_contact_id), {
     message: "O contato principal não pode estar entre os que serão absorvidos.",
@@ -129,5 +136,23 @@ export const contactsMergeSchema = z
   .refine((v) => new Set(v.secondary_contact_ids).size === v.secondary_contact_ids.length, {
     message: "Contato repetido na seleção.",
     path: ["secondary_contact_ids"],
+  })
+  .refine((v) => !v.copy_cpf_from_contact_id || v.secondary_contact_ids.includes(v.copy_cpf_from_contact_id), {
+    message: "O CPF só pode ser copiado de um dos contatos que serão absorvidos.",
+    path: ["copy_cpf_from_contact_id"],
   });
 export type ContactsMergeInput = z.infer<typeof contactsMergeSchema>;
+
+/**
+ * Motivo da revelação do CPF (`POST /contacts/{id}/cpf/reveal`). Texto livre que vai para a auditoria:
+ * recusa o que parece um CPF, para o motivo não virar um segundo lugar onde ele fica gravado.
+ */
+export const cpfRevealSchema = z.object({
+  purpose: z
+    .string()
+    .trim()
+    .min(5, "Informe o motivo (mínimo 5 caracteres).")
+    .max(200)
+    .refine((v) => !/\d{3}\D{0,2}\d{3}\D{0,2}\d{3}\D{0,2}\d{2}/.test(v), "O motivo não deve conter o CPF."),
+});
+export type CpfRevealInput = z.infer<typeof cpfRevealSchema>;
