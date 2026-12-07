@@ -64,12 +64,12 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 ### PR4a/b/c — Regra de visibilidade
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 4.1 | **Inventário** (como `06-inventario-t0.md` da T3.6): toda tabela com `contact_id`/`lead_id`/`conversation_id`, toda rota com client admin, todo canal Realtime, toda fonte de notificação | RNF-1 | [ ] |
-| 4.2 | `lib/visibilidade`: `AtorDeVisibilidade` ganha funis e unidades; `podeVerFunil/Lead/Contato`; testes de tabela papel × objeto da §4 | RF-3 a RF-7 | [ ] |
+| 4.1 | **Inventário** (como `06-inventario-t0.md` da T3.6): toda tabela com `contact_id`/`lead_id`/`conversation_id`, toda rota com client admin, todo canal Realtime, toda fonte de notificação | RNF-1 | [x] (PR4a: `06-inventario-4a.md`; 61 pontos medidos) |
+| 4.2 | `lib/visibilidade`: `AtorDeVisibilidade` ganha funis e unidades; `podeVerFunil/Lead/Contato`; testes de tabela papel × objeto da §4 | RF-3 a RF-7 | [x] (PR4a: `regra.ts`/`carregar.ts`, `podeVerFunil`; `podeVerContato` fica no PR5) |
 | 4.3 | Aplicar nas rotas e ferramentas MCP do inventário; varredura de AST reprova rota sem ator | RNF-1 | [ ] |
-| 4.4 | Migration (PR4b): funções da §3.2, políticas da §3.3, interruptor; `revoke` das duas origens | RF-3 a RF-6, RF-14 | [ ] |
-| 4.5 | Invariantes `duas-unidades-nao-se-veem` e `acesso-por-funil` (com ramo negativo) | CA-1, CA-2, CA-3 | [ ] |
-| 4.6 | `unit-access-desligado-igual-a-hoje`: varredura de combinações; baseline install e update sobre banco antigo | CA-10 | [ ] |
+| 4.4 | Migration (PR4b): funções da §3.2, políticas da §3.3, interruptor; `revoke` das duas origens | RF-3 a RF-6, RF-14 | [x] (PR4b: migration 0262) |
+| 4.5 | Invariantes `duas-unidades-nao-se-veem` e `acesso-por-funil` (com ramo negativo) | CA-1, CA-2, CA-3 | [x] (PR4b: `visibilidade-por-unidade.test.ts` cobre CA-1/2/3, Q-2/3/4/5/8) |
+| 4.6 | `unit-access-desligado-igual-a-hoje`: varredura de combinações; baseline install e update sobre banco antigo | CA-10 | [x] (PR4b: bloco "DESLIGADO" do mesmo arquivo e a suíte existente sem edição) |
 | 4.7 | Medição de desempenho; resultado em `03-testes.md` | RNF-2 | [ ] |
 | 4.8 | (PR4c) descartar a sobrecarga antiga | RNF-3 | [ ] |
 

@@ -118,9 +118,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         if (setorDaConversa !== null) {
           // Falha fechada também sem a chave de serviço: não há como ler o interruptor nem os setores do destino.
           if (!admin || !papelDoDestino) return erroDoSetor("sem SUPABASE_SERVICE_ROLE_KEY");
-          setorLigado = (await carregarContexto(admin, orgId)).setorLigado;
+          const contexto = await carregarContexto(admin, orgId);
+          setorLigado = contexto.setorLigado;
           if (setorLigado) {
-            const ator = (await carregarAtores(admin, orgId, [input.to_user_id])).get(input.to_user_id);
+            const ator = (await carregarAtores(admin, orgId, [input.to_user_id], contexto)).get(input.to_user_id);
             setoresDoDestino = ator?.tipo === "usuario" ? ator.setores : [];
           }
         }
