@@ -37,8 +37,9 @@ const PEDIDO: Partial<Record<SlotExpects, string>> = {
 };
 
 function rotulo(slot: ParamSlot, traduzir: (texto: string) => string): string {
-  const onde = traduzir(describeAddress(slot.address));
   const pedido = PEDIDO[slot.expects];
+  // Texto começa dizendo QUAL variável: duas na mesma frase teriam rótulos quase iguais.
+  const onde = traduzir(describeAddress(slot.address)) + (pedido ? "" : ` {{${slot.key}}}`);
   if (pedido && slot.expects !== "url_suffix") return `${onde}: ${traduzir(pedido)}`;
   const trecho = `${slot.contextBefore}{{${slot.key}}}${slot.contextAfter}`;
   return pedido ? `${onde}: ${traduzir(pedido)} (${trecho})` : `${onde}: ${trecho}`;

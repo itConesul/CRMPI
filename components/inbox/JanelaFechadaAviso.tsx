@@ -99,8 +99,7 @@ function Formulario({ conversationId, motivo }: Props) {
         </p>
       ) : (
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
+          <select
               value={escolhido}
               onChange={(e) => {
                 setEscolhido(e.target.value);
@@ -109,7 +108,7 @@ function Formulario({ conversationId, motivo }: Props) {
               disabled={send.isPending}
               aria-label={t("Modelo aprovado")}
               className={cn(
-                "h-9 min-w-[16rem] flex-1 rounded-xl border border-input bg-background px-2 text-sm",
+                "h-9 w-full rounded-xl border border-input bg-background px-2 text-sm",
                 "focus:outline-hidden focus:ring-1 focus:ring-ring",
               )}
             >
@@ -121,10 +120,6 @@ function Formulario({ conversationId, motivo }: Props) {
                 </option>
               ))}
             </select>
-            <Button type="button" size="sm" onClick={enviar} disabled={!atual || falta || send.isPending}>
-              {send.isPending ? t("Enviando…") : t("Enviar modelo")}
-            </Button>
-          </div>
 
           {atual?.slots.map((s) => (
             <label key={s.field} className="block text-[11px] text-amber-900 dark:text-amber-200">
@@ -139,14 +134,20 @@ function Formulario({ conversationId, motivo }: Props) {
             </label>
           ))}
 
-          {atual && texto && (
-            <div className="rounded-xl border border-border bg-background px-3 py-2">
-              <div className="text-[11px] font-medium text-muted-foreground">{t("Prévia")}</div>
-              <p data-testid="previa-do-modelo" className="whitespace-pre-wrap text-sm">
-                {texto}
-              </p>
-            </div>
-          )}
+          {/* Prévia e botão ficam presos na base: o aviso divide a altura com a conversa, e o formulário rola. */}
+          <div className="sticky -bottom-3 -mx-4 space-y-2 border-t border-amber-300/60 bg-amber-50 px-4 py-2 dark:border-amber-800/60 dark:bg-amber-950">
+            {atual && texto && (
+              <div className="max-h-16 overflow-y-auto rounded-xl border border-border bg-background px-3 py-1.5">
+                <div className="text-[11px] font-medium text-muted-foreground">{t("Prévia")}</div>
+                <p data-testid="previa-do-modelo" className="whitespace-pre-wrap text-sm">
+                  {texto}
+                </p>
+              </div>
+            )}
+            <Button type="button" size="sm" onClick={enviar} disabled={!atual || falta || send.isPending}>
+              {send.isPending ? t("Enviando…") : t("Enviar modelo")}
+            </Button>
+          </div>
         </div>
       )}
     </div>
