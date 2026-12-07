@@ -1,6 +1,6 @@
 # Cadastro de contato completo: várias empresas, vários telefones, nascimento e CPF
 
-**Issue:** ainda não aberta. O número `264` é reservado na pasta (o último número usado no repo é o #263, um PR). Abrir a issue e, se o número for outro, renomear a pasta.
+**Issue:** ainda não aberta. `264` é o número deste PR (PR e issue dividem a numeração), não o da issue. Abrir a issue e, se quiserem a pasta com o número dela, renomear.
 **Origem:** pedido do dono do produto em 2026-12-07 (texto integral em [`05-revisao.md`](05-revisao.md)). Estende a #171 (empresas dos contatos) e **substitui** a decisão "um contato, uma empresa" dela.
 **Estado:** `em-revisao` — **aguardando aprovação do dono**
 **Autor:** Sciuba (com Claude)

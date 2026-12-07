@@ -61,4 +61,4 @@ Lida em `origin/spec/unidades-departamentos-funis`. Sem contradição. A visibil
 ## Aprovação
 - [ ] Perguntas Q1 a Q11 respondidas
 - [ ] Spec aprovada pelo dono (registrar aqui: data e quem)
-- [ ] Issue aberta e a pasta renomeada se o número não for 264
+- [ ] Issue aberta (a pasta usa o número do PR, 264; renomear se preferirem o da issue)
