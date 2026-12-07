@@ -7638,6 +7638,9 @@ export const DICIONARIO: Traducoes = {
   "Sem departamento": { es: "Sin departamento" },
   "Valerá para as conversas novas deste número. As conversas que já existem não mudam.": { es: "Vale para las conversaciones nuevas de este número. Las que ya existen no cambian." },
   "Departamento do número atualizado.": { es: "Departamento del número actualizado." },
+  "Não foi possível carregar os departamentos. Atualize a página.": {
+    es: "No fue posible cargar los departamentos. Actualiza la página.",
+  },
   "Não foi possível salvar o departamento do número.": { es: "No se pudo guardar el departamento del número." },
   "O setor tem conversas. Reatribua as conversas antes de apagá-lo.": { es: "El sector tiene conversaciones. Reasigna las conversaciones antes de eliminarlo." },
   "O setor de destino é o próprio setor.": { es: "El sector de destino es el mismo sector." },
