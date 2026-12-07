@@ -7651,6 +7651,9 @@ export const DICIONARIO: Traducoes = {
   "Setor não encontrado.": { es: "Sector no encontrado." },
   "Esta Idempotency-Key já foi usada com outro corpo.": { es: "Esta Idempotency-Key ya se usó con otro cuerpo." },
   "Já existe um setor com este nome.": { es: "Ya existe un sector con este nombre." },
+  "O setor tem funis ligados (inclusive arquivados). Passe os funis para outro setor antes de apagá-lo.": {
+    es: "El sector tiene embudos vinculados (incluidos los archivados). Pasa los embudos a otro sector antes de eliminarlo.",
+  },
   "O setor está ligado a um número. Desligue o número do setor antes de apagá-lo.": { es: "El sector está vinculado a un número. Desvincula el número del sector antes de eliminarlo." },
   "Departamento do número": { es: "Departamento del número" },
   "Sem departamento": { es: "Sin departamento" },
