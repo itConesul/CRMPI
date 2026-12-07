@@ -1,15 +1,15 @@
-# 03 — Testes e provasundefined | `tests/unit/composer-respostas-rapidas.test.tsx::CA-01` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |undefined | `tests/unit/composer-respostas-rapidas.test.tsx::CA-02` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |undefined | `tests/unit/composer-respostas-rapidas.test.tsx::CA-03` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |undefined | `tests/unit/template-vars.test.ts::CA-04` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |undefined | `tests/unit/template-vars.test.ts::CA-05` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |undefined | `tests/unit/composer-respostas-rapidas.test.tsx::CA-15` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
+# 03 — Testes e provas
 
 Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, depois o código.
 
 ## Matriz de rastreabilidade
 | Requisito | Critério | Nível | Teste (arquivo::nome) | Parte | Evidência (comando) | Status |
 |---|---|---|---|---|---|---|
-| RF-01 | CA-01 | unitário | - | - | - | pendente |
-| RF-01 | CA-02 | unitário | - | - | - | pendente |
-| RF-01 | CA-03 | unitário | - | - | - | pendente |
-| RF-02 | CA-04 | unitário | - | - | - | pendente |
-| RF-02 | CA-05 | unitário | - | - | - | pendente |
+| RF-01 | CA-01 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-01` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
+| RF-01 | CA-02 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-02` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
+| RF-01 | CA-03 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-03` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
+| RF-02 | CA-04 | unitário | `tests/unit/template-vars.test.ts::CA-04` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |
+| RF-02 | CA-05 | unitário | `tests/unit/template-vars.test.ts::CA-05` | 2 | `pnpm exec vitest run tests/unit/template-vars.test.ts` | provado |
 | RF-01, RF-02 | CA-06 | E2E | - | - | - | pendente |
 | RF-03, RNF-01 | CA-07 | unitário | - | - | - | pendente |
 | RF-04 | CA-08 | unitário | - | - | - | pendente |
@@ -19,7 +19,7 @@ Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, dep
 | RF-05 | CA-12 | unitário | - | - | - | pendente |
 | RF-04, RF-05 | CA-13 | E2E | - | - | - | pendente |
 | RNF-02 | CA-14 | medição | - | - | - | pendente |
-| RF-07 | CA-15 | unitário | - | - | - | pendente |
+| RF-07 | CA-15 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-15` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
 | RF-06 | CA-16 | unitário | - | - | - | pendente |
 | RF-06 | CA-17 | unitário | - | - | - | pendente |
 | RF-06 | CA-18 | unitário | - | - | - | pendente |
