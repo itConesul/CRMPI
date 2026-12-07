@@ -11,14 +11,14 @@ Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, dep
 | RF-02 | CA-04 | unitário | - | - | - | pendente |
 | RF-02 | CA-05 | unitário | - | - | - | pendente |
 | RF-01, RF-02 | CA-06 | E2E | - | - | - | pendente |
-| RF-03, RNF-01 | CA-07 | unitário | - | - | - | pendente |
-| RF-04 | CA-08 | unitário | - | - | - | pendente |
-| RF-04 | CA-09 | unitário | - | - | - | pendente |
-| RF-04 | CA-10 | unitário | - | - | - | pendente |
+| RF-03, RNF-01 | CA-07 | unitário | `app/api/v1/conversations/[id]/templates/route.test.ts::CA-07` | 3 | `pnpm exec vitest run "app/api/v1/conversations/[id]/templates"` | provado |
+| RF-04 | CA-08 | unitário | `tests/unit/janela-fechada-modelo-com-variaveis.test.tsx::CA-08` | 3 | `pnpm exec vitest run tests/unit/janela-fechada-modelo-com-variaveis.test.tsx` | provado |
+| RF-04 | CA-09 | unitário | `tests/unit/janela-fechada-modelo-com-variaveis.test.tsx::CA-09` | 3 | `pnpm exec vitest run tests/unit/janela-fechada-modelo-com-variaveis.test.tsx` | provado |
+| RF-04 | CA-10 | unitário | `tests/unit/janela-fechada-modelo-com-variaveis.test.tsx::CA-10` | 3 | `pnpm exec vitest run tests/unit/janela-fechada-modelo-com-variaveis.test.tsx` | provado |
 | RF-05 | CA-11 | unitário | - | - | - | pendente |
 | RF-05 | CA-12 | unitário | - | - | - | pendente |
 | RF-04, RF-05 | CA-13 | E2E | - | - | - | pendente |
-| RNF-02 | CA-14 | medição | - | - | - | pendente |
+| RNF-02 | CA-14 | medição | `pnpm lint:channels` | 3 | `pnpm lint:channels` | provado |
 | RF-07 | CA-15 | unitário | - | - | - | pendente |
 | RF-06 | CA-16 | unitário | - | - | - | pendente |
 | RF-06 | CA-17 | unitário | - | - | - | pendente |
