@@ -1,9 +1,11 @@
 /**
  * Zod schemas for webhook-sources e automation-rules (feature Webhooks, Task 12).
- * TRIGGER_EVENTS deve espelhar exatamente os 5 eventos que o motor
+ * TRIGGER_EVENTS deve espelhar exatamente os eventos que o motor
  * (`lib/automation/engine.ts` → EXPECTED_ENTITY_KIND) reconhece.
  */
 import { z } from "zod";
+
+import { GATILHOS_DE_DESFECHO } from "@/lib/automation/gatilhos-de-desfecho";
 
 export const TRIGGER_EVENTS = [
   "lead.created",
@@ -11,6 +13,7 @@ export const TRIGGER_EVENTS = [
   "message.received",
   "lead.tag_added",
   "contact.tag_added",
+  ...GATILHOS_DE_DESFECHO,
 ] as const;
 
 export const conditionSchema = z.object({

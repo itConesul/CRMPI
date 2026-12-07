@@ -3,10 +3,11 @@ import type { EventHandler } from "@/lib/event-log/dispatcher";
 import { AUTOMATION_CONSUMER_KEY, runAutomationForEvent } from "@/lib/automation/engine";
 // Importa os executores para que se registrem (side-effect imports — Tasks 9-11):
 import "@/lib/automation/actions/register-all";
+import { GATILHOS_DE_DESFECHO } from "@/lib/automation/gatilhos-de-desfecho";
 
 export const automationRulesHandler: EventHandler = {
   key: AUTOMATION_CONSUMER_KEY,
-  events: ["lead.created", "lead.stage_changed", "message.received", "lead.tag_added", "contact.tag_added"],
+  events: ["lead.created", "lead.stage_changed", "message.received", "lead.tag_added", "contact.tag_added", ...GATILHOS_DE_DESFECHO],
   async handle(row) {
     return runAutomationForEvent(createAdminClient(), row);
   },

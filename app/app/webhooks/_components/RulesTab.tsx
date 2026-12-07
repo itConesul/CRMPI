@@ -29,6 +29,7 @@ import {
 import { TRIGGER_LABELS, type TriggerEvent } from "./labels";
 import { RuleEditor } from "./RuleEditor";
 import { useT } from "@/hooks/i18n/useT";
+import { DESFECHO_DISPARA_DESDE, ehGatilhoDeDesfecho } from "@/lib/automation/gatilhos-de-desfecho";
 
 const RULES_QUERY_KEY = ["automation-rules"];
 
@@ -121,6 +122,11 @@ export function RulesTab() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">{triggerLabel(r.trigger_event, t)}</p>
+              {ehGatilhoDeDesfecho(r.trigger_event) && new Date(r.created_at) < new Date(DESFECHO_DISPARA_DESDE) && (
+                <p className="text-xs text-warning-fg" data-testid="regra-passa-a-rodar">
+                  {t("Esta regra foi criada quando esse gatilho ainda não disparava, então nunca rodou. A partir desta atualização ela dispara.")}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {r.actions.length} {r.actions.length === 1 ? t("ação") : t("ações")}
               </p>

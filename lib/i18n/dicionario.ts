@@ -3332,6 +3332,13 @@ export const DICIONARIO: Traducoes = {
   "Quando chegar mensagem no WhatsApp": { es: "Cuando llegue un mensaje por WhatsApp" },
   "Quando um lead ganhar uma tag": { es: "Cuando un lead reciba una etiqueta" },
   "Quando um contato ganhar uma tag": { es: "Cuando un contacto reciba una etiqueta" },
+  "Quando um negócio for ganho": { es: "Cuando un negocio sea ganado" },
+  "Quando um negócio for perdido": { es: "Cuando un negocio se pierda" },
+  "Quando um negócio mudar de responsável": { es: "Cuando un negocio cambie de responsable" },
+  "Motivo da perda": { es: "Motivo de la pérdida" },
+  "Esta regra foi criada quando esse gatilho ainda não disparava, então nunca rodou. A partir desta atualização ela dispara.": {
+    es: "Esta regla se creó cuando ese disparador aún no se activaba, por lo que nunca se ejecutó. A partir de esta actualización se ejecuta.",
+  },
   "alterado pelo assistente": { es: "cambiado por el asistente" },
   "alterado automaticamente pelo sistema": { es: "cambiado automáticamente por el sistema" },
   é: { es: "es" },
