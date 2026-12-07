@@ -106,3 +106,20 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 | 8.3 | `PATCH /organization/unit-access` (exige `department_isolation`), audit | RF-14 | [ ] |
 | 8.4 | Avisos `access_removed_with_cards`, `pipeline_moved_department` | RF-17 | [ ] |
 | 8.5 | Mapa vivo, jornada J23, specs e2e, runbook; `pnpm test:shell` | todos | [ ] |
+
+## ⚠️ O interruptor `unit_access` NÃO pode ser ligado em produção até estas pendências fecharem
+O assistente do PR8 existe e a regra funciona nas telas e na API de sessão, mas as pendências abaixo ficam abertas. Com a chave desligada
+(o padrão) **nada muda** (provado por `visibilidade-chave-desligada-igual-a-antes.test.ts`).
+
+**De SEGURANÇA (visibilidade) — bloqueiam ligar:**
+1. Token de API/MCP não conhece funil (Q-9), e a busca de contato por token não aplica a regra (5.3).
+2. Os 61 pontos da varredura de AST de card, funil e etapa (4.3, `06-inventario-4a.md`), classificados um a um; relatórios e conversões com client administrativo.
+3. Tabelas filhas de contato com política só por organização (lgpd_requests, orders, webhook_lead_captures e semelhantes): legíveis por quem não vê o contato.
+4. PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.
+5. As correções de RLS pedidas na revisão: gerente cria funil e atendente cadastra contato com o interruptor ligado (`insert … returning`), e o gerente editar funis (Q-7).
+
+**De ACABAMENTO — não bloqueiam a segurança, mas a experiência:**
+6. Avisos na Central: `access_removed_with_cards` / `pipeline_moved_department` (8.4, e com eles o CA-11), `entry_funnel_invalid` (6.3) e `handoff_failed` (7.5).
+7. A lista de contatos explicar o 409 `cpf_in_use` na tela.
+8. Medição de desempenho com 200 mil contatos (4.7).
+9. O rodízio de atendimento ignora o departamento do número (apontado na revisão do #268): conversa pode ser atribuída a quem não é do setor.
