@@ -15,15 +15,15 @@ Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, dep
 | RF-04 | CA-08 | unitário | - | - | - | pendente |
 | RF-04 | CA-09 | unitário | - | - | - | pendente |
 | RF-04 | CA-10 | unitário | - | - | - | pendente |
-| RF-05 | CA-11 | unitário | - | - | - | pendente |
-| RF-05 | CA-12 | unitário | - | - | - | pendente |
+| RF-05 | CA-11 | unitário | `tests/unit/janela-no-servidor.test.ts::CA-11` | 4 | `pnpm exec vitest run tests/unit/janela-no-servidor.test.ts` | provado |
+| RF-05 | CA-12 | unitário | `tests/unit/janela-no-servidor.test.ts::CA-12` | 4 | `pnpm exec vitest run tests/unit/janela-no-servidor.test.ts` | provado |
 | RF-04, RF-05 | CA-13 | E2E | - | - | - | pendente |
 | RNF-02 | CA-14 | medição | - | - | - | pendente |
 | RF-07 | CA-15 | unitário | `tests/unit/composer-respostas-rapidas.test.tsx::CA-15` | 2 | `pnpm exec vitest run tests/unit/composer-respostas-rapidas.test.tsx` | provado |
-| RF-06 | CA-16 | unitário | - | - | - | pendente |
-| RF-06 | CA-17 | unitário | - | - | - | pendente |
-| RF-06 | CA-18 | unitário | - | - | - | pendente |
-| RF-06 | CA-19 | unitário | - | - | - | pendente |
+| RF-06 | CA-16 | unitário | `tests/unit/janela-recusa-envios-automaticos.test.ts::CA-16` | 4 | `pnpm exec vitest run tests/unit/janela-recusa-envios-automaticos.test.ts` | provado |
+| RF-06 | CA-17 | unitário | `tests/unit/janela-recusa-envios-automaticos.test.ts::CA-17` | 4 | `pnpm exec vitest run tests/unit/janela-recusa-envios-automaticos.test.ts` | provado |
+| RF-06 | CA-18 | unitário | `tests/unit/janela-recusa-envios-automaticos.test.ts::CA-18` | 4 | `pnpm exec vitest run tests/unit/janela-recusa-envios-automaticos.test.ts` | provado |
+| RF-06 | CA-19 | unitário | `tests/unit/janela-recusa-envios-automaticos.test.ts::CA-19` | 4 | `pnpm exec vitest run tests/unit/janela-recusa-envios-automaticos.test.ts` | provado |
 | RF-06 | CA-20 | unitário | - | - | - | pendente |
 
 ## Prova pela tela
