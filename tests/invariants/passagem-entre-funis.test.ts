@@ -16,6 +16,8 @@ const P_B = "0265aaaa-7777-4000-8000-000000000002";
 const E_A = "0265aaaa-5555-4000-8000-000000000001";
 const E_B = "0265aaaa-5555-4000-8000-000000000002";
 const E_B_GANHO = "0265aaaa-5555-4000-8000-000000000003";
+const P_C = "0265aaaa-7777-4000-8000-000000000003";
+const E_C = "0265aaaa-5555-4000-8000-000000000004";
 const RULE = "0265aaaa-9999-4000-8000-000000000001";
 const CONTATO = "0265aaaa-2222-4000-8000-000000000001";
 const L = (n: number) => `0265aaaa-8888-4000-8000-0000000000${String(n).padStart(2, "0")}`;
@@ -42,10 +44,10 @@ beforeAll(() => {
     insert into public.organizations (id, slug, legal_name, display_name, settings) values ('${ORG}', 'pf-inv', 'Passagem', 'Passagem', '{"visibility_mode":"all"}'::jsonb) on conflict do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
       ('${ADMIN}', '${ORG}', 'admin', now()), ('${AG_A}', '${ORG}', 'agent', now()), ('${AG_B}', '${ORG}', 'agent', now()) on conflict do nothing;
-    insert into public.crm_pipelines (id, organization_id, name, slug) values ('${P_A}', '${ORG}', 'A', 'pf-a'), ('${P_B}', '${ORG}', 'B', 'pf-b') on conflict do nothing;
+    insert into public.crm_pipelines (id, organization_id, name, slug) values ('${P_A}', '${ORG}', 'A', 'pf-a'), ('${P_B}', '${ORG}', 'B', 'pf-b'), ('${P_C}', '${ORG}', 'C', 'pf-c') on conflict do nothing;
     insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position, is_won) values
       ('${E_A}', '${ORG}', '${P_A}', 'Novo', 'novo', 1, false), ('${E_B}', '${ORG}', '${P_B}', 'Novo', 'novo', 1, false),
-      ('${E_B_GANHO}', '${ORG}', '${P_B}', 'Ganho', 'ganho', 2, true) on conflict do nothing;
+      ('${E_B_GANHO}', '${ORG}', '${P_B}', 'Ganho', 'ganho', 2, true), ('${E_C}', '${ORG}', '${P_C}', 'Novo', 'novo', 1, false) on conflict do nothing;
     insert into public.contacts (id, organization_id, display_name) values ('${CONTATO}', '${ORG}', 'Cliente PF') on conflict do nothing;
     insert into public.automation_rules (id, organization_id, name, trigger_event) values ('${RULE}', '${ORG}', 'A para B', 'lead.won') on conflict do nothing;
   `);
@@ -60,6 +62,19 @@ describe("0265 · fn_handoff_lead", () => {
     expect(sql(`select count(*) from public.crm_lead_handoffs where source_lead_id = '${L(1)}' and target_lead_id = '${r.target_lead_id}'`)).toBe("1");
     expect(sql(`select string_agg(type, ',' order by type) from public.crm_lead_activities where type like 'handoff_%' and lead_id in ('${L(1)}', '${r.target_lead_id}')`)).toBe("handoff_in,handoff_out");
     expect(sql(`select status from public.crm_leads where id = '${L(1)}'`)).toBe("won"); // o de origem segue ganho
+  });
+
+  it("a chave inclui o funil de DESTINO: a mesma regra e o mesmo ganho para outro funil geram outro card (revisão do #275)", () => {
+    sql(ganho(L(60), P_A, E_A));
+    const b = JSON.parse(passar(L(60), P_B, E_B));
+    const c = JSON.parse(passar(L(60), P_C, E_C));
+    expect(c.created).toBe(true);
+    expect(c.target_lead_id).not.toBe(b.target_lead_id);
+    expect(sql(`select pipeline_id::text from public.crm_leads where id = '${c.target_lead_id}'`)).toBe(P_C);
+    expect(sql(`select count(*) from public.crm_lead_handoffs where source_lead_id = '${L(60)}'`)).toBe("2");
+    // e o MESMO destino de novo segue idempotente
+    expect(JSON.parse(passar(L(60), P_C, E_C))).toEqual({ target_lead_id: c.target_lead_id, created: false });
+    expect(sql(`select count(*) from public.crm_lead_handoffs where source_lead_id = '${L(60)}'`)).toBe("2");
   });
 
   it("o MESMO ganho entregue duas vezes: 1 card, 1 vínculo (CA-8)", () => {
