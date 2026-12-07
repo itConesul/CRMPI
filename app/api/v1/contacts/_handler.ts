@@ -420,6 +420,9 @@ export async function revealCpfHandler(
         traduzir("Não foi possível abrir o CPF guardado. Informe o CPF de novo.", ctx.idioma ?? "pt-BR"),
       );
     }
+    if (err instanceof CpfChaveInvalidaError) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, err.message);
+    }
     throw err;
   }
 
@@ -572,6 +575,16 @@ export async function createContactHandler(
 // patch
 // ---------------------------------------------------------------------------
 
+function cpfCifradoAbre(cifrado: unknown, organizationId: string): boolean {
+  try {
+    decifrarCpfDaLinha(cifrado, organizationId);
+    return true;
+  } catch (err) {
+    if (err instanceof CpfIlegivelError) return false;
+    throw err;
+  }
+}
+
 export async function patchContactHandler(
   supabase: SB,
   ctx: HandlerCtx,
@@ -661,11 +674,19 @@ export async function patchContactHandler(
     patch.consent = { ...anterior, ...input.consent };
   }
   let cpfOperacao: { operation: "set" | "replace" | "clear"; old_masked: string | null; new_masked: string | null } | null = null;
+  // O CPF enviado é o que o contato já tem e o guardado abre: não há o que gravar.
+  let cpfSemMudanca = false;
   if (input.cpf !== undefined) {
     const anterior = existing as { cpf_hash: string | null; cpf_encrypted: unknown };
     const papel = ctx.actor.type === "webhook_source" ? null : ctx.actor.role;
     const novoHash = input.cpf === null ? null : gravarCpf(input.cpf, ctx);
-    if ((novoHash?.cpf_hash ?? null) !== anterior.cpf_hash) {
+    const mesmoHash = !!novoHash && novoHash.cpf_hash === anterior.cpf_hash;
+    // O mesmo CPF digitado de novo é o conserto de um cifrado que não abre (a tela pede isso): o hash
+    // não muda, o cifrado é regravado.
+    const cifradoAbre = mesmoHash && cpfCifradoAbre(anterior.cpf_encrypted, ctx.organization_id);
+    if (mesmoHash && cifradoAbre) {
+      cpfSemMudanca = true;
+    } else if (mesmoHash || (novoHash?.cpf_hash ?? null) !== anterior.cpf_hash) {
       const acao = acaoDeEscritaNoCpf(!!anterior.cpf_hash, input.cpf);
       if (!podeNoCpf(papel, acao)) {
         const a = actorAuditPayload(ctx.actor);
@@ -681,9 +702,11 @@ export async function patchContactHandler(
         throw erroSemPermissaoNoCpf(ctx);
       }
       if (novoHash) {
-        const dono = await acharOutroContatoComCpf(supabase, ctx.organization_id, novoHash.cpf_hash, contactId);
-        if (dono) throw erroCpfEmUso(ctx, dono);
-        patch.cpf_hash = novoHash.cpf_hash;
+        if (!mesmoHash) {
+          const dono = await acharOutroContatoComCpf(supabase, ctx.organization_id, novoHash.cpf_hash, contactId);
+          if (dono) throw erroCpfEmUso(ctx, dono);
+          patch.cpf_hash = novoHash.cpf_hash;
+        }
         patch.cpf_encrypted = novoHash.cpf_encrypted;
       } else {
         patch.cpf_hash = null;
@@ -696,6 +719,20 @@ export async function patchContactHandler(
         new_masked: input.cpf === null ? null : maskCpf(input.cpf),
       };
     }
+  }
+
+  if (Object.keys(patch).length === 0 && cpfSemMudanca) {
+    // Só o CPF veio, e é o que já está lá: responde com o contato como está, sem evento nem auditoria.
+    const { data: atual, error: atualErr } = await supabase
+      .from("contacts")
+      .select(SELECT_COLS)
+      .eq("organization_id", ctx.organization_id)
+      .eq("id", contactId)
+      .maybeSingle();
+    if (atualErr || !atual) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, atualErr?.message);
+    }
+    return semCpfCifrado(atual as unknown as Record<string, unknown>) as unknown as Contact;
   }
 
   if (Object.keys(patch).length === 0) {

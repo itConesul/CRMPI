@@ -114,7 +114,10 @@ function GrupoDeDuplicados({
       // colisão com um índice único de runtime) não é a mesma coisa que uma
       // fusão limpa, e dizer "pronto" nas duas esconderia justamente o caso em
       // que alguém precisa olhar.
-      if (pendentes > 0) {
+      const cpfNaoCopiado = copiarCpf && !!absorvidoComCpf && res.data.cpf?.copiado === false;
+      if (cpfNaoCopiado) {
+        toast.warning(t("Contatos juntados, mas o CPF não foi copiado. Informe o CPF neste contato."));
+      } else if (pendentes > 0) {
         toast.warning(
           t("Contatos juntados. {n} registro(s) continuaram no cadastro antigo — veja a auditoria.").replace(
             "{n}",

@@ -12,6 +12,8 @@ export interface ResultadoDaFusao {
   /** O que ficou na lápide por colisão de índice único de runtime. */
   nao_repontado: Record<string, number>;
   atividades_emitidas: number;
+  /** Só vem quando a cópia do CPF foi pedida. `copiado: false` = a fusão gravou e a cópia não. */
+  cpf?: { copiado: boolean; motivo?: string };
 }
 
 export function useMergeContacts() {

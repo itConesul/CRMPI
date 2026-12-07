@@ -11,5 +11,6 @@ contato oferece juntar os dois cadastros. Revelar o CPF completo é só para ger
 um motivo e fica na auditoria, inclusive a tentativa negada.
 
 Guarde a `CPF_ENCRYPTION_KEY` fora da VPS: sem ela os CPFs cifrados não abrem
-(`docs/runbooks/backup-da-vps.md`). O app recusa subir em produção se a chave for curta demais (menos de 32
-caracteres); a que o instalador gera tem 44.
+(`docs/runbooks/backup-da-vps.md`). O app sobe mesmo com uma chave curta (menos de 32
+caracteres) e avisa no log de início; nesse caso informar ou mostrar CPF falha até a chave ser trocada. A que o
+instalador gera tem 44.

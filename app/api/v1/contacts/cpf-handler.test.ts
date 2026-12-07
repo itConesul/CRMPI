@@ -290,6 +290,38 @@ describe("editar o CPF (PATCH)", () => {
     expect(auditados.some((a) => a.action.startsWith("contact.cpf"))).toBe(false);
   });
 
+  it("salvar SÓ o mesmo CPF que já está lá responde com o contato, não 400", async () => {
+    const { cliente, gravacoes } = clienteFalso(existente(CPF));
+    const r = await patchContactHandler(cliente, ctx("agent"), ID, { cpf: CPF_FORMATADO });
+    expect(r.id).toBe(ID);
+    expect(gravacoes.filter((g) => g.op === "update")).toHaveLength(0);
+    expect(auditados).toHaveLength(0);
+  });
+
+  describe("cifrado que não abre (o mesmo CPF redigitado conserta)", () => {
+    const quebrado = (e: Estado) => {
+      if (e.table !== "contacts") return { data: [] };
+      if (temOp(e, "update")) return { data: linhaBase(CPF) };
+      return { data: { ...linhaBase(CPF), cpf_encrypted: String.fromCharCode(92) + "x00" } };
+    };
+
+    it("manager regrava o cifrado e NÃO mexe no hash; audita como troca", async () => {
+      const { cliente, gravacoes } = clienteFalso(quebrado);
+      await patchContactHandler(cliente, ctx("manager"), ID, { cpf: CPF });
+      const upd = gravacoes.find((g) => g.op === "update")!.valor;
+      expect(typeof upd.cpf_encrypted).toBe("string");
+      expect("cpf_hash" in upd).toBe(false);
+      expect(auditados.find((a) => a.action === "contact.cpf_changed")?.metadata.operation).toBe("replace");
+    });
+
+    it("agent continua sem poder trocar: 403 e tentativa auditada", async () => {
+      const { cliente, gravacoes } = clienteFalso(quebrado);
+      await expect(patchContactHandler(cliente, ctx("agent"), ID, { cpf: CPF })).rejects.toMatchObject({ status: 403 });
+      expect(gravacoes.filter((g) => g.op === "update")).toHaveLength(0);
+      expect(auditados.some((x) => x.action === "contact.cpf_change_denied")).toBe(true);
+    });
+  });
+
   it("CPF de outro contato → 409 cpf_in_use", async () => {
     const { cliente } = clienteFalso((e) => {
       if (e.table !== "contacts") return { data: [] };

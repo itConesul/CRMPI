@@ -24,15 +24,19 @@ import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
  *
  * `outroId` é nulo quando quem pediu não enxerga o outro contato (a API não devolve o id).
  * `atualId` é nulo na criação (o contato ainda não existe, então não há o que juntar).
+ * `onJuntado` roda quando a fusão conclui e o contato aberto é o que FICOU (se ele foi o absorvido, a
+ * página do que ficou é aberta no lugar): quem renderiza fecha o campo e o aviso.
  */
 export function CpfEmUso({
   outroId,
   atualId,
   papel,
+  onJuntado,
 }: {
   outroId: string | null;
   atualId: string | null;
   papel: string | null | undefined;
+  onJuntado?: () => void;
 }) {
   const t = useT();
   const outro = useContact(outroId ?? "");
@@ -67,7 +71,12 @@ export function CpfEmUso({
         )}
       </div>
       {podeJuntar && juntando && atualId && outroId && (
-        <JuntarPorCpfDialog atualId={atualId} outroId={outroId} onClose={() => setJuntando(false)} />
+        <JuntarPorCpfDialog
+          atualId={atualId}
+          outroId={outroId}
+          onClose={() => setJuntando(false)}
+          onJuntado={onJuntado}
+        />
       )}
     </div>
   );
@@ -77,10 +86,12 @@ function JuntarPorCpfDialog({
   atualId,
   outroId,
   onClose,
+  onJuntado,
 }: {
   atualId: string;
   outroId: string;
   onClose: () => void;
+  onJuntado?: () => void;
 }) {
   const t = useT();
   const merge = useMergeContacts();
@@ -91,19 +102,31 @@ function JuntarPorCpfDialog({
   const nomeAtual = atual.data ? rotuloDoContato(atual.data.data, t) : "…";
   const nomeOutro = outro.data ? rotuloDoContato(outro.data.data, t) : "…";
   const absorvido = fica === outroId ? atualId : outroId;
+  // O contato aberto já tem CPF (o que a pessoa tentou trocar): a fusão NÃO o substitui. A cópia só
+  // existe quando quem fica não tem CPF; prometê-la com CPF já gravado enganaria quem confirma.
+  const atualCarregado = !!atual.data;
+  const atualTemCpf = !!atual.data?.data.cpf_available;
+  const atualMascara = atual.data?.data.cpf_masked ?? null;
 
   async function juntar() {
     try {
-      await merge.mutateAsync({
+      const pedirCopia = fica === atualId && !atualTemCpf;
+      const res = await merge.mutateAsync({
         primary_contact_id: fica,
         secondary_contact_ids: [absorvido],
         // Quem fica sem CPF recebe o do absorvido: foi por causa do CPF que se chegou aqui.
-        ...(fica === atualId ? { copy_cpf_from_contact_id: outroId } : {}),
+        ...(pedirCopia ? { copy_cpf_from_contact_id: outroId } : {}),
       });
-      toast.success(t("Contatos juntados."));
+      if (pedirCopia && res.data.cpf?.copiado === false) {
+        // A fusão gravou e a cópia não: dizer "juntados" sem ressalva deixaria o CPF só na lápide.
+        toast.warning(t("Contatos juntados, mas o CPF não foi copiado. Informe o CPF neste contato."));
+      } else {
+        toast.success(t("Contatos juntados."));
+      }
       onClose();
       // O contato aberto pode ter sido o absorvido; a página do que ficou é a que vale.
       if (fica !== atualId) window.location.assign(`/app/contacts/${fica}`);
+      else onJuntado?.();
     } catch {
       /* showApiError já falou */
     }
@@ -135,16 +158,23 @@ function JuntarPorCpfDialog({
             </label>
           ))}
         </div>
-        {fica === atualId && (
-          <p className="text-xs text-muted-foreground">
-            {t("O CPF do outro cadastro será copiado para este.")}
+        {atualCarregado && fica === atualId && (
+          <p className="text-xs text-muted-foreground" data-testid="cpf-fusao-aviso">
+            {atualTemCpf
+              ? `${t("Este cadastro continua com o CPF")}${atualMascara ? ` ${atualMascara}` : ""}. ${t("O CPF do outro cadastro não é copiado.")}`
+              : t("O CPF do outro cadastro será copiado para este.")}
+          </p>
+        )}
+        {atualCarregado && fica === outroId && atualTemCpf && (
+          <p className="text-xs text-muted-foreground" data-testid="cpf-fusao-aviso">
+            {t("O CPF deste cadastro não passa para o que fica.")}
           </p>
         )}
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={merge.isPending}>
             {t("Cancelar")}
           </Button>
-          <Button variant="destructive" onClick={() => void juntar()} disabled={merge.isPending}>
+          <Button variant="destructive" onClick={() => void juntar()} disabled={merge.isPending || !atualCarregado}>
             {merge.isPending ? t("Juntando…") : t("Juntar contatos")}
           </Button>
         </DialogFooter>

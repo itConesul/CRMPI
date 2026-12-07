@@ -96,7 +96,16 @@ export function CpfDoContato({ contactId, cpfAvailable, cpfMasked, cpfUnreadable
             aria-invalid={erro ? true : undefined}
           />
           {erro && <p className="text-sm text-error-fg">{erro}</p>}
-          {emUso && <CpfEmUso outroId={emUso.outroId} atualId={contactId} papel={papel} />}
+          {emUso && <CpfEmUso
+              outroId={emUso.outroId}
+              atualId={contactId}
+              papel={papel}
+              onJuntado={() => {
+                setEmUso(null);
+                setEditando(false);
+                setValor("");
+              }}
+            />}
           <div className="flex gap-2">
             <Button size="sm" onClick={() => void salvar()} disabled={update.isPending}>
               {update.isPending ? t("Salvando…") : t("Salvar CPF")}
@@ -124,7 +133,7 @@ export function CpfDoContato({ contactId, cpfAvailable, cpfMasked, cpfUnreadable
               {t("Mostrar")}
             </Button>
           )}
-          {(podeInformar || podeTrocar || (cpfUnreadable && podeNoCpf(papel, "trocar"))) && (
+          {(podeInformar || podeTrocar) && (
             <Button size="sm" variant="outline" onClick={abrirEdicao}>
               {podeInformar ? t("Informar CPF") : t("Trocar")}
             </Button>

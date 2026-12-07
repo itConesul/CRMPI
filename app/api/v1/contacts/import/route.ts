@@ -155,12 +155,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       continue; // repetido DENTRO do arquivo — conta como duplicado, sem ruído de erro.
     }
     vistosNoArquivo.add(chave);
-    // O MESMO CPF em duas linhas do arquivo é a mesma pessoa: a segunda é duplicada.
-    if (contato.cpf) {
-      const chaveCpf = `cpf:${normalizeCpf(contato.cpf as string)}`;
-      if (vistosNoArquivo.has(chaveCpf)) continue;
-      vistosNoArquivo.add(chaveCpf);
-    }
+    // O MESMO CPF em duas linhas do arquivo é a mesma pessoa: quem barra a segunda é o laço de inserção
+    // (`existentes` ganha o hash quando a primeira entra), onde ela conta em `skipped_duplicates`. Marcar
+    // o CPF aqui, antes do `safeParse`, descartava a linha em silêncio e deixava uma primeira linha
+    // recusada esconder a seguinte, que é válida.
 
     const parsed = contactCreateSchema.safeParse({ ...contato, source: SOURCE_IMPORT_CSV });
     if (!parsed.success) {

@@ -5325,6 +5325,12 @@ export const DICIONARIO: Traducoes = {
   },
   "Juntando…": { es: "Juntando…" },
   "Contatos juntados.": { es: "Contactos juntados." },
+  "Contatos juntados, mas o CPF não foi copiado. Informe o CPF neste contato.": {
+    es: "Contactos juntados, pero el CPF no fue copiado. Informa el CPF en este contacto.",
+  },
+  "Este cadastro continua com o CPF": { es: "Esta ficha sigue con el CPF" },
+  "O CPF do outro cadastro não é copiado.": { es: "El CPF de la otra ficha no se copia." },
+  "O CPF deste cadastro não passa para o que fica.": { es: "El CPF de esta ficha no pasa a la que queda." },
   "Contatos juntados. {n} registro(s) continuaram no cadastro antigo — veja a auditoria.": {
     es: "Contactos juntados. {n} registro(s) siguieron en la ficha antigua — revisa la auditoría.",
   },

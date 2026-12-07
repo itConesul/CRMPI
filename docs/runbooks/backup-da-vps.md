@@ -23,8 +23,8 @@ Consequências práticas:
 3. **Não troque a chave** de uma instalação que já tem CPF cadastrado. A troca é uma rotação (o primeiro byte
    do valor cifrado guarda a versão para permitir isso no futuro), e ainda não há ferramenta que a execute.
 4. **Conferir que a chave está guardada:** `grep -c '^CPF_ENCRYPTION_KEY=' .env` deve dar `1`, e o valor deve
-   ter pelo menos 32 caracteres. O app **recusa subir em produção** com a chave ausente ou curta e escreve o
-   motivo no log do contêiner.
+   ter pelo menos 32 caracteres. O app **recusa subir em produção** com a chave ausente; com uma chave curta
+   ele sobe e escreve um aviso no log do contêiner, e informar ou mostrar CPF falha até a chave ser trocada.
 
 ## O que fazer se a chave se perdeu
 

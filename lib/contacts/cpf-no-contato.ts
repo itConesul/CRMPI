@@ -12,7 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { podeNoCpf } from "@/lib/contacts/cpf-papeis";
-import { CpfIlegivelError, decifrarCpfDaLinha, maskCpf } from "@/lib/contacts/cpf";
+import { CpfChaveInvalidaError, CpfIlegivelError, decifrarCpfDaLinha, maskCpf } from "@/lib/contacts/cpf";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export interface LinhaComCpf {
@@ -39,7 +39,11 @@ export function mascaraParaOPapel(
   try {
     return { cpf_masked: maskCpf(decifrarCpfDaLinha(linha.cpf_encrypted, organizationId)) };
   } catch (err) {
-    if (err instanceof CpfIlegivelError) return { cpf_masked: null, cpf_unreadable: true };
+    // Chave curta (o app sobe com ela, só avisa no boot): a ficha abre e o CPF aparece como não aberto,
+    // em vez de a leitura do contato inteiro virar 500.
+    if (err instanceof CpfIlegivelError || err instanceof CpfChaveInvalidaError) {
+      return { cpf_masked: null, cpf_unreadable: true };
+    }
     throw err;
   }
 }
