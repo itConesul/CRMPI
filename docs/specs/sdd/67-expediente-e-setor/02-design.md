@@ -988,7 +988,7 @@ Dois mecanismos independentes, cada um com uma **função pura** testável sem b
 
 ### 2.2 Setor (RF-1, RF-2, RF-7 a RF-9)
 - Tabela `departments` e tabela de vínculo `department_members` (§4). Conversa ganha
-  `department_id` **nullable**: conversa que chega pela ingestão nasce **sem setor** e é visível a
+  `department_id` **nullable**: conversa que chega pela ingestão nasce **sem setor** — **salvo quando o número tem departamento (spec 263, PR2 / #135, migration 0260): aí nasce nele; a que já existe não muda** — e é visível a
   todos os `agent` (RF-7 "ou sem setor"). Quem põe o setor é PRD-02 (distribuição) e PRD-07 (URA).
 - Visibilidade por **nova função** `fn_can_view_conversation(p_org, p_assigned, p_department)`,
   porque `create or replace` não troca a lista de argumentos. **Todos** os chamadores da assinatura

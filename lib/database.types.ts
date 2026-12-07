@@ -3017,6 +3017,7 @@ export type Database = {
       channel_sessions: {
         Row: {
           archived_at: string | null
+          department_id: string | null
           consecutive_health_fails: number
           created_at: string
           created_by: string | null
@@ -3046,6 +3047,7 @@ export type Database = {
           zernio_token_encrypted: string | null
         }
         Insert: {
+          department_id?: string | null
           archived_at?: string | null
           consecutive_health_fails?: number
           created_at?: string
@@ -3076,6 +3078,7 @@ export type Database = {
           zernio_token_encrypted?: string | null
         }
         Update: {
+          department_id?: string | null
           archived_at?: string | null
           consecutive_health_fails?: number
           created_at?: string
