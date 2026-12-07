@@ -55,7 +55,7 @@ export function PipelineAcessoSection({ pipelineId, departmentId, podeEditar }: 
   return (
     <section className="space-y-4" data-testid={`acesso-do-funil-${pipelineId}`}>
       <div className="flex flex-col gap-1">
-        <label className="text-sm font-medium" htmlFor={`setor-${pipelineId}`}>{t("Departamento do funil")}</label>
+        <label className="block text-sm font-medium" htmlFor={`setor-${pipelineId}`}>{t("Departamento do funil")}</label>
         <select
           id={`setor-${pipelineId}`}
           className="h-8 max-w-xs rounded-md border border-border bg-background px-2 text-sm"

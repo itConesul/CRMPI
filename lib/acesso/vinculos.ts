@@ -45,8 +45,14 @@ interface Plano {
   listaInvalida: string;
   action: AuditAction;
   resourceType: string;
-  resourceId: string;
+  recursoId: string;
 }
+
+/** Nome de tabela sempre LITERAL no `.from(...)`: a varredura de visibilidade não aceita tabela em variável. */
+const tabelaVinculo = (db: SupabaseClient, nome: "user_pipeline_access" | "manager_units") =>
+  nome === "manager_units" ? db.from("manager_units") : db.from("user_pipeline_access");
+const tabelaEntidade = (db: SupabaseClient, nome: "crm_pipelines" | "organization_units") =>
+  nome === "crm_pipelines" ? db.from("crm_pipelines") : db.from("organization_units");
 
 const msg = (ctx: VinculoCtx, t: string) => traduzir(t, ctx.idioma ?? "pt-BR");
 
@@ -63,8 +69,7 @@ async function substituir(supabase: SupabaseClient, ctx: VinculoCtx, p: Plano): 
     throw new ApiError(422, "validation_failed", { ids: ruins }, ctx.requestId, msg(ctx, p.listaInvalida));
   }
 
-  const { data: atuaisRows, error: eLer } = await supabase
-    .from(p.tabela)
+  const { data: atuaisRows, error: eLer } = await tabelaVinculo(supabase, p.tabela)
     .select(p.lista.col)
     .eq("organization_id", ctx.organizationId)
     .eq(p.fixa.col, p.fixa.val);
@@ -74,7 +79,7 @@ async function substituir(supabase: SupabaseClient, ctx: VinculoCtx, p: Plano): 
   const saem = atuais.filter((i) => !ids.includes(i));
 
   if (entram.length > 0) {
-    const { error } = await supabase.from(p.tabela).insert(
+    const { error } = await tabelaVinculo(supabase, p.tabela).insert(
       entram.map((i) => ({
         organization_id: ctx.organizationId,
         [p.fixa.col]: p.fixa.val,
@@ -86,8 +91,7 @@ async function substituir(supabase: SupabaseClient, ctx: VinculoCtx, p: Plano): 
     if (error) throw interno(ctx, error.message);
   }
   if (saem.length > 0) {
-    const { error } = await supabase
-      .from(p.tabela)
+    const { error } = await tabelaVinculo(supabase, p.tabela)
       .delete()
       .eq("organization_id", ctx.organizationId)
       .eq(p.fixa.col, p.fixa.val)
@@ -101,7 +105,7 @@ async function substituir(supabase: SupabaseClient, ctx: VinculoCtx, p: Plano): 
       actorUserId: ctx.userId,
       organizationId: ctx.organizationId,
       resourceType: p.resourceType,
-      resourceId: p.resourceId,
+      resourceId: p.recursoId,
       requestId: ctx.requestId,
       metadata: { added_ids: entram, removed_ids: saem },
     });
@@ -115,7 +119,7 @@ async function existeNaOrg(
   tabela: "crm_pipelines" | "organization_units",
   id: string,
 ): Promise<boolean> {
-  const { data, error } = await supabase.from(tabela).select("id").eq("organization_id", ctx.organizationId).eq("id", id).maybeSingle();
+  const { data, error } = await tabelaEntidade(supabase, tabela).select("id").eq("organization_id", ctx.organizationId).eq("id", id).maybeSingle();
   if (error) throw interno(ctx, error.message);
   return !!data;
 }
@@ -127,7 +131,7 @@ async function foraDaOrg(
   ids: string[],
 ): Promise<string[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await supabase.from(tabela).select("id").eq("organization_id", ctx.organizationId).in("id", ids);
+  const { data, error } = await tabelaEntidade(supabase, tabela).select("id").eq("organization_id", ctx.organizationId).in("id", ids);
   if (error) throw interno(ctx, error.message);
   const ok = new Set(((data ?? []) as Array<{ id: string }>).map((r) => r.id));
   return ids.filter((i) => !ok.has(i));
@@ -160,7 +164,7 @@ export async function setPipelineAccess(supabase: SupabaseClient, ctx: VinculoCt
     listaInvalida: "Há pessoas que não fazem parte da equipe.",
     action: "pipeline.access_changed",
     resourceType: "pipeline",
-    resourceId: pipelineId,
+    recursoId: pipelineId,
   });
 }
 
@@ -176,7 +180,7 @@ export async function setUserPipelines(supabase: SupabaseClient, ctx: VinculoCtx
     listaInvalida: "Há funis que não existem nesta organização.",
     action: "team.pipelines_changed",
     resourceType: "user",
-    resourceId: userId,
+    recursoId: userId,
   });
 }
 
@@ -192,7 +196,7 @@ export async function setManagerUnits(supabase: SupabaseClient, ctx: VinculoCtx,
     listaInvalida: "Há unidades que não existem nesta organização.",
     action: "team.units_changed",
     resourceType: "user",
-    resourceId: userId,
+    recursoId: userId,
   });
 }
 
@@ -204,8 +208,7 @@ export async function lerVinculos(
   fixa: { col: "pipeline_id" | "user_id"; val: string },
   listaCol: "user_id" | "pipeline_id" | "unit_id",
 ): Promise<string[]> {
-  const { data, error } = await supabase
-    .from(tabela)
+  const { data, error } = await tabelaVinculo(supabase, tabela)
     .select(listaCol)
     .eq("organization_id", ctx.organizationId)
     .eq(fixa.col, fixa.val);

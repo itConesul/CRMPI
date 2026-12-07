@@ -1,29 +1,24 @@
 /**
- * Casca comum das rotas de vínculo de acesso (spec 263, PR3): papel, id válido e tradução de `ApiError`.
- * A guarda de suporte (`requireSupportWrite`) fica em CADA handler que escreve — é o que o teste de cobertura lê.
+ * Casca comum das rotas de vínculo de acesso (spec 263, PR3): id válido e tradução de `ApiError`.
+ * O papel (`requireRole`) e a guarda de suporte (`requireSupportWrite`) ficam em CADA rota — é o que os testes de
+ * cobertura (expediente, suporte) leem no corpo do handler.
  */
-import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { requestIdDe } from "@/lib/api/request-id";
 import { ApiError } from "@/lib/api/types";
 import { fail } from "@/lib/api/wrappers";
-import { requireRole } from "@/lib/auth/require-role";
+import type { RoleCheck } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 import type { VinculoCtx } from "./vinculos";
 
 export async function comVinculo(
-  req: NextRequest,
+  requestId: string,
+  authz: Extract<RoleCheck, { ok: true }>,
   params: Promise<Record<string, string>>,
   chave: string,
-  papel: "manager" | "admin",
-  recurso: string,
-  fazer: (ctx: VinculoCtx, id: string, requestId: string) => Promise<Response>,
+  fazer: (ctx: VinculoCtx, id: string) => Promise<Response>,
 ): Promise<Response> {
-  const requestId = requestIdDe(req);
-  const authz = await requireRole(papel, { requestId, resource: recurso });
-  if (!authz.ok) return authz.response;
   const id = (await params)[chave];
   if (!id || !z.uuid().safeParse(id).success) {
     return fail("not_found", traduzir("Não encontrado.", authz.user.idioma), 404, { requestId });
@@ -32,7 +27,6 @@ export async function comVinculo(
     return await fazer(
       { organizationId: authz.org.orgId, userId: authz.user.id, requestId, idioma: authz.user.idioma },
       id,
-      requestId,
     );
   } catch (err) {
     if (err instanceof ApiError) {

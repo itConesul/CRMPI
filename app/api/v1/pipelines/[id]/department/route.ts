@@ -9,9 +9,11 @@ import { type NextRequest } from "next/server";
 import { ok } from "@/lib/api/wrappers";
 import { comVinculo } from "@/lib/acesso/rota";
 import { setPipelineDepartment } from "@/lib/acesso/vinculos";
+import { pipelineDepartmentSchema, type PipelineDepartmentInput } from "@/lib/schemas/acesso";
+import { requestIdDe } from "@/lib/api/request-id";
+import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { validateRequest } from "@/lib/schemas";
-import { pipelineDepartmentSchema, type PipelineDepartmentInput } from "@/lib/schemas/acesso";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +22,10 @@ type Params = { params: Promise<{ id: string }> };
 export async function PUT(req: NextRequest, { params }: Params): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
-  return comVinculo(req, params, "id", "admin", "crm_pipelines", async (c, id, requestId) => {
+  const requestId = requestIdDe(req);
+  const authz = await requireRole("admin", { requestId, resource: "crm_pipelines" });
+  if (!authz.ok) return authz.response;
+  return comVinculo(requestId, authz, params, "id", async (c, id) => {
     const input = (await validateRequest(pipelineDepartmentSchema, req)) as PipelineDepartmentInput;
     return ok(await setPipelineDepartment(await createClient(), c, id, input.department_id), { requestId });
   });
