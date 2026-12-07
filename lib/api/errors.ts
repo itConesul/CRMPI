@@ -54,6 +54,11 @@ export const ApiErrorCodes = {
   // 409 — funil que é a ENTRADA de um número (spec 263, PR6): não se arquiva nem se apaga enquanto algum número o usar.
   pipeline_is_entry_of_channel: "pipeline_is_entry_of_channel",
 
+  // 422 — passagem entre funis (spec 263, PR7): gatilho errado, funil fora do alcance de quem configura, ou ciclo.
+  handoff_needs_won_trigger: "handoff_needs_won_trigger",
+  handoff_pipeline_out_of_scope: "handoff_pipeline_out_of_scope",
+  handoff_cycle: "handoff_cycle",
+
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //
   // A assinatura é `code: ApiErrorCode | (string & {})`, e o segundo ramo aceita

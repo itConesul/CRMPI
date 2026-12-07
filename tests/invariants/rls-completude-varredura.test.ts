@@ -108,6 +108,12 @@ const PROVA_PROPRIA: readonly Excecao[] = [
       "manager e agent não escrevem; a FK composta recusa unidade de outra organização.",
   },
   {
+    tabela: "crm_lead_handoffs",
+    razao:
+      "tests/invariants/passagem-entre-funis.test.ts — nenhuma escrita pela sessão (admin inclusive), o atendente lê o vínculo de um card " +
+      "que vê, a função só é executável por service_role e a FK composta prende origem e destino à organização.",
+  },
+  {
     tabela: "api_token_departments",
     razao:
       "tests/invariants/token-com-departamento.test.ts — JWT do admin da org A lê o vínculo dela, o admin da org B lê " +
