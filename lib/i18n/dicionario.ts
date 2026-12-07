@@ -7751,7 +7751,6 @@ export const DICIONARIO: Traducoes = {
   "Funis liberados aos atendentes atuais.": { es: "Embudos habilitados a los agentes actuales." },
   "acessos concedidos.": { es: "accesos concedidos." },
   "Confirmar muda o que as pessoas veem imediatamente. Você pode desligar a qualquer momento.": { es: "Confirmar cambia de inmediato lo que ven las personas. Puedes desactivarlo en cualquier momento." },
-  "Já existe um contato com este documento.": { es: "Ya existe un contacto con este documento." },
   "A chave de cifra de CPF desta instalação não está configurada ou é curta demais. Quem administra o servidor precisa definir CPF_ENCRYPTION_KEY com pelo menos 32 caracteres (openssl rand -base64 32) e reiniciar o aplicativo.": { es: "La clave de cifrado de CPF de esta instalación no está configurada o es demasiado corta. Quien administra el servidor debe definir CPF_ENCRYPTION_KEY con al menos 32 caracteres (openssl rand -base64 32) y reiniciar la aplicación." },
   "O setor tem conversas. Reatribua as conversas antes de apagá-lo.": { es: "El sector tiene conversaciones. Reasigna las conversaciones antes de eliminarlo." },
   "O setor de destino é o próprio setor.": { es: "El sector de destino es el mismo sector." },
