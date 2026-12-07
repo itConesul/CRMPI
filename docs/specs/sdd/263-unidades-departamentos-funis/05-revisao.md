@@ -11,6 +11,22 @@ Texto das dez decisões em [`01-requisitos.md`](01-requisitos.md) (D1 a D10). A 
 | 2026-12-07 | Contato e CPF fora do alcance | Só vê por vínculo; CPF informa "já existe" | dono |
 | 2026-12-07 | Onde mora o funil de entrada (D9 deixou para a spec propor) | No número (`channel_sessions`); agente herda. Justificativa em `02-design.md` §3.5 | proposta da spec, **a aprovar** |
 
+## Respostas do dono (2026-12-07)
+
+Perguntas de negócio, respondidas uma a uma pelo dono:
+
+| ID | Resposta | Diferença da recomendação |
+|---|---|---|
+| Q-5 | `viewer` segue o acesso por funil, como o atendente | igual |
+| Q-6 | Contato sem card nem conversa: vê quem o criou, o gerente e o `admin` | igual |
+| Q-7 | Só o `admin` edita funis, acessos e ligações; o gerente lê | igual |
+| Q-8 | Atendente que perde o funil perde de vista os cards dele ali; o gerente é avisado com a contagem | igual |
+| Q-10 | **Cadeia A→B→C permitida**, cada salto uma regra própria, disparado por um ganho novo (de pessoa ou da IA). O sistema recusa regra que feche ciclo (voltar a funil já presente na cadeia) e nunca dispara dois saltos no mesmo evento | **diferente**: a spec recomendava um salto só. A guarda deixa de ser "profundidade 1 do motor" e passa a ser: (a) recusar ciclo na criação da regra; (b) idempotência por (regra, card de origem) já prevista em `crm_lead_handoffs`; (c) um evento de ganho dispara no máximo uma vez cada regra |
+| Q-11a | Cliente que já tem card aberto em B: **cria outro card mesmo assim**. "Cada negócio é um negócio independente", e o mesmo cliente pode estar em momentos diferentes de negócios diferentes | **diferente**: a spec recomendava `skip`. Não há opção `skip` nesta entrega; o novo card nasce ligado ao card ganho de origem (`crm_lead_handoffs`), o que já distingue um negócio do outro |
+| Q-11b | Responsável do novo card: configurável na regra (sem responsável, o mesmo de A ou pessoa fixa); padrão sem responsável | igual |
+
+Perguntas técnicas Q-1, Q-2, Q-3, Q-4, Q-9 e Q-12: **recomendação da spec adotada** em 2026-12-07, sem objeção do dono até aqui. Ele pode revertê-las na aprovação.
+
 ## Perguntas em aberto
 Cada uma tem recomendação, mas **só vira regra com a resposta do dono**. "Bloqueia" diz qual PR não pode começar sem ela.
 
