@@ -37,20 +37,20 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 ### PR1 — Unidades
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 1.1 | Migration + apêndice + MANIFEST: `organization_units`, `departments.unit_id`, RLS, `revoke` de qualquer função | RF-1 | [ ] |
-| 1.2 | Rotas `/api/v1/units` (Zod, audit, 409 `unit_not_empty`) e `PATCH /departments/{id}` com `unit_id` | RF-1 | [ ] |
-| 1.3 | Tela Unidades + porta em `registry.ts` + campo "Unidade" em Departamentos + i18n | RF-16 | [ ] |
-| 1.4 | Invariante: unidade só liga a departamento da mesma organização; apagar unidade com departamento falha | RF-1 | [ ] |
-| 1.5 | Prova pela tela (admin cria unidade e liga departamento) | RF-16 | [ ] |
+| 1.1 | Migration + apêndice + MANIFEST: `organization_units`, `departments.unit_id`, RLS, `revoke` de qualquer função | RF-1 | [x] (PR #267) |
+| 1.2 | Rotas `/api/v1/units` (Zod, audit, 409 `unit_not_empty`) e `PATCH /departments/{id}` com `unit_id` | RF-1 | [x] (PR #267) |
+| 1.3 | Tela Unidades + porta em `registry.ts` + campo "Unidade" em Departamentos + i18n | RF-16 | [x] (PR #267) |
+| 1.4 | Invariante: unidade só liga a departamento da mesma organização; apagar unidade com departamento falha | RF-1 | [x] (PR #267) |
+| 1.5 | Prova pela tela (admin cria unidade e liga departamento) | RF-16 | [x] (PR #267) |
 
 ### PR2 — Número ↔ departamento (#135)
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 2.1 | Migration: `channel_sessions.department_id` + FK composta | RF-9 | [ ] |
-| 2.2 | Teste que falha: mensagem num número com departamento cria conversa sem setor (estado atual) → depois a ingestão grava `department_id` | CA-6 | [ ] |
-| 2.3 | Tela de canais: seletor de departamento; `PATCH /channels/{id}` | RF-16 | [ ] |
-| 2.4 | Grupo (`@g.us`) e conversa aberta manualmente: decisão registrada (Q-12) e coberta por teste | RF-9 | [ ] |
-| 2.5 | Corrigir o texto da #67 (`02-design.md` §2.2: "nasce sem setor") | doutrina 16 | [ ] |
+| 2.1 | Migration: `channel_sessions.department_id` + FK composta | RF-9 | [x] (PR2) |
+| 2.2 | Teste que falha: mensagem num número com departamento cria conversa sem setor (estado atual) → depois a ingestão grava `department_id` | CA-6 | [x] (PR2) |
+| 2.3 | Tela de canais: seletor de departamento; `PATCH /channel-sessions/{id}` (o caminho real da rota) | RF-16 | [x] (PR2) |
+| 2.4 | Grupo (`@g.us`) e conversa aberta manualmente: decisão registrada (Q-12) e coberta por teste | RF-9 | [ ] decisão registrada (Q-12); **falta o teste** de grupo e de conversa aberta à mão (achado da revisão do #268) |
+| 2.5 | Corrigir o texto da #67 (`02-design.md` §2.2: "nasce sem setor") | doutrina 16 | [x] (PR2) |
 
 ### PR3 — Funil ↔ departamento, acesso por pessoa, gerente por unidade
 | # | Tarefa | Cobre | Feito |

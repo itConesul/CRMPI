@@ -25,3 +25,11 @@ export type ChannelStatus = (typeof CHANNEL_STATUSES)[number];
 export function isChannelStatus(v: string): v is ChannelStatus {
   return (CHANNEL_STATUSES as readonly string[]).includes(v);
 }
+
+/**
+ * `PATCH /channel-sessions/{id}`: liga o número a um departamento (spec 263, PR2 / #135). `null` desliga ("sem
+ * departamento"). Vale para as conversas que NASCEREM depois; as que já existem não mudam.
+ */
+export const channelDepartmentSchema = z.object({ department_id: z.uuid().nullable() }).strict();
+
+export type ChannelDepartmentInput = z.infer<typeof channelDepartmentSchema>;

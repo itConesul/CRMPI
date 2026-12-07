@@ -30,7 +30,8 @@ import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
 import { numeroObservadoDaSessao } from "@/lib/channels/numero-observado";
-import { isChannelStatus } from "@/lib/schemas/channels";
+import { z } from "zod";
+import { channelDepartmentSchema, isChannelStatus } from "@/lib/schemas/channels";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getWahaClient, wahaFriendlyError } from "@/lib/waha/client";
@@ -323,6 +324,9 @@ export async function DELETE(
     archived_at: now,
     status: "STOPPED",
     last_status_change_at: now,
+    // Canal arquivado some de Conexões e o PATCH do departamento responde 404 para ele; se ficasse preso ao setor,
+    // a FK passaria a barrar a exclusão do setor ("Desligue o número do setor") sem haver onde desligar.
+    department_id: null,
   };
 
   if (session.provider === CHANNEL_PROVIDER_WAHA) {
@@ -386,4 +390,60 @@ export async function DELETE(
   });
 
   return ok({ id, archived: arquivar, impact }, { requestId });
+}
+
+/**
+ * PATCH /api/v1/channel-sessions/[id] — liga o número a um departamento (spec 263, PR2 / #135).
+ *
+ * Só `admin`. Vale para as conversas que NASCEREM depois: as que já existem ficam onde estão (mover é ato explícito, e
+ * a rota de mover conversas em lote não é desta entrega). `department_id: null` desliga. A FK composta
+ * `(department_id, organization_id)` recusa departamento de outra organização ou inexistente (23503 → 422).
+ */
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
+  const requestId = requestIdDe(req);
+  const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: true });
+  if (!auth.ok) return auth.response;
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  const parsed = channelDepartmentSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return fail("validation_failed", "Informe department_id (uuid ou null).", 422, { requestId });
+
+  const admin = createAdminClient();
+  const { data: antes, error: erroAntes } = await admin
+    .from("channel_sessions")
+    .select("department_id")
+    .eq("organization_id", auth.org.orgId)
+    .eq("id", id)
+    .is("archived_at", null)
+    .maybeSingle();
+  // Falha de banco não é "canal não encontrado": o 404 mandaria o operador procurar um canal que existe.
+  if (erroAntes) return fail("internal_error", "Não foi possível ler o canal.", 500, { requestId });
+  if (!antes) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+
+  const { data, error } = await admin
+    .from("channel_sessions")
+    .update({ department_id: parsed.data.department_id })
+    .eq("organization_id", auth.org.orgId)
+    .eq("id", id)
+    .select("id, department_id")
+    .maybeSingle();
+  if (error?.code === "23503") return fail("validation_failed", "Departamento não encontrado.", 422, { requestId });
+  if (error) return fail("internal_error", "Não foi possível salvar o departamento do canal.", 500, { requestId });
+  if (!data) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+
+  void audit({
+    action: "channel.department_updated",
+    actorUserId: auth.user.id,
+    organizationId: auth.org.orgId,
+    resourceType: "channel_session",
+    resourceId: id,
+    requestId,
+    metadata: { before: antes.department_id, after: data.department_id },
+  });
+  return ok({ id: data.id, department_id: data.department_id }, { requestId });
 }
