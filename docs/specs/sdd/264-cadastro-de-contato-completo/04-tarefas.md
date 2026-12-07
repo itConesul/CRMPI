@@ -47,6 +47,13 @@ P1 e P3 são independentes entre si e podem ir em paralelo (branches separadas).
 | 2.7 | Mescla: "copiar o CPF do absorvido" como ato explícito | F8 |
 | 2.8 | e2e J-C3 e J-C4; fragmento (`exige_acao` se houve legado) | CA-12–14 |
 
+**Estado do P2 (PR `fix/cpf-cifrado-no-servidor`):** 2.0 a 2.8 feitas, com estes desvios do texto acima, todos por decisão registrada no PR:
+- **2.3 não gerou migration.** A T0 mostrou que, num banco do `baseline.sql`, **nenhuma linha com CPF pode existir** (o CHECK recusa hash sem cifrado, e a RPC nunca existiu), então não há legado a corrigir em instalação nascida do kit. Só um banco onde alguém criou `encrypt_cpf` à mão teria linhas, e esse esquema **não está no repositório**: o re-hash é inviável (não há como decifrar) e o caminho que sobra é "pedir o CPF de novo". Fica sem código; a consulta de contagem e o texto de operação estão em `docs/runbooks/backup-da-vps.md` e no PR. A decisão **Q6** continua do dono, mas só importa se a contagem der maior que zero.
+- **2.4 removeu o caminho `GET … x-decrypt-purpose`** em vez de mantê-lo por compatibilidade: ele nunca funcionou (chamava a RPC inexistente) e nenhuma tela ou cliente o usava. Revelar é só `POST …/cpf/reveal`.
+- **2.4 acrescentou a ação de auditoria `contact.cpf_change_denied`** (tentativa negada de informar, trocar ou apagar), além das três da spec.
+- **2.5 não gravou em `merge_queue`** o "pedir mesclagem" do `agent`: essa tabela não tem produtor nem consumidor (o próprio `MergeDialog` registra isso). O `agent` recebe o aviso com o link do outro contato e a orientação de pedir a um gerente; `manager`+ junta ali mesmo.
+- **2.7** entrou como `copy_cpf_from_contact_id` em `POST /contacts/merge` (e uma caixa na confirmação do `MergeDialog`, desligada por padrão).
+
 ### P3 — Telefones extras
 | # | Tarefa | Cobre |
 |---|---|---|

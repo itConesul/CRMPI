@@ -9,6 +9,9 @@
 
 import { z } from "zod";
 
+/** Mesmo número de `lib/contacts/cpf.ts` (que importa este módulo, então a constante mora aqui). */
+const CPF_CHAVE_TAMANHO_MINIMO = 32;
+
 const isProd = process.env.NODE_ENV === "production";
 
 /**
@@ -109,8 +112,26 @@ const schema = z.object({
    */
   LEAD_CAPTURE_RETENTION_DAYS: z.string().optional().default(""),
 
-  // Encryption keys (pgcrypto)
-  CPF_ENCRYPTION_KEY: required("CPF_ENCRYPTION_KEY"),
+  // Encryption keys
+  /**
+   * Chave do CPF do contato (AES-256-GCM + HMAC, ambos por HKDF; `lib/contacts/cpf.ts`).
+   *
+   * Em produção, curta demais derruba o boot COM A FRASE CERTA — preferível a subir e falhar só na
+   * hora de salvar o primeiro CPF. O instalador gera 44 caracteres (`openssl rand -base64 32`); o
+   * piso de 32 recusa só o que foi digitado à mão. NÃO se exige base64: o formato é do operador.
+   * ⚠️ Trocar a chave depois de haver CPF cadastrado torna os CPFs cifrados ilegíveis; ela precisa
+   * entrar no backup (`docs/runbooks/backup-da-vps.md`).
+   */
+  CPF_ENCRYPTION_KEY: isProd
+    ? z
+        .string()
+        .min(1, "CPF_ENCRYPTION_KEY é obrigatória em produção")
+        .min(
+          CPF_CHAVE_TAMANHO_MINIMO,
+          `CPF_ENCRYPTION_KEY é curta demais (mínimo ${CPF_CHAVE_TAMANHO_MINIMO} caracteres). ` +
+            "Gere com: openssl rand -base64 32. Atenção: trocar a chave depois de haver CPF cadastrado torna esses CPFs ilegíveis.",
+        )
+    : z.string().default(""),
   // Opcional (template genérico) — só necessária ao ligar NUVEMSHOP_ENABLED.
   NUVEMSHOP_OAUTH_ENCRYPTION_KEY: z.string().optional().default(""),
   WAHA_BYO_ENCRYPTION_KEY: required("WAHA_BYO_ENCRYPTION_KEY"),

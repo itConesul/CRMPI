@@ -45,18 +45,16 @@ export async function GET(
     return fail("no_active_org", t("No active organization."), 403, { requestId });
   }
 
-  const decryptPurpose = req.headers.get("x-decrypt-purpose");
-
   try {
     const result = await getContactHandler(
       supabase,
       {
         organization_id: activeOrg.orgId,
-        actor: { type: "user", id: user.id },
+        actor: { type: "user", id: user.id, role: activeOrg.role },
         requestId,
         idioma: authUser?.idioma,
       },
-      { contactId: id, decryptPurpose },
+      { contactId: id },
     );
     return ok(result, { requestId });
   } catch (err) {
@@ -102,7 +100,7 @@ export async function PATCH(
       supabase,
       {
         organization_id: activeOrg.orgId,
-        actor: { type: "user", id: user.id },
+        actor: { type: "user", id: user.id, role: activeOrg.role },
         requestId,
         idioma: user.idioma,
       },
@@ -112,7 +110,7 @@ export async function PATCH(
     return ok(contact, { requestId });
   } catch (err) {
     if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, { requestId });
+      return fail(err.code, err.message, err.status, { requestId, details: err.details });
     }
     throw err;
   }

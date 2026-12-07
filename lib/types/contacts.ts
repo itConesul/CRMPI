@@ -10,7 +10,12 @@ export interface Contact {
   email: string | null;
   email_normalized: string | null;
   phone_number: string | null;
-  cpf_hash: string | null;
+  /** Há CPF cadastrado. O hash e o cifrado nunca saem nas respostas (`lib/contacts/cpf-no-contato.ts`). */
+  cpf_available: boolean;
+  /** Só no GET de um contato: a máscara, para o papel que pode vê-la. */
+  cpf_masked?: string | null;
+  /** O valor guardado não abre com a chave desta instalação. */
+  cpf_unreadable?: boolean;
   birthdate: string | null;
   is_blocked: boolean;
   blocked_reason: string | null;
