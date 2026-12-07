@@ -56,14 +56,9 @@ Cumprir o aceite (2) da #71: a mensagem agendada sai no horário com o navegador
 Ver `02-design.md` §7.
 
 ## Perguntas em aberto
-Os requisitos foram escritos com a **recomendação**. Se a decisão for outra, a spec muda antes do merge.
-
-| ID | Pergunta | Recomendação |
-|---|---|---|
-| Q-1 | O cliente escreve antes do horário: cancela ou envia mesmo assim? | Cancelar e avisar. O texto foi escrito sem conhecer a resposta. |
-| Q-2 | No canal oficial, texto livre só vale até a janela fechar. Recusar o agendamento além dela ou permitir agendar um modelo? | Recusar. Agendar modelo é outra entrega. |
-| Q-3 | Horário fora da janela de envio do número (padrão 7h–22h): recusar ao agendar ou permitir? | Recusar, sugerindo a próxima abertura. |
-| Q-4 | Quem agendou saiu da empresa ou virou `viewer` antes do envio: envia? | Não enviar e avisar. Transferir a conversa não cancela. |
+Nenhuma para o review. Q-1 a Q-4 foram decididas pela recomendação ([`05-revisao.md`](05-revisao.md)) e
+seguem na #71 para o dono do produto confirmar ou mudar, junto com o schema. Se ele mudar, a spec é
+emendada antes da implementação.
 
 ### O que o projeto já responde (não são perguntas)
 | Assunto | Resposta | Fonte |
