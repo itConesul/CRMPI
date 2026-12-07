@@ -34,7 +34,7 @@ import {
   type DepsDaOperacao,
 } from "@/lib/operacao/entradas-automaticas";
 import { listarMarcadores, listarTime } from "@/lib/operacao/marcadores-e-time";
-import { preencherModeloDeMensagem } from "@/lib/operacao/modelos-de-mensagem";
+import { listarModelosDeMensagem, preencherModeloDeMensagem } from "@/lib/operacao/modelos-de-mensagem";
 import {
   definirRegraAtiva,
   execucoesDasRegras,
@@ -357,7 +357,7 @@ describe("preencher resposta pronta", () => {
   function comModelo(corpo: string, contato?: Record<string, unknown>) {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
-      { id: "t1", organization_id: ORG_ID, title: "Boas-vindas", body: corpo },
+      { id: "t1", organization_id: ORG_ID, owner_user_id: null, title: "Boas-vindas", body: corpo },
     ];
     (db.tabelas as unknown as Record<string, unknown[]>).contacts = contato ? [contato] : [];
     return db;
@@ -391,10 +391,40 @@ describe("preencher resposta pronta", () => {
   it("modelo de outra organização → 404", async () => {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
-      { id: "t1", organization_id: OUTRA_ORG, title: "Alheio", body: "oi" },
+      { id: "t1", organization_id: OUTRA_ORG, owner_user_id: null, title: "Alheio", body: "oi" },
     ];
     const erro = await recusa(() =>
       preencherModeloDeMensagem(deps(db), { templateId: "t1" }),
+    );
+    expect(erro.status).toBe(404);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// resposta PESSOAL — a ferramenta usa o cliente administrador, a RLS não filtra por ela
+// ---------------------------------------------------------------------------
+
+describe("resposta pronta pessoal não sai pelas ferramentas", () => {
+  function comPessoalECompartilhada() {
+    const db = makeDb();
+    (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
+      { id: "da-equipe", organization_id: ORG_ID, owner_user_id: null, title: "Equipe", body: "oi", shortcut: null },
+      { id: "da-ana", organization_id: ORG_ID, owner_user_id: USER_ID, title: "Minha", body: "nota", shortcut: null },
+    ];
+    return db;
+  }
+
+  it.each([
+    ["um token", PESSOA],
+    ["o agente de IA", AGENTE],
+  ])("a listagem pedida por %s traz só as compartilhadas", async (_n, ator) => {
+    const r = await listarModelosDeMensagem(deps(comPessoalECompartilhada(), ator));
+    expect(r.map((m) => m.id)).toEqual(["da-equipe"]);
+  });
+
+  it("preencher uma pessoal pelo identificador → 404", async () => {
+    const erro = await recusa(() =>
+      preencherModeloDeMensagem(deps(comPessoalECompartilhada()), { templateId: "da-ana" }),
     );
     expect(erro.status).toBe(404);
   });
