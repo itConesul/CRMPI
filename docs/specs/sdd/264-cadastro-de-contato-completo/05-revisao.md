@@ -23,6 +23,17 @@ Referências do pedido: #171, migration 0247, `identity_resolution`, escopo `mcp
 | Dc9 | Empresa desconhecida na importação **não** é criada | Evita poluir o cadastro; o relatório avisa |
 | Dc10 | Nascimento: idade **calculada**, nunca gravada | DIRC |
 
+## Respostas do dono (2026-12-07)
+
+| # | Resposta |
+|---|---|
+| Q1 | **Confirmado o modelo A**: principal na coluna `phone_number` (número de comunicação), extras numa tabela à parte, só de cadastro, sem backfill |
+| Q2 | **Sim, só sugestão**: número que é extra de outro contato cria contato novo para a conversa e abre uma sugestão na fila de mesclagem; nada é mesclado sozinho |
+| Q3 | **Travado para todos**: contato com conversa não troca o principal, nem pelo admin. Troca de número da pessoa = contato novo + mesclagem pela fila |
+| Q8 | **Sim**: na mesclagem, o principal do contato absorvido vira telefone extra do que fica (dentro do limite) |
+
+Q4, Q5, Q7, Q9, Q10 e Q11: **recomendação da spec adotada** em 2026-12-07, sem objeção do dono até aqui; ele pode revertê-las na aprovação. Q6 continua dependendo da medição do P2.
+
 ## Perguntas em aberto (não inventei resposta)
 | # | Pergunta | Recomendação | Bloqueia |
 |---|---|---|---|
