@@ -23,8 +23,33 @@ const ctx = { organizationId: ORG, userId: ATOR, requestId: "req-1" };
 
 type Linha = Record<string, unknown>;
 
-function banco(tabelas: Record<string, Linha[]>) {
+const MODOS: Record<string, { tabela: string; fixa: string; lista: string }> = {
+  funil_pessoas: { tabela: "user_pipeline_access", fixa: "pipeline_id", lista: "user_id" },
+  pessoa_funis: { tabela: "user_pipeline_access", fixa: "user_id", lista: "pipeline_id" },
+  gerente_unidades: { tabela: "manager_units", fixa: "user_id", lista: "unit_id" },
+};
+
+function banco(tabelas: Record<string, Linha[]>, opts: { erroNaFuncao?: boolean } = {}) {
   const escritas: Array<{ tipo: string; tabela: string; dados: unknown; filtros: Array<[string, unknown]> }> = [];
+  /** `fn_substituir_vinculos_acesso`: o dublê faz a troca inteira (ou nada) como a função faz numa transação. */
+  const rpc = async (nome: string, a: Record<string, unknown>) => {
+    escritas.push({ tipo: "rpc", tabela: nome, dados: a, filtros: [] });
+    if (opts.erroNaFuncao) return { data: null, error: { message: "banco fora" } };
+    const m = MODOS[a.p_modo as string]!;
+    const ids = [...new Set(a.p_ids as string[])];
+    const atuais = (tabelas[m.tabela] ?? [])
+      .filter((l) => l.organization_id === a.p_organization_id && l[m.fixa] === a.p_fixa)
+      .map((l) => l[m.lista] as string);
+    const added = ids.filter((i) => !atuais.includes(i));
+    const removed = atuais.filter((i) => !ids.includes(i));
+    tabelas[m.tabela] = (tabelas[m.tabela] ?? []).filter(
+      (l) => !(l.organization_id === a.p_organization_id && l[m.fixa] === a.p_fixa && removed.includes(l[m.lista] as string)),
+    );
+    for (const i of added) {
+      (tabelas[m.tabela] ??= []).push({ organization_id: a.p_organization_id, [m.fixa]: a.p_fixa, [m.lista]: i, granted_by: a.p_granted_by });
+    }
+    return { data: { ids, added, removed }, error: null };
+  };
   const from = (tabela: string) => {
     const filtros: Array<[string, unknown]> = [];
     const inc: Array<[string, unknown[]]> = [];
@@ -59,7 +84,7 @@ function banco(tabelas: Record<string, Linha[]>) {
     };
     return api;
   };
-  return { client: { from } as never, escritas };
+  return { client: { from, rpc } as never, escritas };
 }
 
 const membros = (...ids: string[]) => ids.map((user_id) => ({ organization_id: ORG, user_id, revoked_at: null }));
@@ -75,10 +100,14 @@ describe("setPipelineAccess", () => {
     });
     const r = await setPipelineAccess(db.client, ctx, FUNIL, [U2, U3, U2]);
     expect(r).toEqual({ ids: [U2, U3], added: 2, removed: 1 });
-    const ins = db.escritas.find((e) => e.tipo === "insert")!;
-    expect((ins.dados as Linha[]).every((l) => l.organization_id === ORG && l.granted_by === ATOR)).toBe(true);
-    const del = db.escritas.find((e) => e.tipo === "delete")!;
-    expect(del.filtros).toContainEqual(["organization_id", ORG]);
+    // ATOMICIDADE: a troca é UMA chamada à função (uma transação), nunca um insert e um delete soltos.
+    expect(db.escritas.map((e) => e.tipo)).toEqual(["rpc"]);
+    expect(db.escritas[0]!.dados).toMatchObject({
+      p_organization_id: ORG,
+      p_modo: "funil_pessoas",
+      p_fixa: FUNIL,
+      p_granted_by: ATOR,
+    });
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({ action: "pipeline.access_changed", metadata: { added_ids: [U2, U3], removed_ids: [U1] } }),
     );
@@ -108,7 +137,21 @@ describe("setPipelineAccess", () => {
       user_pipeline_access: [{ organization_id: ORG, pipeline_id: FUNIL, user_id: U1 }],
     });
     expect(await setPipelineAccess(db.client, ctx, FUNIL, [U1])).toEqual({ ids: [U1], added: 0, removed: 0 });
-    expect(db.escritas).toHaveLength(0);
+    expect(db.escritas.map((e) => e.tipo)).toEqual(["rpc"]);
+    expect(vi.mocked(audit)).not.toHaveBeenCalled();
+  });
+
+  it("a função falha: 500, sem insert/delete soltos e sem auditoria (tudo ou nada)", async () => {
+    const db = banco(
+      {
+        crm_pipelines: [{ id: FUNIL, organization_id: ORG }],
+        user_organizations: membros(U1, U2),
+        user_pipeline_access: [{ organization_id: ORG, pipeline_id: FUNIL, user_id: U1 }],
+      },
+      { erroNaFuncao: true },
+    );
+    await expect(setPipelineAccess(db.client, ctx, FUNIL, [U2])).rejects.toMatchObject({ status: 500 });
+    expect(db.escritas.map((e) => e.tipo)).toEqual(["rpc"]);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 });

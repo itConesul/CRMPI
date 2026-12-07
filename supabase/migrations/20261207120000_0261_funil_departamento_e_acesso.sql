@@ -88,3 +88,51 @@ begin
     execute format('create policy support_write_delete on public.%I as restrictive for delete to authenticated using (public.fn_support_write_allowed(organization_id))', t);
   end loop;
 end $rls$;
+
+-- Troca atômica da lista de acesso (revisão do #271): o insert dos que entram e o delete dos que saem na MESMA transação.
+-- Antes a rota fazia as duas escritas em chamadas separadas: se o delete falhasse depois do insert, ficava metade da lista.
+-- SECURITY INVOKER de propósito: as policies de `user_pipeline_access` e `manager_units` (só `admin` escreve, suporte
+-- somente-leitura) continuam valendo, e o `auth.uid()` é o de quem chamou. `p_modo` escolhe o par (tabela, lado fixo,
+-- lado da lista) numa lista FECHADA; nenhum nome de coluna vem do cliente.
+create or replace function public.fn_substituir_vinculos_acesso(
+  p_organization_id uuid, p_modo text, p_fixa uuid, p_ids uuid[], p_granted_by uuid
+) returns jsonb
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_tabela text; v_fixa_col text; v_lista_col text;
+  v_ids uuid[]; v_atuais uuid[]; v_entram uuid[]; v_saem uuid[];
+begin
+  select t, f, l into v_tabela, v_fixa_col, v_lista_col from (values
+    ('funil_pessoas',   'user_pipeline_access', 'pipeline_id', 'user_id'),
+    ('pessoa_funis',    'user_pipeline_access', 'user_id',     'pipeline_id'),
+    ('gerente_unidades','manager_units',        'user_id',     'unit_id')
+  ) as m(modo, t, f, l) where m.modo = p_modo;
+  if v_tabela is null then
+    raise exception 'modo_de_vinculo_invalido' using errcode = '22023';
+  end if;
+
+  -- duas trocas da mesma lista não se intercalam
+  perform pg_advisory_xact_lock(hashtextextended(v_tabela || ':' || v_fixa_col || ':' || p_fixa::text, 0));
+
+  select coalesce(array_agg(distinct x), '{}') into v_ids from unnest(coalesce(p_ids, '{}')) as x;
+  execute format('select coalesce(array_agg(%I), ''{}'') from public.%I where organization_id = $1 and %I = $2',
+                 v_lista_col, v_tabela, v_fixa_col) into v_atuais using p_organization_id, p_fixa;
+  v_entram := array(select unnest(v_ids) except select unnest(v_atuais));
+  v_saem   := array(select unnest(v_atuais) except select unnest(v_ids));
+
+  if cardinality(v_entram) > 0 then
+    execute format('insert into public.%I (organization_id, %I, %I, granted_by) select $1, $2, x, $3 from unnest($4) as x',
+                   v_tabela, v_fixa_col, v_lista_col) using p_organization_id, p_fixa, p_granted_by, v_entram;
+  end if;
+  if cardinality(v_saem) > 0 then
+    execute format('delete from public.%I where organization_id = $1 and %I = $2 and %I = any($3)',
+                   v_tabela, v_fixa_col, v_lista_col) using p_organization_id, p_fixa, v_saem;
+  end if;
+  return jsonb_build_object('ids', to_jsonb(v_ids), 'added', to_jsonb(v_entram), 'removed', to_jsonb(v_saem));
+end
+$fn$;
+revoke execute on function public.fn_substituir_vinculos_acesso(uuid, text, uuid, uuid[], uuid) from public, anon;
+grant execute on function public.fn_substituir_vinculos_acesso(uuid, text, uuid, uuid[], uuid) to authenticated, service_role;
