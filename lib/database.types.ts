@@ -4149,6 +4149,7 @@ export type Database = {
       }
       crm_pipelines: {
         Row: {
+          department_id: string | null
           created_at: string
           description: string | null
           id: string
@@ -4163,6 +4164,7 @@ export type Database = {
           vocabulary: Json
         }
         Insert: {
+          department_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -4177,6 +4179,7 @@ export type Database = {
           vocabulary?: Json
         }
         Update: {
+          department_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -6441,6 +6444,30 @@ export type Database = {
           },
         ]
       }
+      manager_units: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          organization_id: string
+          unit_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          organization_id: string
+          unit_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          organization_id?: string
+          unit_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       organization_units: {
         Row: {
           created_at: string
@@ -6471,6 +6498,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_pipeline_access: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          organization_id: string
+          pipeline_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          organization_id: string
+          pipeline_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          organization_id?: string
+          pipeline_id?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       organizations: {
         Row: {

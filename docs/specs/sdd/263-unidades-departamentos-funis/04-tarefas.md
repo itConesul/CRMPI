@@ -55,11 +55,11 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 ### PR3 — Funil ↔ departamento, acesso por pessoa, gerente por unidade
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 3.1 | Verificar `unique (id, organization_id)` em `crm_pipelines`/`crm_stages` (NÃO VERIFICADO 1, `02-design.md` §1) | — | [ ] |
-| 3.2 | Migration: `crm_pipelines.department_id`, `user_pipeline_access`, `manager_units` (FKs compostas, índices, RLS de escrita só `admin`) | RF-2, RF-3, RF-4 | [ ] |
-| 3.3 | Rotas `PATCH /pipelines/{id}` (`department_id`), `PUT /pipelines/{id}/access`, `PUT /users/{id}/units`, com audit antes/depois | RF-16 | [ ] |
-| 3.4 | Telas: "Quem acessa este funil", "Unidades que gerencia", "Funis liberados" | RF-16 | [ ] |
-| 3.5 | Invariantes: papel que escreve; usuário de outra organização recusado pela FK | RF-3, RF-4 | [ ] |
+| 3.1 | Verificar `unique (id, organization_id)` em `crm_pipelines`/`crm_stages` (NÃO VERIFICADO 1, `02-design.md` §1) | — | [x] (PR3: **não existia** em `crm_pipelines`; a 0261 criou `(id, organization_id)` e `(id, department_id)`. `crm_stages` fica para o PR6) |
+| 3.2 | Migration: `crm_pipelines.department_id`, `user_pipeline_access`, `manager_units` (FKs compostas, índices, RLS de escrita só `admin`) | RF-2, RF-3, RF-4 | [x] (PR3) |
+| 3.3 | Rotas `PUT /pipelines/{id}/department` (rota própria: o PATCH do funil é de `manager` e esta decisão é do `admin`), `PUT /pipelines/{id}/access`, `PUT /team/{id}/units` e `PUT /team/{id}/pipelines` (o caminho real é `/team`), com audit antes/depois | RF-16 | [x] (PR3) |
+| 3.4 | Telas: "Quem acessa este funil", "Unidades que gerencia", "Funis liberados" | RF-16 | [x] (PR3) |
+| 3.5 | Invariantes: papel que escreve; usuário de outra organização recusado pela FK | RF-3, RF-4 | [x] (PR3) |
 
 ### PR4a/b/c — Regra de visibilidade
 | # | Tarefa | Cobre | Feito |

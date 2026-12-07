@@ -21,6 +21,7 @@ import { camposDoFunil } from "@/lib/leads/campos-do-funil";
 import { customFieldSchema, type CustomFieldDef } from "@/lib/schemas/settings";
 import { Plus, Trash } from "@/lib/ui/icons";
 import { AgentMappingSection, ancoraDoMapeamento } from "./_mapping";
+import { PipelineAcessoSection } from "./_acesso";
 import { StagesSection, ancoraDasEtapas } from "./_stages";
 
 export interface PipelineRow {
@@ -29,6 +30,7 @@ export interface PipelineRow {
   slug: string;
   vocabulary: Record<string, string> | null;
   settings: Record<string, unknown> | null;
+  department_id?: string | null;
 }
 
 function readLostReasons(settings: Record<string, unknown> | null): string[] {
@@ -75,6 +77,9 @@ export function PipelinesClient({
           <StagesSection pipelineId={p.id} ancoraMapeamento={ancoraDoMapeamento(p.id)} />
           <div className="border-t border-border pt-6">
             <AgentMappingSection pipelineId={p.id} ancoraEtapas={ancoraDasEtapas(p.id)} />
+          </div>
+          <div className="border-t border-border pt-6">
+            <PipelineAcessoSection pipelineId={p.id} departmentId={p.department_id ?? null} podeEditar={podeEditarConfig} />
           </div>
           {podeEditarConfig && <PipelineEditor pipeline={p} />}
         </Card>
