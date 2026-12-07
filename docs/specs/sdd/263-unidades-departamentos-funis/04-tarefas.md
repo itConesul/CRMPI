@@ -101,8 +101,8 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 ### PR8 — Assistente de ativação
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 8.1 | Pré-visualização em modo sombra (aplica a regra nova sem ligar) | RF-14 | [ ] |
-| 8.2 | Atalho explícito "liberar todos os funis atuais aos atendentes atuais" | RF-15 | [ ] |
-| 8.3 | `PATCH /organization/unit-access` (exige `department_isolation`), audit | RF-14 | [ ] |
-| 8.4 | Avisos `access_removed_with_cards`, `pipeline_moved_department` | RF-17 | [ ] |
-| 8.5 | Mapa vivo, jornada J23, specs e2e, runbook; `pnpm test:shell` | todos | [ ] |
+| 8.1 | Pré-visualização em modo sombra (aplica a regra nova sem ligar) | RF-14 | [x] (PR8: `fn_unit_access_preview` conta em modo leitura o que mudaria. Desvio: contagens por grupo, não uma simulação linha a linha da regra por pessoa) |
+| 8.2 | Atalho explícito "liberar todos os funis atuais aos atendentes atuais" | RF-15 | [x] (PR8: `fn_unit_access_grant_all` + botão explícito) |
+| 8.3 | `PATCH /organization/unit-access` (exige `department_isolation`), audit | RF-14 | [x] (PR8: `GET/PATCH /api/v1/settings/unit-access`, no padrão de `settings/department-isolation`; exige o isolamento por departamento; audit `unit_access.changed`) |
+| 8.4 | Avisos `access_removed_with_cards`, `pipeline_moved_department` | RF-17 | **NÃO FEITO** (avisos `access_removed_with_cards` e `pipeline_moved_department` na Central; CA-11 pendente) |
+| 8.5 | Mapa vivo, jornada J23, specs e2e, runbook; `pnpm test:shell` | todos | [x] parcial (PR8: mapa vivo, J23 no mapa de jornadas, e2e `acesso-por-unidade-assistente`, runbook). `pnpm test:shell` não se aplica (sem mudança de kit) |

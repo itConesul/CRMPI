@@ -227,6 +227,22 @@
       "type": "service",
       "label": "motor de automação",
       "sublabel": "consome lead.won do event_log; disjuntor de rajada por negócio"
+    },
+    {
+      "id": "assistente",
+      "lane": "servidor",
+      "col": 2,
+      "type": "service",
+      "label": "Assistente de ativação",
+      "sublabel": "GET/PATCH /settings/unit-access e grant-all (admin); prévia em modo leitura; ligar exige o isolamento por setor"
+    },
+    {
+      "id": "previa",
+      "lane": "dados",
+      "col": 2,
+      "type": "database",
+      "label": "fn_unit_access_preview / grant_all",
+      "sublabel": "só service_role; conta o que mudaria; concede todos os funis aos atendentes atuais (idempotente)"
     }
   ],
   "edges": [
@@ -481,6 +497,36 @@
       "from": "acaohandoff",
       "to": "audit",
       "label": "registra o resultado da regra"
+    },
+    {
+      "id": "e43",
+      "from": "admin",
+      "to": "assistente",
+      "label": "liga e desliga pela tela de Atendimento"
+    },
+    {
+      "id": "e44",
+      "from": "assistente",
+      "to": "flag",
+      "label": "grava settings.unit_access.enabled"
+    },
+    {
+      "id": "e45",
+      "from": "assistente",
+      "to": "previa",
+      "label": "RPC"
+    },
+    {
+      "id": "e46",
+      "from": "previa",
+      "to": "acesso",
+      "label": "concede / conta user_pipeline_access"
+    },
+    {
+      "id": "e47",
+      "from": "assistente",
+      "to": "audit",
+      "label": "unit_access.changed e unit_access.grant_all"
     }
   ],
   "cards": []

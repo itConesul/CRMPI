@@ -2008,6 +2008,8 @@ e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento q
 | J22c.2 | O manager vê a unidade e não vê criar, renomear nem apagar | spec `unidades-tela`: **ainda não executada** |
 | J22c.3 | O admin escolhe o departamento do número em Conexões; a conversa nova herda, a existente não muda e "Sem departamento" desliga (spec 263, PR2 / #135) | spec `numero-departamento-tela`: **ainda não executada** |
 | J22c.4 | O admin liga o funil a um departamento, marca quem acessa o funil e, pela Equipe, os funis do atendente e as unidades do gerente; o manager vê mas não grava (spec 263, PR3) | spec `acesso-por-funil-tela`: **ainda não executada** |
+| J23.1 | O admin vê a pré-visualização, libera todos os funis aos atendentes atuais e liga/desliga o acesso por unidade (que exige o isolamento por departamento), pela tela de Atendimento (spec 263, PR8) | spec `acesso-por-unidade-assistente`: **ainda não executada** |
+| J23.2 | O gerente da unidade A não vê card, conversa nem contato da unidade B; o atendente só vê os funis liberados (spec 263, PR4/PR5) | provado no banco por invariante (`visibilidade-por-unidade`, `contato-por-alcance`); **sem prova pela tela** ainda |
 | J22b.3 | O admin liga o isolamento depois de ver o que muda, e desliga; o manager não vê o interruptor | spec `departamentos-tela`: **ainda não executada** |
 
 **Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.
