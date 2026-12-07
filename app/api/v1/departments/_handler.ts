@@ -63,6 +63,15 @@ const naoEstaVazio = (ctx: DepartmentCtx, conversas: number) =>
     msg(ctx, "O setor tem conversas. Reatribua as conversas antes de apagá-lo."),
   );
 
+const temNumeros = (ctx: DepartmentCtx) =>
+  new ApiError(
+    409,
+    "department_has_channels",
+    undefined,
+    ctx.requestId,
+    msg(ctx, "O setor está ligado a um número. Desligue o número do setor antes de apagá-lo."),
+  );
+
 export async function listDepartmentsHandler(
   supabase: SupabaseClient,
   ctx: DepartmentCtx,
@@ -365,6 +374,8 @@ export async function deleteDepartmentHandler(supabase: SupabaseClient, ctx: Dep
     ({ data, error } = await apagarAgora());
     if (error?.code === "23503") throw interno(ctx, `a FK recusou o delete com 0 conversas: ${error.message}`);
   }
+  // Número ligado ao setor (spec 263, PR2): a FK `no action` recusa, e a resposta é 409 em vez de 500.
+  if (error?.code === "23503" && error.message.includes("channel_sessions_department_fk")) throw temNumeros(ctx);
   if (error) throw interno(ctx, error.message);
   if (!data || data.length === 0) throw naoEncontrado(ctx);
 

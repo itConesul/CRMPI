@@ -22,6 +22,8 @@ export interface ChannelSession {
   daily_message_limit: number;
   is_warmup_complete: boolean | null;
   created_at: string;
+  /** Departamento do número (spec 263 / #135). `null` = sem departamento; vale só para conversas novas. */
+  department_id?: string | null;
   /** Andamento da importação do histórico do aparelho. Ausente em sessão anterior ao recurso. */
   historico?: HistoricoDaSessao | null;
 }
