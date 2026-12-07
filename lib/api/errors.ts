@@ -44,6 +44,7 @@ export const ApiErrorCodes = {
   department_name_taken: "department_name_taken",
   // Spec 263 / PR2: setor ligado a um número (WhatsApp) não se apaga; desligue o número do setor antes.
   department_has_channels: "department_has_channels",
+  department_has_pipelines: "department_has_pipelines",
 
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //

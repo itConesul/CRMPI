@@ -301,6 +301,8 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(db.escritas.map((e) => e.tipo)).toEqual(["update"]);
     expect(db.escritas[0]?.patch).toMatchObject({ status: "STOPPED" });
     expect(db.escritas[0]?.patch?.archived_at).toEqual(expect.any(String));
+    // arquivar solta o número do setor, senão a FK passa a barrar a exclusão do setor sem saída
+    expect(db.escritas[0]?.patch).toHaveProperty("department_id", null);
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "channel.archived" }));
   });
 
