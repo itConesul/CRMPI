@@ -188,6 +188,7 @@ export const AUDIT_ACTIONS = [
   "channel.connected",
   "channel.ai_access_updated",
   "channel.department_updated",
+  "channel.entry_funnel_updated",
   "channel.reconnected",
   // Duas ações distintas de propósito: `deleted` apagou a linha (canal virgem),
   // `archived` só a escondeu porque conversas/mensagens ainda a referenciam.

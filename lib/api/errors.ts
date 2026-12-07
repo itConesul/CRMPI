@@ -51,6 +51,9 @@ export const ApiErrorCodes = {
   contact_exists_out_of_scope: "contact_exists_out_of_scope",
   contact_already_exists: "contact_already_exists",
 
+  // 409 — funil que é a ENTRADA de um número (spec 263, PR6): não se arquiva nem se apaga enquanto algum número o usar.
+  pipeline_is_entry_of_channel: "pipeline_is_entry_of_channel",
+
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //
   // A assinatura é `code: ApiErrorCode | (string & {})`, e o segundo ramo aceita

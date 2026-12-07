@@ -84,10 +84,10 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 ### PR6 — Entrada do número e do agente
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 6.1 | Migration: colunas e FKs compostas; teste que a FK recusa funil de outro departamento | RF-10 | [ ] |
-| 6.2 | `nascimento-do-lead`: resolução número → `is_default` → aviso; teste do CA-7 | RF-10, RF-11 | [ ] |
-| 6.3 | 409 ao arquivar funil de entrada; aviso `entry_funnel_invalid` | RF-17 | [ ] |
-| 6.4 | Tela de canais (funil e etapa de entrada) e aviso na publicação do agente | RF-16 | [ ] |
+| 6.1 | Migration: colunas e FKs compostas; teste que a FK recusa funil de outro departamento | RF-10 | [x] (PR6: migration 0264 + `entrada-do-numero.test.ts`) |
+| 6.2 | `nascimento-do-lead`: resolução número → `is_default` → aviso; teste do CA-7 | RF-10, RF-11 | [x] (PR6: `funilDeEntrada` com a entrada do número; `funil-de-entrada.test.ts`) |
+| 6.3 | 409 ao arquivar funil de entrada; aviso `entry_funnel_invalid` | RF-17 | [x] 409 `pipeline_is_entry_of_channel` (PR6). **Pendente**: o item `entry_funnel_invalid` na Central (hoje só `logger.warn` e o lead cai no padrão) |
+| 6.4 | Tela de canais (funil e etapa de entrada) e aviso na publicação do agente | RF-16 | [x] seletor de funil na tela de Conexões (PR6; a etapa é a primeira aberta, escolha de etapa só pela API). **Pendente**: aviso na publicação do agente |
 
 ### PR7 — Passagem A→B
 | # | Tarefa | Cobre | Feito |

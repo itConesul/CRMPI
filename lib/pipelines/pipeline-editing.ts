@@ -42,6 +42,8 @@ export interface DependenciasDoFunil {
   fontesDeWebhook: string[];
   /** Nomes das automações ATIVAS que mandam card para este funil. */
   regrasAtivas: string[];
+  /** Spec 263 (PR6): nomes dos números cujo FUNIL DE ENTRADA é este. Ausente = nenhum. */
+  numerosDeEntrada?: string[];
 }
 
 export type Resultado = { ok: true } | { ok: false; erro: string };

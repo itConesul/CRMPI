@@ -3018,6 +3018,8 @@ export type Database = {
         Row: {
           archived_at: string | null
           department_id: string | null
+          entry_pipeline_id: string | null
+          entry_stage_id: string | null
           consecutive_health_fails: number
           created_at: string
           created_by: string | null
@@ -3048,6 +3050,8 @@ export type Database = {
         }
         Insert: {
           department_id?: string | null
+          entry_pipeline_id?: string | null
+          entry_stage_id?: string | null
           archived_at?: string | null
           consecutive_health_fails?: number
           created_at?: string
@@ -3079,6 +3083,8 @@ export type Database = {
         }
         Update: {
           department_id?: string | null
+          entry_pipeline_id?: string | null
+          entry_stage_id?: string | null
           archived_at?: string | null
           consecutive_health_fails?: number
           created_at?: string
