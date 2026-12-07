@@ -8,10 +8,12 @@
 | 2026-12-07 | Q-3: listar modelos para `agent` entra nesta spec? (não estava no plano) | Sim (RF-03) | cMoreiraSul |
 | 2026-12-07 | Q-4: variável que não é texto fica de fora? | Não: entra, com um campo por variável | cMoreiraSul |
 | 2026-12-07 | Q-5: variável sem valor bloqueia o envio? | Sim (RF-07) | cMoreiraSul |
+| 2026-12-07 | Q-1, revista após o review: a IA fica fora da recusa? | Não. A recusa vale para qualquer ator, com tratamento nos caminhos automáticos (substitui a parte "a IA mantém a trava própria") | cMoreiraSul |
 
 ## Comentários de review
 | Data | Revisor | Comentário | Resolução |
 |---|---|---|---|
+| 2026-12-07 | Sciuba | `aviso-ao-lead.ts` e `finalize.ts` enviam como `ai_agent` sem conferir a janela: incluir na recusa ou declarar fora | Incluídos (RF-05, RF-06, CA-18, CA-19). O motor entrou junto (CA-20), para não repetir o envio recusado |
 
 ## Aprovação
 - [ ] **Aprovada por:** ______ em ______ — implementação liberada

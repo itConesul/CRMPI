@@ -22,6 +22,9 @@ Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, dep
 | RF-07 | CA-15 | unitário | - | - | - | pendente |
 | RF-06 | CA-16 | unitário | - | - | - | pendente |
 | RF-06 | CA-17 | unitário | - | - | - | pendente |
+| RF-06 | CA-18 | unitário | - | - | - | pendente |
+| RF-06 | CA-19 | unitário | - | - | - | pendente |
+| RF-06 | CA-20 | unitário | - | - | - | pendente |
 
 ## Prova pela tela
 CA-06 e CA-13 em ambiente fresco estilo VPS, com evidência em `.superpowers/evidence/`.
