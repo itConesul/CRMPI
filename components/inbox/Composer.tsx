@@ -24,7 +24,7 @@ import {
   resolverMencao,
   teclaNoMenu,
 } from "@/components/inbox/composer/MentionMenu";
-import { resolveSlash, TemplateMenu } from "@/components/inbox/composer/TemplateMenu";
+import { resolveSlash, TemplateMenu, filtrarRespostas } from "@/components/inbox/composer/TemplateMenu";
 import { useExpedienteBarra } from "@/hooks/expediente/useExpediente";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useCreateNote } from "@/hooks/inbox/useCreateNote";
@@ -33,7 +33,7 @@ import { X } from "lucide-react";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { useUploadMedia } from "@/hooks/inbox/useUploadMedia";
 import { imagemDoClipboard } from "@/lib/inbox/clipboard-image";
-import { interpolateTemplate } from "@/lib/inbox/template-vars";
+import { interpolateTemplate, variaveisPorPreencher } from "@/lib/inbox/template-vars";
 import { tokenDeMencao, type MembroMencionavel } from "@/lib/notifications/mentions";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +67,8 @@ interface Props {
   onCancelarResposta?: () => void;
   /** Nome do contato da conversa, para interpolar {{nome}}/{{primeiro_nome}} do template escolhido. */
   contactName?: string | null;
+  /** Nome completo de quem atende, para {{nome_atendente}}. Vem de fora pelo mesmo motivo de `autorId`. */
+  attendantName?: string | null;
   /** Contato da conversa — excluído do seletor de cartão compartilhado. */
   currentContactId?: string | null;
   /**
@@ -84,6 +86,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     blockedReason,
     janelaFechada,
     contactName,
+    attendantName,
     currentContactId,
     autorId,
     respondendo,
@@ -108,6 +111,10 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const templates = useMessageTemplates();
   const slash = resolveSlash(text);
   const menuOpen = mode === "reply" && slash.open && !menuDismissed;
+  const [respostaAtiva, setRespostaAtiva] = useState(0);
+  const respostasFiltradas = menuOpen ? filtrarRespostas(templates.data ?? [], slash.query) : [];
+  // Só a resposta ao cliente é vigiada: a nota interna nunca sai do time (#71, RF-07).
+  const porPreencher = mode === "reply" ? variaveisPorPreencher(text) : [];
 
   // Autocomplete de `@` (#69): só em nota interna, e a busca de membros só liga nela (RF-1).
   // `cursor` é rastreado porque a menção pode estar no meio do texto, não só no fim.
@@ -148,6 +155,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   function handleSubmit() {
     const body = text.trim();
     if (!body || (mode === "note" ? isDisabled : respostaBarrada)) return;
+    if (porPreencher.length > 0) return; // o aviso na tela já diz qual
 
     setText("");
     requestAnimationFrame(() => autoresize());
@@ -184,7 +192,10 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   }
 
   function applyTemplate(t: MessageTemplate) {
-    const filled = interpolateTemplate(t.body, { name: contactName ?? null });
+    const filled = interpolateTemplate(t.body, {
+      name: contactName ?? null,
+      attendantName: attendantName ?? null,
+    });
     setText(filled);
     setMenuDismissed(true);
     const ta = taRef.current;
@@ -259,13 +270,26 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         return;
       }
     }
-    if (e.key === "Escape" && menuOpen) {
-      setMenuDismissed(true);
-      return;
+    if (menuOpen) {
+      // Mesmo teclado do menu de `@`. Shift+Enter segue quebrando linha.
+      const acao = teclaNoMenu(
+        e.key === "Enter" && e.shiftKey ? "" : e.key,
+        respostaAtiva,
+        respostasFiltradas.length,
+      );
+      if (acao.tipo !== "ignorar") {
+        e.preventDefault(); // nem envia o `/consulta` como mensagem
+        if (acao.tipo === "mover") setRespostaAtiva(acao.ativo);
+        if (acao.tipo === "fechar") setMenuDismissed(true);
+        if (acao.tipo === "selecionar") {
+          const escolhida = respostasFiltradas[acao.indice];
+          if (escolhida) applyTemplate(escolhida);
+        }
+        return;
+      }
     }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (menuOpen) return; // deixa o Enter pro menu; não envia /query como mensagem
       handleSubmit();
     }
   }
@@ -309,6 +333,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           templates={templates.data ?? []}
           onPick={applyTemplate}
           onClose={() => setMenuDismissed(true)}
+          ativo={respostaAtiva}
+          onAtivo={setRespostaAtiva}
         />
         {mode === "note" && (
           <MentionMenu
@@ -377,6 +403,11 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             </button>
           </div>
         )}
+        {porPreencher.length > 0 && (
+          <p role="alert" className="mb-1 text-xs text-warning-fg">
+            {t("Preencha antes de enviar:")} <strong>{porPreencher.join(", ")}</strong>
+          </p>
+        )}
         <div className="flex items-end gap-2">
           {mode === "reply" && (
             <AttachMenu
@@ -414,6 +445,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               setText(valor);
               setCursor(pos);
               setMencaoAtivo(0); // a lista mudou de consulta: o destaque volta ao primeiro
+              setRespostaAtiva(0);
               if (!resolveSlash(valor).open) setMenuDismissed(false);
               // Esc dispensa ESTA menção; só um @ novo, depois de ela fechar, reabre a lista.
               if (!resolverMencao(valor, pos).aberto) setMencaoDispensada(false);
