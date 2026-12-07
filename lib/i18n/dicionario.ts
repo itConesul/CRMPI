@@ -4497,6 +4497,7 @@ export const DICIONARIO: Traducoes = {
   "Sugerir resposta": { es: "Sugerir respuesta" },
   Emoji: { es: "Emoji" },
   "Templates de script": { es: "Plantillas de guion" },
+  "Preencha antes de enviar:": { es: "Completa antes de enviar:" },
   "Mencionar membro": { es: "Mencionar miembro" },
   "Nenhum membro encontrado": { es: "Ningún miembro encontrado" },
   "Membro sem nome": { es: "Miembro sin nombre" },
