@@ -26536,3 +26536,46 @@ begin
     execute format('create policy support_write_delete on public.%I as restrictive for delete to authenticated using (public.fn_support_write_allowed(organization_id))', t);
   end loop;
 end $rls$;
+
+-- ---- criar funil com o interruptor ligado: a regra lê o departamento da própria linha (migration 0262, revisão do #272) ----
+-- Mesma regra, com o departamento da PRÓPRIA linha em vez de reler `crm_pipelines` pelo id (revisão do #272, item 1): a função
+-- é `stable` e não enxerga a linha que o comando em curso acabou de inserir; então, no INSERT … RETURNING, o ramo do gerente
+-- caía no `coalesce(..., false)` e a criação do funil era recusada com o interruptor ligado. Só a policy de SELECT de
+-- `crm_pipelines` usa esta; as tabelas filhas seguem com a de dois argumentos (o funil já existe quando elas escrevem).
+create or replace function public.fn_can_view_pipeline(p_org uuid, p_pipeline uuid, p_department uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when public.fn_is_platform_admin() then true
+    else coalesce((
+      select case
+        when eu.papel is null then false
+        when not public.fn_unit_access_on(p_org) then true
+        when eu.papel = 'admin' then true
+        when eu.papel = 'manager' then
+          coalesce((
+            select d.unit_id is null
+                   or exists (select 1 from public.manager_units mu
+                               where mu.organization_id = p_org and mu.unit_id = d.unit_id and mu.user_id = auth.uid())
+              from public.departments d
+             where d.id = p_department and d.organization_id = p_org
+          ), true)
+        else exists (select 1 from public.user_pipeline_access a
+                      where a.organization_id = p_org and a.pipeline_id = p_pipeline and a.user_id = auth.uid())
+      end
+      from (select public.fn_user_role_in_org(p_org) as papel offset 0) eu
+    ), false)
+  end;
+$$;
+revoke all on function public.fn_can_view_pipeline(uuid, uuid, uuid) from public, anon;
+grant execute on function public.fn_can_view_pipeline(uuid, uuid, uuid) to authenticated, service_role;
+
+-- A policy de SELECT do funil passa a usar a função de três argumentos. Fica AQUI, no fim do apêndice, e não no bloco da
+-- 0262 acima: ela lê `crm_pipelines.department_id`, que só existe depois do bloco da 0261 (e uma policy, ao contrário do
+-- corpo de função, tem as colunas conferidas na criação). No `update.sh` a versão de dois argumentos do bloco acima vale
+-- por alguns instantes até esta a substituir.
+drop policy if exists "crm_pipelines_select" on public.crm_pipelines;
+create policy "crm_pipelines_select" on public.crm_pipelines
+  for select using (
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, id, department_id))
+  );

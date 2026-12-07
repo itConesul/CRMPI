@@ -1,0 +1,90 @@
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { lastLine, sql } from "./gov-helpers";
+
+/**
+ * CRIAR FUNIL COM O INTERRUPTOR DE UNIDADE LIGADO (revisão do #272, item 1).
+ *
+ * `POST /api/v1/pipelines` faz `insert(...).select("id")`, isto é, INSERT … RETURNING. O RETURNING confere a linha NOVA
+ * contra a policy de SELECT, e `crm_pipelines_select` chamava `fn_can_view_pipeline(org, id)`, que é `stable` e RELÊ
+ * `crm_pipelines` pelo `id`: a função não enxerga a linha inserida pelo próprio comando, o ramo do gerente cai no
+ * `coalesce(..., false)` e o insert é recusado. Com o interruptor DESLIGADO o ramo nem roda, por isso só aparece LIGADO.
+ *
+ * Roda no Postgres descartável do `baseline.sql`. Namespace `0262dddd`.
+ */
+const ORG = "0262dddd-0000-4000-8000-000000000001";
+const ADMIN = "0262dddd-1111-4000-8000-000000000001";
+const GERENTE = "0262dddd-1111-4000-8000-000000000002";
+const UNIT_DELE = "0262dddd-6666-4000-8000-000000000001";
+const UNIT_OUTRA = "0262dddd-6666-4000-8000-000000000002";
+const DEPT_DELE = "0262dddd-4444-4000-8000-000000000001";
+const DEPT_OUTRA = "0262dddd-4444-4000-8000-000000000002";
+
+/**
+ * O helper `writeCountAs` do repositório acrescenta `returning 1`, que NÃO exige SELECT em coluna nenhuma e por isso não
+ * dispara a policy de SELECT contra a linha nova. A rota faz `returning id`: é isso que se reproduz aqui.
+ */
+function inserirComoRetornandoId(userId: string, dml: string): number {
+  try {
+    const out = sql(`
+      set role authenticated;
+      select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
+      with w as (${dml} returning id) select count(*) from w;
+    `);
+    return Number(lastLine(out));
+  } catch (err) {
+    const stderr = (err as { stderr?: Buffer | string }).stderr ?? "";
+    if (String(stderr).includes("row-level security")) return 0;
+    throw err;
+  }
+}
+
+let n = 0;
+const criar = (quem: string, department: string | null) => {
+  n += 1;
+  return inserirComoRetornandoId(
+    quem,
+    `insert into public.crm_pipelines (organization_id, name, slug, department_id)
+     values ('${ORG}', 'Funil ${n}', 'funil-0262d-${n}', ${department ? `'${department}'` : "null"})`,
+  );
+};
+
+beforeAll(() => {
+  sql(`
+    insert into auth.users (id, email) values
+      ('${ADMIN}', 'cf-admin@invariant.test'), ('${GERENTE}', 'cf-gerente@invariant.test') on conflict do nothing;
+    insert into public.organizations (id, slug, legal_name, display_name, settings) values
+      ('${ORG}', 'cf-inv', 'CF Inv', 'CF Inv', '{"unit_access": {"enabled": true}}'::jsonb) on conflict do nothing;
+    update public.organizations set settings = jsonb_set(coalesce(settings,'{}'::jsonb), '{unit_access}', '{"enabled": true}'::jsonb) where id = '${ORG}';
+    insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
+      ('${ADMIN}', '${ORG}', 'admin', now()), ('${GERENTE}', '${ORG}', 'manager', now()) on conflict do nothing;
+    insert into public.organization_units (id, organization_id, name) values
+      ('${UNIT_DELE}', '${ORG}', 'Dele'), ('${UNIT_OUTRA}', '${ORG}', 'Outra') on conflict do nothing;
+    insert into public.departments (id, organization_id, name, unit_id) values
+      ('${DEPT_DELE}', '${ORG}', 'Comercial', '${UNIT_DELE}'), ('${DEPT_OUTRA}', '${ORG}', 'Suporte', '${UNIT_OUTRA}') on conflict do nothing;
+    insert into public.manager_units (organization_id, unit_id, user_id, granted_by)
+      values ('${ORG}', '${UNIT_DELE}', '${GERENTE}', '${ADMIN}') on conflict do nothing;
+  `);
+});
+
+describe("criar funil com o interruptor LIGADO (INSERT … RETURNING)", () => {
+  it("o interruptor está mesmo ligado neste banco", () => {
+    expect(sql(`select public.fn_unit_access_on('${ORG}');`)).toMatch(/\bt\b/);
+  });
+
+  it("gerente cria funil SEM departamento", () => {
+    expect(criar(GERENTE, null)).toBe(1);
+  });
+
+  it("gerente cria funil no departamento de uma unidade que é dele", () => {
+    expect(criar(GERENTE, DEPT_DELE)).toBe(1);
+  });
+
+  it("gerente NÃO cria funil em departamento de unidade que não é dele (a regra de visibilidade segue valendo)", () => {
+    expect(criar(GERENTE, DEPT_OUTRA)).toBe(0);
+  });
+
+  it("admin cria em qualquer departamento", () => {
+    expect(criar(ADMIN, DEPT_OUTRA)).toBe(1);
+  });
+});
