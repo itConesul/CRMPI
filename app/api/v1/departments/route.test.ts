@@ -33,6 +33,7 @@ let erroDoUpdate: { code: string; message: string } | null = null;
 let erroDoDelete: { code: string; message: string } | null = null;
 /** Se definido, só as PRIMEIRAS N tentativas de `delete` falham (o resto passa): a conversa que saiu no meio. */
 let erroDoDeleteVezes: number | null = null;
+let erroDoDeleteNaRepeticao: { code: string; message: string } | null = null;
 let erroDaLista: { code: string; message: string } | null = null;
 let erroDaChave: { code: string; message: string } | null = null;
 let setorExiste = true;
@@ -77,6 +78,7 @@ function clienteFalso() {
         if (consulta.operacao === "update" && erroDoUpdate) return { data: null, error: erroDoUpdate };
         if (consulta.operacao === "delete" && erroDoDelete) {
           const tentativas = consultas.filter((c) => c.tabela === "departments" && c.operacao === "delete").length;
+          if (tentativas > 1 && erroDoDeleteNaRepeticao) return { data: null, error: erroDoDeleteNaRepeticao };
           if (erroDoDeleteVezes === null || tentativas <= erroDoDeleteVezes) return { data: null, error: erroDoDelete };
         }
         if (tabela === "departments") {
@@ -170,6 +172,7 @@ beforeEach(() => {
   linhasDaLista = 1;
   leiturasDaChave = [];
   erroDoDeleteVezes = null;
+  erroDoDeleteNaRepeticao = null;
   erroDaLista = null;
   erroDaChave = null;
   vi.mocked(logger.error).mockClear();
@@ -509,6 +512,25 @@ describe("DELETE /departments/[id]", () => {
     const { DELETE } = await import("./[id]/route");
     const r = await DELETE(req(`/api/v1/departments/${SETOR}`, { method: "DELETE" }), ctxId());
     expect(r.status).toBe(500);
+    expect(auditadas).toHaveLength(0);
+  });
+
+  it("a repetição do delete é recusada pela FK do NÚMERO: 409 department_has_channels, não 500", async () => {
+    erroDoDelete = { code: "23503", message: 'violates foreign key constraint "conversations_department_fk"' };
+    erroDoDeleteNaRepeticao = { code: "23503", message: 'violates foreign key constraint "channel_sessions_department_fk"' };
+    conversasDepoisDoErro = 0;
+    const { DELETE } = await import("./[id]/route");
+    const r = await DELETE(req(`/api/v1/departments/${SETOR}`, { method: "DELETE" }), ctxId());
+    expect(r.status).toBe(409);
+    expect(auditadas).toHaveLength(0);
+  });
+
+  it("funil ligado ao setor: a FK recusa e a resposta é 409 department_has_pipelines, não 500", async () => {
+    erroDoDelete = { code: "23503", message: 'violates foreign key constraint "crm_pipelines_department_fk"' };
+    const { DELETE } = await import("./[id]/route");
+    const r = await DELETE(req(`/api/v1/departments/${SETOR}`, { method: "DELETE" }), ctxId());
+    expect(r.status).toBe(409);
+    expect((await corpoDe(r)).error?.code).toBe("department_has_pipelines");
     expect(auditadas).toHaveLength(0);
   });
 

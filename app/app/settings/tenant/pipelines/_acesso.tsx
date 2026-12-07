@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -23,6 +23,8 @@ export function PipelineAcessoSection({ pipelineId, departmentId, podeEditar }: 
   const t = useT();
   const qc = useQueryClient();
   const [setor, setSetor] = useState<string>(departmentId ?? "");
+  // O último valor que o servidor aceitou: se salvar falhar, o seletor volta a ele em vez de mostrar o que não foi gravado.
+  const [setorGravado, setSetorGravado] = useState<string>(departmentId ?? "");
   const setores = useQuery({
     queryKey: ["acesso", "setores"],
     queryFn: async () => (await apiClient.get<{ data: Array<{ id: string; name: string }> }>("/api/v1/departments")).data,
@@ -32,17 +34,27 @@ export function PipelineAcessoSection({ pipelineId, departmentId, podeEditar }: 
     queryKey: ["acesso", "funil", pipelineId],
     queryFn: async () => (await apiClient.get<{ data: { user_ids: string[] } }>(`/api/v1/pipelines/${pipelineId}/access`)).data.user_ids,
   });
-  const [marcados, setMarcados] = useState<string[] | null>(null);
-  useEffect(() => { if (acesso.data && marcados === null) setMarcados(acesso.data); }, [acesso.data, marcados]);
+  // `edicao` só existe enquanto a pessoa mexe nas caixas; fora disso valem os dados do servidor, que acompanham o refetch
+  // (o diálogo do membro invalida a mesma chave). Preencher uma vez e ignorar o refetch deixava "Salvar" desfazer o que
+  // foi mudado na outra tela.
+  const [edicao, setEdicao] = useState<string[] | null>(null);
+  const marcados: string[] | null = edicao ?? acesso.data ?? null;
 
   const salvarSetor = useMutation({
     mutationFn: (id: string) => apiClient.put(`/api/v1/pipelines/${pipelineId}/department`, { department_id: id === "" ? null : id }),
-    onSuccess: () => toast.success(t("Departamento do funil atualizado.")),
-    onError: showApiError,
+    onSuccess: (_d, id) => {
+      setSetorGravado(id);
+      toast.success(t("Departamento do funil atualizado."));
+    },
+    onError: (e) => {
+      setSetor(setorGravado);
+      showApiError(e);
+    },
   });
   const salvarAcesso = useMutation({
     mutationFn: () => apiClient.put(`/api/v1/pipelines/${pipelineId}/access`, { user_ids: marcados ?? [] }),
     onSuccess: () => {
+      setEdicao(null);
       void qc.invalidateQueries({ queryKey: ["acesso", "funil", pipelineId] });
       toast.success(t("Acesso ao funil atualizado."));
     },
@@ -80,7 +92,10 @@ export function PipelineAcessoSection({ pipelineId, departmentId, podeEditar }: 
               type="checkbox"
               checked={(marcados ?? []).includes(m.user_id)}
               disabled={!podeEditar || marcados === null}
-              onChange={() => setMarcados((l) => ((l ?? []).includes(m.user_id) ? (l ?? []).filter((x) => x !== m.user_id) : [...(l ?? []), m.user_id]))}
+              onChange={() => setEdicao((l) => {
+                const base = l ?? acesso.data ?? [];
+                return base.includes(m.user_id) ? base.filter((x) => x !== m.user_id) : [...base, m.user_id];
+              })}
             />
             {nome(m)}
           </label>
