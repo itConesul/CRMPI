@@ -66,7 +66,7 @@ test.describe("departamento do número", () => {
         waha_session_name: `setor-e2e-${randomUUID()}`,
         display_name: CANAL,
         status: "STOPPED",
-        webhook_secret_encrypted: "\x00",
+        webhook_secret_encrypted: "\\x00",
       })
       .select("id")
       .single();
