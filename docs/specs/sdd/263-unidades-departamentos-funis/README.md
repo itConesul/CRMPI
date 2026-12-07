@@ -2,7 +2,7 @@
 
 **Issue:** ainda não aberta. O número `263` é reservado na pasta (a última issue do repo é a #262). Abrir a issue e, se o número for outro, renomear a pasta.
 **Origem:** decisões do dono do produto em 2026-12-07 (texto integral em [`05-revisao.md`](05-revisao.md)). Estende a #67 (departamentos) e absorve a #135 (número pertence a um departamento).
-**Estado:** `em-revisao` — **aguardando aprovação do dono**
+**Estado:** `aprovada` (2026-12-07) — implementação liberada, PR a PR
 **Autor:** Sciuba (com Claude)
 **Medido em:** `7e194be6d` (develop). Leitura de código e do `baseline.sql`. Nada foi executado.
 

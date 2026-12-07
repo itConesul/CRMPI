@@ -198,7 +198,7 @@ Notas de leitura:
 | `GET/PUT /api/v1/pipelines/{id}/access` | `admin` | `{ user_ids: uuid[] }` | `PUT` substitui o conjunto, atômico. Só usuários da organização. Audit com antes e depois. |
 | `GET/PUT /api/v1/users/{id}/units` | `admin` | `{ unit_ids: uuid[] }` | Só para papel `manager`. |
 | `PATCH /api/v1/channels/{id}` | `admin` | `+ department_id`, `entry_pipeline_id`, `entry_stage_id` | Valida coerência e responde 422 legível antes de o banco recusar. |
-| `POST /api/v1/automation-rules` | `manager`+ com alcance de A e B | `trigger_event ∈ {lead.won, lead.lost, lead.assigned}`; ação `handoff_to_pipeline { pipeline_id, stage_id, on_owner, on_open_target: "skip"|"link"|"create" }` | Valida ciclo (§6). |
+| `POST /api/v1/automation-rules` | `manager`+ com alcance de A e B | `trigger_event ∈ {lead.won, lead.lost, lead.assigned}`; ação `handoff_to_pipeline { pipeline_id, stage_id, on_owner: "none"|"keep"|"fixed", owner_user_id? }` | Valida ciclo (§6). |
 | `GET /api/v1/contacts?document=` | `agent`+ | — | Ver §4.1. |
 | `PATCH /api/v1/organization/unit-access` | `admin` | `{ enabled }` | Ligar exige `department_isolation` ligado e a pré-visualização (§7). Audit. |
 
@@ -214,11 +214,11 @@ Todas com Zod, `ok()/fail()`, `organization_id` do ator, nunca do corpo.
 4. Grava `handoff_created` na timeline dos DOIS cards (A: "passou para <funil B>"; B: "veio do funil A").
 Como é uma transação, não existe card sem vínculo.
 
-**Idempotência:** `unique (organization_id, rule_id, source_lead_id)`. A segunda entrega do mesmo evento (retry do `event_log`) bate em `23505` e vira sucesso `already_done`. `on_open_target`: se o contato já tem card ABERTO em B → `skip` (padrão; registra no log do motor), `link` (só grava o vínculo com o card existente) ou `create`.
+**Idempotência:** `unique (organization_id, rule_id, source_lead_id)`. A segunda entrega do mesmo evento (retry do `event_log`) bate em `23505` e vira sucesso `already_done`. **Decisão do dono (Q-11a):** se o contato já tem card aberto em B, **cria outro mesmo assim** — cada negócio é independente; não existe opção `skip`/`link`. O novo card nasce ligado ao de origem por `crm_lead_handoffs`. Dono do novo card (Q-11b): `none` (padrão), `keep` ou `fixed`.
 
 **Anti-laço, em duas camadas:**
 1. **Ao salvar:** o grafo de regras de handoff (origem → destino, por funil) é checado; ciclo (`A→B→A`, `A→B→C→A`) é recusado com 422 `handoff_cycle`.
-2. **Em execução:** o motor já pula evento com `caused_by_rule` (profundidade 1): o `lead.created` do card de B, criado pela regra, NÃO dispara regras de B. Consequência declarada: **não há cadeia A→B→C automática** sem decisão do dono (Q-10). Como defesa extra, a ação recusa quando a cadeia em `crm_lead_handoffs` já tem 5 saltos.
+2. **Em execução (decisão do dono, Q-10):** a cadeia A→B→C é **permitida**; cada salto é uma regra própria disparada por um ganho novo (de pessoa ou da IA no card de B). A guarda é: (a) ciclo recusado ao salvar; (b) idempotência por (regra, card de origem) em `crm_lead_handoffs`; (c) um evento de ganho dispara no máximo uma vez cada regra; (d) defesa extra: a ação recusa quando a cadeia já tem 5 saltos. O disjuntor de rajada do PR0 é por negócio e não impede a cadeia.
 
 **Autorização:** a ação roda como ator de sistema (`webhook_source`) e cruza unidades de propósito (D10). Quem **configura** a regra precisa ser `manager` com alcance de A **e** de B, ou `admin`; senão um gerente da Conesul injetaria cards na Montanes. O card em B nasce visível pelas regras de B (funil, acesso), não pelas de A.
 

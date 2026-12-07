@@ -63,7 +63,7 @@ O PRD-01 deixou `user_pipeline_access` fora do MVP "até um cliente real pedir" 
 | CA-6 | Mensagem que chega num número ligado ao departamento X cria a conversa com `department_id = X`. Quem não é de X não a vê. | RF-9 |
 | CA-7 | O número só aceita como funil de entrada um funil do mesmo departamento (o banco recusa o resto). O lead de uma conversa nascida nesse número cai no funil/etapa de entrada. | RF-10, RF-11 |
 | CA-8 | Marcar o card de A como ganho cria exatamente UM card em B, no mesmo contato, na etapa configurada, com vínculo em `crm_lead_handoffs`. O card de A segue `won`. Reentregar o mesmo evento não cria o segundo. | RF-12, RF-13 |
-| CA-9 | Regra A→B→A é recusada ao salvar. Card criado por handoff não dispara outro handoff encadeado sem a regra declará-lo (profundidade 1). | RF-13 |
+| CA-9 | Regra A→B→A é recusada ao salvar. A cadeia A→B→C é permitida (Q-10): cada salto é uma regra própria, disparada por um ganho novo; o sistema recusa regra que feche ciclo e nunca dispara dois saltos no mesmo evento. | RF-13 |
 | CA-10 | Com `unit_access` desligado e dados antigos, nenhuma tela, rota ou política muda de resultado (suíte existente verde, sem alteração). | RF-14, RF-15 |
 | CA-11 | Retirar o acesso de um atendente a um funil com cards atribuídos a ele gera aviso na Central do gerente com a contagem; os cards não mudam de dono. | RF-17 |
 | CA-12 | Apagar/arquivar o funil de entrada de um número é recusado (409) enquanto o número o referenciar; se acontecer por outro caminho, o lead cai no funil padrão e a Central avisa. | RF-10, RF-17 |
@@ -75,7 +75,7 @@ O PRD-01 deixou `user_pipeline_access` fora do MVP "até um cliente real pedir" 
 - Faturamento, cota ou limite por unidade.
 - Marca própria (white-label) por unidade: segue por organização (`docs/white-label.md`).
 - Reatribuir, sem ato explícito, conversas e cards existentes quando algo é ligado a um departamento (a #135 já sugere "nada muda sozinho").
-- Cadeia automática com mais de um salto sem a regra a declarar (acréscimo da spec: anti-laço de profundidade 1).
+- Cadeia que se fecha em ciclo (recusada ao salvar a regra).
 - Mudar o isolamento de **departamento** já entregue na #67 (conversas): esta spec só soma o nível unidade e o acesso por funil.
 
 ## Perguntas em aberto

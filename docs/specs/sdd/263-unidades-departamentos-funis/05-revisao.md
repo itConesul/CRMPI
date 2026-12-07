@@ -62,4 +62,4 @@ Cada uma tem recomendação, mas **só vira regra com a resposta do dono**. "Blo
 |---|---|---|---|
 
 ## Aprovação
-- [ ] **Aprovada por:** <nome> em <AAAA-MM-DD> — implementação liberada (e Q-1 a Q-12 respondidas)
+- [x] **Aprovada por:** dono do produto (Sciuba) em 2026-12-07 — "seguir com o merge e com toda a implementação"; Q-1 a Q-12 respondidas ou com a recomendação adotada
