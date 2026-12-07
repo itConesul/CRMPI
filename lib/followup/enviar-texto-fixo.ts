@@ -7,7 +7,6 @@ import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { ApiError } from "@/lib/api/types";
 import { avisarRecusaDeJanela, CODIGO_FORA_DA_JANELA, ehRecusaDeJanela } from "@/lib/messaging/recusa-de-janela";
 import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
@@ -139,22 +138,28 @@ export async function enviarTextoFixoPendente(
     } catch (err) {
       // Janela fechada não se resolve tentando de novo: encerra o job, registra o pulo e avisa (W-04).
       const conversa = parseServiceBoundary((job.payload as Record<string, unknown>).service_boundary)?.conversation_id;
+      let falha: unknown = err;
       if (conversa && ehRecusaDeJanela(err)) {
-        await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, {
-          kind: "skipped",
-          reason: CODIGO_FORA_DA_JANELA,
-        }, undefined, job.id, jobClaim);
-        await settle(job.organization_id, job.id, jobClaim.acquired_at, true);
-        await avisarRecusaDeJanela(admin, {
-          organizationId: job.organization_id as string,
-          conversationId: conversa,
-          origem: "follow-up",
-        });
-        continue;
+        // Se o registro do pulo falhar, cai no tratamento comum abaixo: lançar daqui abandonaria os outros jobs da rodada.
+        try {
+          await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, {
+            kind: "skipped",
+            reason: CODIGO_FORA_DA_JANELA,
+          }, undefined, job.id, jobClaim);
+          await settle(job.organization_id, job.id, jobClaim.acquired_at, true);
+          await avisarRecusaDeJanela(admin, {
+            organizationId: job.organization_id as string,
+            conversationId: conversa,
+            origem: "follow-up",
+          });
+          continue;
+        } catch (erroDoRegistro) {
+          falha = erroDoRegistro;
+        }
       }
-      const message = err instanceof ApiError ? err.message : err instanceof Error ? err.message : String(err);
+      const message = falha instanceof Error ? falha.message : String(falha);
       logger.warn("[dev.pipeline] envio inline falhou", { error: message });
-      await settle(job.organization_id,job.id,jobClaim.acquired_at,err instanceof StaleServiceBoundaryError,message,err instanceof AgendaDeferredError?err:undefined);
+      await settle(job.organization_id,job.id,jobClaim.acquired_at,falha instanceof StaleServiceBoundaryError,message,falha instanceof AgendaDeferredError?falha:undefined);
     }
   }
   return enviados;

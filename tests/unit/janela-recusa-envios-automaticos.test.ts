@@ -165,6 +165,12 @@ describe("follow-up de envio imediato recusado pela janela", () => {
     );
     expect(avisos).toEqual([avisoDaConversa()]);
   });
+
+  it("CA-17: falha ao registrar o pulo não derruba a rodada, e o job volta para a fila", async () => {
+    completeTurnForEnrollment.mockRejectedValueOnce(new Error("banco fora do ar"));
+    await expect(enviarTextoFixoPendente(banco())).resolves.toBe(0);
+    expect(desfechosDoJob).toEqual(["volta_para_a_fila"]);
+  });
 });
 
 describe("envios do automático recusados pela janela", () => {
