@@ -10,8 +10,18 @@ export const departmentCreateSchema = z.object({
 });
 export type DepartmentCreate = z.output<typeof departmentCreateSchema>;
 
-/** Só o nome é editável: o setor não tem outro campo. */
-export const departmentPatchSchema = departmentCreateSchema;
+/**
+ * O setor tem dois campos editáveis: o nome e a unidade (spec 263, PR1). `unit_id: null` tira o setor da unidade
+ * (ato explícito do admin); ausente = não mexe. Pelo menos um dos dois.
+ */
+export const departmentPatchSchema = z
+  .object({
+    name: departmentCreateSchema.shape.name.optional(),
+    unit_id: z.uuid().nullable().optional(),
+  })
+  .refine((v) => v.name !== undefined || v.unit_id !== undefined, {
+    message: "Informe name ou unit_id",
+  });
 export type DepartmentPatch = z.output<typeof departmentPatchSchema>;
 
 /**

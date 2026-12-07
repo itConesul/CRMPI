@@ -4579,6 +4579,7 @@ export type Database = {
           id: string
           name: string
           organization_id: string
+          unit_id: string | null
           updated_at: string
         }
         Insert: {
@@ -4586,6 +4587,7 @@ export type Database = {
           id?: string
           name: string
           organization_id: string
+          unit_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -4593,6 +4595,7 @@ export type Database = {
           id?: string
           name?: string
           organization_id?: string
+          unit_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -4601,6 +4604,12 @@ export type Database = {
             columns: ["organization_id"]
             referencedRelation: "organizations"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "departments_unit_fk"
+            columns: ["unit_id", "organization_id"]
+            referencedRelation: "organization_units"
+            referencedColumns: ["id", "organization_id"]
           },
         ]
       }
@@ -6427,6 +6436,37 @@ export type Database = {
             foreignKeyName: "org_memory_versions_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_units: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_units_organization_id_fkey"
+            columns: ["organization_id"]
             referencedRelation: "organizations"
             referencedColumns: ["id"]
           },

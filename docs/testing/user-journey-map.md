@@ -2004,6 +2004,8 @@ e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento q
 | J22b.1 | O admin cria um setor, define quem atende, renomeia e apaga, pela tela | spec `departamentos-tela`: **passou** no CI do PR #218 |
 | J22b.2 | O manager vê o setor e o botão de pessoas; não vê o de criar nem o de apagar | spec `departamentos-tela`: **passou** no CI do PR #218 |
 
+| J22c.1 | O admin cria uma unidade, liga um setor a ela, é impedido de apagá-la com setor dentro, e a apaga depois de tirá-lo, pela tela (spec 263, PR1) | spec `unidades-tela`: **ainda não executada** |
+| J22c.2 | O manager vê a unidade e não vê criar, renomear nem apagar | spec `unidades-tela`: **ainda não executada** |
 | J22b.3 | O admin liga o isolamento depois de ver o que muda, e desliga; o manager não vê o interruptor | spec `departamentos-tela`: **ainda não executada** |
 
 **Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.
