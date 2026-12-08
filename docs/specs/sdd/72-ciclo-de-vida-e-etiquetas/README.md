@@ -1,16 +1,16 @@
 ---
 issue: 72
-status: em-review
+status: em-implementação
 branch-spec: docs/72-ciclo-de-vida-e-etiquetas
 pr-spec: https://github.com/itConesul/CRMPI/pull/287
-branch-impl: "-"
+branch-impl: feat/72-abas-do-atendimento
 pr-impl: "-"
 ---
 
 # Ciclo de vida do atendimento e etiquetas coloridas (PRD-06, spec A)
 
 **Issue:** [#72](https://github.com/itConesul/CRMPI/issues/72)
-**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `implementando`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Medido em:** `369f093`
 
 ## Resumo
