@@ -54,8 +54,10 @@ O que a função não alcança é quem escreve `stage_id` sem passar por ela (§
   - **As três portas.** Um trigger `BEFORE INSERT OR UPDATE OF stage_id, status` em `crm_leads` (nome que ordena **depois** de
     `trg_crm_lead_close_on_stage`, mas sem depender da ordem: confere as duas condições por si) recusa, com a chave da organização ligada, toda **transição
     para ganho**: (a) `stage_id` passa a uma etapa `is_won`; (b) `status` passa a `'won'` **sem** mudar a etapa (§1, 2b); (c) o **`INSERT`** já nasce em
-    etapa de ganho ou com `status='won'` (importação, criação). Transição = `old.status is distinct from 'won'` (ou `INSERT`), então negócio **já ganho
-    não é revalidado** (RF-14) e editar um negócio ganho continua livre.
+    etapa de ganho ou com `status='won'` (importação, criação). **Quando exige selo (regra exata, revisão do #290):** só na **entrada em ganho** — `new.status = 'won'` com `old.status <> 'won'` (ou `INSERT`),
+    **ou** a etapa nova é `is_won` e a antiga não era. **Não exigem selo:** reabrir (`won → open`), perder (`→ lost`), editar um negócio **já ganho**
+    (inclusive trocá-lo para outra etapa de ganho ou mexer em valor e campos) e mudar `status` sem virar ganho. Por isso negócio já ganho não é
+    revalidado (RF-14) e as saídas de ganho nunca ficam presas pelo portão.
   - **O selo.** `lead_won_checks (organization_id, lead_id, estado_hash, checked_at, checked_by)`, gravado por `fn_lead_won_selar(lead, estado_hash_esperado)`
     depois de a função pura devolver lista vazia. Vale ~60 s e é **consumido** pela transição (uso único).
   - **Selo amarrado ao que foi validado (revisão do #290, ajuste 2).** `estado_hash` é o SHA-256 de uma forma canônica de: `value_cents`, `custom_fields`
