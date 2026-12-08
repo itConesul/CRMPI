@@ -10107,6 +10107,7 @@ alter table public.agent_inbox_items
     -- da pessoa. Entra NESTA lista, no fim, pela mesma razão das de cima (bloco único por constraint, #159).
     'company_data_review',
     'access_removed_with_cards',
+    'handoff_without_owner',
     'other'
   ));
 
@@ -25704,6 +25705,7 @@ declare
   v_exist uuid;
   v_depth int;
   v_owner uuid;
+  v_sem_acesso boolean := false;
   v_target uuid;
 begin
   select * into v_src from public.crm_leads where id = p_source and organization_id = p_org for update;
@@ -25736,6 +25738,27 @@ begin
      where m.organization_id = p_org and m.user_id = p_owner and m.revoked_at is null and m.role in ('agent', 'manager', 'admin')
   ) then raise exception 'handoff_owner_invalid' using errcode = '22023'; end if;
 
+  -- Design 263 §6 (revisão do #275): com o interruptor ligado, quem não enxerga o funil de destino não vira dono do card.
+  -- O card nasce sem dono e a gestão é avisada. Desligado, nada muda. Mesma régua de `fn_can_view_pipeline`, aplicada a
+  -- OUTRA pessoa (aquela lê `auth.uid()`, e aqui quem chama é o servidor).
+  if v_owner is not null and public.fn_unit_access_on(p_org) and not exists (
+    select 1
+      from public.user_organizations m
+      join public.crm_pipelines f on f.id = p_pipeline and f.organization_id = p_org
+      left join public.departments d on d.id = f.department_id and d.organization_id = p_org
+     where m.organization_id = p_org and m.user_id = v_owner and m.revoked_at is null
+       and (m.role = 'admin'
+            or (m.role = 'manager' and (d.unit_id is null or exists (
+                  select 1 from public.manager_units mu
+                   where mu.organization_id = p_org and mu.unit_id = d.unit_id and mu.user_id = v_owner)))
+            or (m.role in ('agent', 'viewer') and exists (
+                  select 1 from public.user_pipeline_access a
+                   where a.organization_id = p_org and a.pipeline_id = p_pipeline and a.user_id = v_owner)))
+  ) then
+    v_owner := null;
+    v_sem_acesso := true;
+  end if;
+
   insert into public.crm_leads (organization_id, pipeline_id, stage_id, contact_id, owner_user_id, title, source, tags)
   values (p_org, p_pipeline, p_stage, v_src.contact_id, v_owner, v_src.title, 'automation', '{}'::text[])
   returning id into v_target;
@@ -25746,6 +25769,15 @@ begin
   insert into public.crm_lead_activities (organization_id, lead_id, source_module, type, payload) values
     (p_org, p_source, 'automacao.handoff', 'handoff_out', jsonb_build_object('target_lead_id', v_target, 'rule_id', p_rule)),
     (p_org, v_target, 'automacao.handoff', 'handoff_in', jsonb_build_object('source_lead_id', p_source, 'rule_id', p_rule));
+
+  if v_sem_acesso then
+    insert into public.agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
+    select p_org, 'handoff_without_owner', 'warn',
+           'Um negócio passou de funil e ficou sem responsável',
+           format('O responsável escolhido não tem acesso ao funil «%s». O negócio «%s» foi criado sem responsável.', f.name, v_src.title),
+           'pipeline', f.id
+      from public.crm_pipelines f where f.id = p_pipeline and f.organization_id = p_org;
+  end if;
 
   return jsonb_build_object('target_lead_id', v_target, 'created', true);
 end $$;
@@ -26452,7 +26484,7 @@ create policy conversa_visivel_agent_inbox_items_select on public.agent_inbox_it
       or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     when agent_inbox_items.conversation_id is not null then
       exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
-    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
       or agent_inbox_items.ref_kind = 'conversation' then
       public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     else true
@@ -26465,7 +26497,7 @@ create policy conversa_visivel_agent_inbox_items_update on public.agent_inbox_it
       or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     when agent_inbox_items.conversation_id is not null then
       exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
-    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
       or agent_inbox_items.ref_kind = 'conversation' then
       public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     else true
@@ -26476,7 +26508,7 @@ create policy conversa_visivel_agent_inbox_items_update on public.agent_inbox_it
       or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     when agent_inbox_items.conversation_id is not null then
       exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
-    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
       or agent_inbox_items.ref_kind = 'conversation' then
       public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     else true
@@ -26489,7 +26521,7 @@ create policy conversa_visivel_agent_inbox_items_delete on public.agent_inbox_it
       or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     when agent_inbox_items.conversation_id is not null then
       exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
-    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
       or agent_inbox_items.ref_kind = 'conversation' then
       public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     else true

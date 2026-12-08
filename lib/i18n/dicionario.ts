@@ -8449,6 +8449,8 @@ export const DICIONARIO: Traducoes = {
   "Não foi possível verificar o alcance do destino.": { es: "No fue posible verificar el alcance del destino." },
   "Só o administrador cria funis enquanto o acesso por unidade está ligado.": { es: "Solo el administrador crea embudos mientras el acceso por unidad está activado." },
   "Abrir o funil": { es: "Abrir el embudo" },
+  "Um negócio passou de funil e ficou sem responsável": { es: "Un negocio cambió de embudo y quedó sin responsable" },
+  "Atribua um responsável com acesso ao funil de destino, ou libere o acesso à pessoa.": { es: "Asigna un responsable con acceso al embudo de destino o dale acceso a la persona." },
   "Um atendente perdeu o acesso a um funil em que tinha negócios abertos": { es: "Un agente perdió el acceso a un embudo en el que tenía negocios abiertos" },
   "Reatribua os negócios abertos desse atendente no funil ou devolva o acesso a ele.": { es: "Reasigna los negocios abiertos de ese agente en el embudo o devuélvele el acceso." },
   "Peça ao gestor para conferir se o nome, o telefone, o e-mail, o endereço, as inscrições e as observações da empresa são da pessoa anonimizada.": { es: "Pide al gestor que confirme si el nombre, el teléfono, el correo, la dirección, las inscripciones y las observaciones de la empresa son de la persona anonimizada." },
