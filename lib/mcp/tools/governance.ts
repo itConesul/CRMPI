@@ -88,7 +88,7 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
     // liberar (to_user_id nulo) devolve à fila e não escolhe ninguém. Falha fechada: qualquer leitura que falhe recusa.
     if (ctx.visibilidade.tipo === "token" && parsed.to_user_id !== null && !roleAtLeast(ctx.role, "manager")) {
       const organizacao = await carregarContexto(ctx.supabase, ctx.organizationId);
-      const destino = (await carregarAtores(ctx.supabase, ctx.organizationId, [parsed.to_user_id])).get(parsed.to_user_id);
+      const destino = (await carregarAtores(ctx.supabase, ctx.organizationId, [parsed.to_user_id], organizacao)).get(parsed.to_user_id);
       const decisao = decidirTransferenciaEntreSetores({
         papel: ctx.role,
         setorLigado: organizacao.setorLigado,

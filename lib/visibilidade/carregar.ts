@@ -44,6 +44,13 @@ export function lerSetorLigado(settings: Record<string, unknown> | null): boolea
   return (iso as { enabled?: unknown }).enabled === true;
 }
 
+/** Só o booleano `true` liga o acesso por unidade (spec 263): 'true', 1 e objetos não ligam. Ausente = desligado. */
+export function lerUnidadesLigado(settings: Record<string, unknown> | null): boolean {
+  const u = settings?.unit_access;
+  if (u === null || typeof u !== "object") return false;
+  return (u as { enabled?: unknown }).enabled === true;
+}
+
 export async function carregarContexto(db: SupabaseClientLike, organizationId: string): Promise<ContextoDaOrganizacao> {
   const { data, error } = await db.from("organizations").select("settings").eq("id", organizationId).maybeSingle();
   if (error) throw new Error(`visibilidade: leitura do contexto da organização falhou: ${error.message}`);
@@ -51,12 +58,96 @@ export async function carregarContexto(db: SupabaseClientLike, organizationId: s
   // normal e não vira default: um default aqui seria "sem restrição".
   if (data === null) throw new Error("visibilidade: organização não encontrada ao carregar o contexto");
   const settings = (data as { settings?: Record<string, unknown> | null }).settings ?? null;
-  return { modo: lerModo(settings?.visibility_mode), setorLigado: lerSetorLigado(settings) };
+  // A chave só existe quando LIGADO: o contexto de quem não ligou é idêntico ao de antes desta spec.
+  return {
+    modo: lerModo(settings?.visibility_mode),
+    setorLigado: lerSetorLigado(settings),
+    ...(lerUnidadesLigado(settings) ? { unidadesLigado: true } : {}),
+  };
+}
+
+/**
+ * O interruptor de unidades. Quem já carregou o contexto o PASSA (`contexto`); sem ele vale "desligado" e não há consulta
+ * extra — é o que mantém o comportamento (e as consultas) de quem não ligou idênticos aos de antes da spec 263.
+ * O risco do chamador esquecido é fechado por `tests/unit/carregar-ator-recebe-contexto.test.ts`, que reprova toda chamada
+ * de `carregarAtor`/`carregarAtores` sem o contexto.
+ */
+async function unidadesLigadoDe(_db: SupabaseClientLike, _organizationId: string, contexto?: ContextoDaOrganizacao): Promise<boolean> {
+  return contexto?.unidadesLigado === true;
+}
+
+interface Alcance {
+  setoresDoGerente?: readonly string[];
+  funis?: readonly string[];
+}
+
+/**
+ * O alcance por unidade/funil de cada pessoa (spec 263), em LOTE e só com o interruptor ligado. Espelha as funções SQL:
+ *  - gerente: departamentos sem unidade + os de unidade dele; funis = os sem departamento + os desses departamentos;
+ *  - atendente e viewer: funis de `user_pipeline_access`;
+ *  - admin e papel nulo: nada a carregar (admin não depende de lista; papel nulo nega por si).
+ * FALHA FECHADA: erro de leitura lança.
+ */
+async function carregarAlcances(
+  db: SupabaseClientLike,
+  organizationId: string,
+  quem: ReadonlyArray<{ userId: string; papel: Role | null }>,
+): Promise<Map<string, Alcance>> {
+  const resultado = new Map<string, Alcance>();
+  const gerentes = quem.filter((q) => q.papel === "manager").map((q) => q.userId);
+  const operadores = quem.filter((q) => q.papel === "agent" || q.papel === "viewer").map((q) => q.userId);
+
+  const lidas = await Promise.all([
+    gerentes.length === 0
+      ? Promise.resolve(null)
+      : Promise.all([
+          db.from("manager_units").select("user_id, unit_id").eq("organization_id", organizationId).in("user_id", gerentes),
+          db.from("departments").select("id, unit_id").eq("organization_id", organizationId),
+          db.from("crm_pipelines").select("id, department_id").eq("organization_id", organizationId),
+        ]),
+    operadores.length === 0
+      ? Promise.resolve(null)
+      : db.from("user_pipeline_access").select("user_id, pipeline_id").eq("organization_id", organizationId).in("user_id", operadores),
+  ]);
+
+  const [doGerente, doOperador] = lidas;
+  if (doGerente) {
+    const [mu, deps, pipes] = doGerente;
+    for (const r of [mu, deps, pipes]) {
+      if (r.error) throw new Error(`visibilidade: leitura do alcance por unidade falhou: ${r.error.message}`);
+    }
+    const unidadesDe = new Map<string, Set<string>>();
+    for (const m of (mu.data ?? []) as Array<{ user_id: string; unit_id: string }>) {
+      const set = unidadesDe.get(m.user_id) ?? new Set<string>();
+      set.add(m.unit_id);
+      unidadesDe.set(m.user_id, set);
+    }
+    const departamentos = (deps.data ?? []) as Array<{ id: string; unit_id: string | null }>;
+    const funisDaOrg = (pipes.data ?? []) as Array<{ id: string; department_id: string | null }>;
+    for (const g of gerentes) {
+      const minhas = unidadesDe.get(g) ?? new Set<string>();
+      const setores = departamentos.filter((d) => d.unit_id === null || minhas.has(d.unit_id)).map((d) => d.id);
+      const permitidos = new Set(setores);
+      const funis = funisDaOrg.filter((p) => p.department_id === null || permitidos.has(p.department_id)).map((p) => p.id);
+      resultado.set(g, { setoresDoGerente: setores, funis });
+    }
+  }
+  if (doOperador) {
+    if (doOperador.error) throw new Error(`visibilidade: leitura do acesso por funil falhou: ${doOperador.error.message}`);
+    const porPessoa = new Map<string, string[]>();
+    for (const a of (doOperador.data ?? []) as Array<{ user_id: string; pipeline_id: string }>) {
+      const lista = porPessoa.get(a.user_id) ?? [];
+      lista.push(a.pipeline_id);
+      porPessoa.set(a.user_id, lista);
+    }
+    for (const o of operadores) resultado.set(o, { funis: porPessoa.get(o) ?? [] });
+  }
+  return resultado;
 }
 
 export async function carregarAtor(
   db: SupabaseClientLike,
-  i: { organizationId: string; userId: string; papel: Role },
+  i: { organizationId: string; userId: string; papel: Role; contexto?: ContextoDaOrganizacao },
 ): Promise<AtorDeVisibilidade> {
   // `papel` vem de `requireRole` (já efetivo). Tipado como obrigatório; em tempo de execução recusa o ausente
   // em vez de tratá-lo como "sem restrição".
@@ -68,7 +159,10 @@ export async function carregarAtor(
     .eq("user_id", i.userId);
   if (error) throw new Error(`visibilidade: leitura dos setores do ator falhou: ${error.message}`);
   const setores = ((data ?? []) as Array<{ department_id: string }>).map((l) => l.department_id);
-  return { tipo: "usuario", userId: i.userId, organizationId: i.organizationId, papel: i.papel, setores };
+  const base = { tipo: "usuario" as const, userId: i.userId, organizationId: i.organizationId, papel: i.papel, setores };
+  if (!(await unidadesLigadoDe(db, i.organizationId, i.contexto))) return base;
+  const alcance = (await carregarAlcances(db, i.organizationId, [{ userId: i.userId, papel: i.papel }])).get(i.userId) ?? {};
+  return { ...base, ...alcance };
 }
 
 /**
@@ -80,6 +174,7 @@ export async function carregarAtores(
   db: SupabaseClientLike,
   organizationId: string,
   userIds: readonly string[],
+  contexto?: ContextoDaOrganizacao,
 ): Promise<Map<string, AtorDeVisibilidade>> {
   const ids = [...new Set(userIds)];
   const mapa = new Map<string, AtorDeVisibilidade>();
@@ -110,6 +205,11 @@ export async function carregarAtores(
     setoresDe.set(v.user_id, lista);
   }
 
+  const ligado = await unidadesLigadoDe(db, organizationId, contexto);
+  const alcances = ligado
+    ? await carregarAlcances(db, organizationId, ids.map((userId) => ({ userId, papel: papelDe.get(userId) ?? null })))
+    : new Map<string, Alcance>();
+
   for (const userId of ids) {
     mapa.set(userId, {
       tipo: "usuario",
@@ -117,6 +217,7 @@ export async function carregarAtores(
       organizationId,
       papel: papelDe.get(userId) ?? null,
       setores: setoresDe.get(userId) ?? [],
+      ...(alcances.get(userId) ?? {}),
     });
   }
   return mapa;

@@ -34,9 +34,19 @@ export async function loadEligibleAttendants(
   let allowed: Set<string> | null = null;
   if (scope.kind === "conversation_channel") {
     const { data: channel, error: channelError } = await supabase.from("channel_sessions")
-      .select("id").eq("organization_id", organizationId).eq("id", scope.channelSessionId).maybeSingle();
+      .select("id, department_id").eq("organization_id", organizationId).eq("id", scope.channelSessionId).maybeSingle();
     if (channelError) throw new Error(channelError.message);
     if (!channel) throw new InvalidRoutingChannel();
+    // O número pertence a um departamento (spec 263, PR2): o rodízio só considera quem é DESSE departamento. Departamento
+    // sem ninguém disponível devolve vazio: a conversa fica na fila em vez de ir para quem não é do setor.
+    const departamentoDoNumero = (channel as { department_id?: string | null }).department_id ?? null;
+    if (departamentoDoNumero) {
+      const { data: doSetor, error: setorError } = await supabase.from("department_members")
+        .select("user_id").eq("organization_id", organizationId).eq("department_id", departamentoDoNumero);
+      if (setorError) throw new Error(setorError.message);
+      allowed = new Set(((doSetor ?? []) as Array<{ user_id: string }>).map((m) => m.user_id));
+      if (allowed.size === 0) return [];
+    }
     const { data: policy, error: policyError } = await supabase.from("channel_routing_policies")
       .select("id").eq("organization_id", organizationId).eq("channel_session_id", scope.channelSessionId).maybeSingle();
     if (policyError) throw new Error(policyError.message);
@@ -44,8 +54,10 @@ export async function loadEligibleAttendants(
       const { data: responsibles, error } = await supabase.from("channel_routing_responsibles")
         .select("user_id").eq("organization_id", organizationId).eq("policy_id", policy.id);
       if (error) throw new Error(error.message);
-      allowed = new Set((responsibles ?? []).map((r: { user_id: string }) => r.user_id));
-      // Policy existente vazia é restrição explícita, não ausência de configuração.
+      const dosResponsaveis = new Set((responsibles ?? []).map((r: { user_id: string }) => r.user_id));
+      // Policy existente vazia é restrição explícita, não ausência de configuração. Com departamento no número, vale a
+      // INTERSEÇÃO: responsável da política que também é do setor.
+      allowed = allowed === null ? dosResponsaveis : new Set([...dosResponsaveis].filter((u) => allowed!.has(u)));
       if (allowed.size === 0) return [];
     }
   }

@@ -134,6 +134,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (error) {
     const conflito = conflitoDoBanco(error as { code?: string }, name, requestId);
     if (conflito) return conflito;
+    // Q-7: com o acesso por unidade ligado só o admin escreve em funil; a RLS recusa o gerente (42501).
+    if ((error as { code?: string }).code === "42501") {
+      return fail("forbidden", t("Só o administrador cria funis enquanto o acesso por unidade está ligado."), 403, { requestId });
+    }
     return fail("internal_error", error.message, 500, { requestId });
   }
   const pipelineId = (criado as { id: string }).id;

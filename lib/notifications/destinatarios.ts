@@ -86,10 +86,9 @@ export async function destinatariosDeMensagem(
     if (!conversa) throw new Indisponivel("conversa_inexistente");
 
     const userIds = [...new Set(linhas.map((l) => l.user_id))];
-    const [contexto, atores] = await Promise.all([
-      deVisibilidade(carregarContexto(db, i.organizationId)),
-      deVisibilidade(carregarAtores(db, i.organizationId, userIds)),
-    ]);
+    // O contexto primeiro: `carregarAtores` precisa dele para saber se carrega o alcance por unidade (spec 263).
+    const contexto = await deVisibilidade(carregarContexto(db, i.organizationId));
+    const atores = await deVisibilidade(carregarAtores(db, i.organizationId, userIds, contexto));
 
     // `sistema` não existe aqui: `carregarAtores` só devolve usuários, e papel nulo é quem não é membro ativo.
     const ativos = linhas.filter((l) => {
@@ -139,10 +138,8 @@ export async function podeReceberMencao(
     if (conversaErr) throw new Indisponivel("conversa_ilegivel");
     if (!conversa) throw new Indisponivel("conversa_inexistente");
 
-    const [contexto, atores] = await Promise.all([
-      deVisibilidade(carregarContexto(db, i.organizationId)),
-      deVisibilidade(carregarAtores(db, i.organizationId, [i.toUserId])),
-    ]);
+    const contexto = await deVisibilidade(carregarContexto(db, i.organizationId));
+    const atores = await deVisibilidade(carregarAtores(db, i.organizationId, [i.toUserId], contexto));
     const ator = atores.get(i.toUserId);
     if (!ator || ator.tipo !== "usuario" || !roleAtLeast(ator.papel, "agent")) return false;
     return podeVerConversa(ator, contexto, {
