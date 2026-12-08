@@ -10106,6 +10106,7 @@ alter table public.agent_inbox_items
     -- (migration 0249, #171 Q7) Um contato com empresa foi anonimizado: o gestor confere se os dados da empresa são
     -- da pessoa. Entra NESTA lista, no fim, pela mesma razão das de cima (bloco único por constraint, #159).
     'company_data_review',
+    'access_removed_with_cards',
     'other'
   ));
 
@@ -25347,6 +25348,7 @@ create policy "crm_pipelines_select" on public.crm_pipelines
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, id))
   );
+-- Q-7 (decisão do dono): com o interruptor LIGADO só o admin escreve em funil; o gerente lê. Desligado, como antes.
 drop policy if exists "crm_pipelines_manager_write" on public.crm_pipelines;
 drop policy if exists "crm_pipelines_insert" on public.crm_pipelines;
 drop policy if exists "crm_pipelines_update" on public.crm_pipelines;
@@ -25354,21 +25356,21 @@ drop policy if exists "crm_pipelines_delete" on public.crm_pipelines;
 create policy "crm_pipelines_insert" on public.crm_pipelines
   for insert with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager'))
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end))
   );
 create policy "crm_pipelines_update" on public.crm_pipelines
   for update using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, id))
   ) with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager'))
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end))
   );
 create policy "crm_pipelines_delete" on public.crm_pipelines
   for delete using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, id))
   );
 
@@ -25378,6 +25380,7 @@ create policy "crm_stages_select" on public.crm_stages
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
+-- Q-7: etapa é parte do funil; com o interruptor ligado só o admin escreve (o gerente lê e segue movendo cards).
 drop policy if exists "crm_stages_manager_write" on public.crm_stages;
 drop policy if exists "crm_stages_insert" on public.crm_stages;
 drop policy if exists "crm_stages_update" on public.crm_stages;
@@ -25385,23 +25388,23 @@ drop policy if exists "crm_stages_delete" on public.crm_stages;
 create policy "crm_stages_insert" on public.crm_stages
   for insert with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
 create policy "crm_stages_update" on public.crm_stages
   for update using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   ) with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
 create policy "crm_stages_delete" on public.crm_stages
   for delete using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
 
@@ -25482,7 +25485,11 @@ create index if not exists idx_crm_leads_org_pipeline on public.crm_leads (organ
 --
 -- Funções: `security definer`, `stable`, search_path blindado; `revoke ... from public, anon` + grant (as duas origens).
 
-create or replace function public.fn_can_view_contact(p_org uuid, p_contact uuid) returns boolean
+-- A regra recebe `created_by_user_id` da PRÓPRIA linha, em vez de relê-lo em `contacts` pelo id (revisão do #274): a função é
+-- `stable` e não enxerga a linha que o comando em curso acabou de inserir, então no INSERT … RETURNING o atendente não via o
+-- contato que acabava de cadastrar e a criação era recusada com o interruptor ligado. A versão de dois argumentos (UPDATE,
+-- DELETE e quem consulta por id) busca o criador e delega: UMA regra só.
+create or replace function public.fn_can_view_contact(p_org uuid, p_contact uuid, p_created_by uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select case
     when public.fn_is_platform_admin() then true
@@ -25501,13 +25508,21 @@ language sql stable security definer set search_path = public as $$
         when not exists (select 1 from public.crm_leads l where l.organization_id = p_org and l.contact_id = p_contact)
          and not exists (select 1 from public.conversations c where c.organization_id = p_org and c.contact_id = p_contact)
           then eu.papel = 'manager'
-               or exists (select 1 from public.contacts k
-                           where k.id = p_contact and k.organization_id = p_org and k.created_by_user_id = auth.uid())
+               or p_created_by = auth.uid()
         else false
       end
       from (select public.fn_user_role_in_org(p_org) as papel offset 0) eu
     ), false)
   end;
+$$;
+revoke all on function public.fn_can_view_contact(uuid, uuid, uuid) from public, anon;
+grant execute on function public.fn_can_view_contact(uuid, uuid, uuid) to authenticated, service_role;
+
+create or replace function public.fn_can_view_contact(p_org uuid, p_contact uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.fn_can_view_contact(
+    p_org, p_contact,
+    (select k.created_by_user_id from public.contacts k where k.id = p_contact and k.organization_id = p_org));
 $$;
 revoke all on function public.fn_can_view_contact(uuid, uuid) from public, anon;
 grant execute on function public.fn_can_view_contact(uuid, uuid) to authenticated, service_role;
@@ -25947,8 +25962,8 @@ drop policy if exists "agent_inbox_items_insert_agent" on public.agent_inbox_ite
 create policy "agent_inbox_items_insert_agent" on public.agent_inbox_items
   as restrictive for insert to authenticated
   with check (
-    public.fn_role_at_least(organization_id, 'agent')
-    and kind = 'next_action_ambiguous'
+    (public.fn_role_at_least(organization_id, 'agent') and kind = 'next_action_ambiguous')
+    or (public.fn_role_at_least(organization_id, 'admin') and kind = 'access_removed_with_cards')
   );
 
 -- ---- Notas internas: visibilidade da conversa e tempo real (migration 0244) ----
@@ -26338,7 +26353,7 @@ create policy conversa_visivel_agent_inbox_items_select on public.agent_inbox_it
       or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     when agent_inbox_items.conversation_id is not null then
       exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
-    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff')
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
       or agent_inbox_items.ref_kind = 'conversation' then
       public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     else true
@@ -26351,7 +26366,7 @@ create policy conversa_visivel_agent_inbox_items_update on public.agent_inbox_it
       or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     when agent_inbox_items.conversation_id is not null then
       exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
-    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff')
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
       or agent_inbox_items.ref_kind = 'conversation' then
       public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     else true
@@ -26362,7 +26377,7 @@ create policy conversa_visivel_agent_inbox_items_update on public.agent_inbox_it
       or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     when agent_inbox_items.conversation_id is not null then
       exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
-    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff')
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
       or agent_inbox_items.ref_kind = 'conversation' then
       public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     else true
@@ -26375,7 +26390,7 @@ create policy conversa_visivel_agent_inbox_items_delete on public.agent_inbox_it
       or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     when agent_inbox_items.conversation_id is not null then
       exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
-    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff')
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
       or agent_inbox_items.ref_kind = 'conversation' then
       public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
     else true
@@ -26717,7 +26732,7 @@ end $rls$;
 drop policy if exists "tenant_isolation_contacts_select" on public.contacts;
 create policy "tenant_isolation_contacts_select" on public.contacts
   for select using (
-    (organization_id in (select public.fn_user_org_ids()) and public.fn_can_view_contact(organization_id, id))
+    (organization_id in (select public.fn_user_org_ids()) and public.fn_can_view_contact(organization_id, id, created_by_user_id))
     or public.fn_is_platform_admin()
   );
 
@@ -26779,3 +26794,110 @@ alter table public.channel_sessions validate constraint channel_sessions_entry_n
 
 create index if not exists idx_channel_sessions_entry_pipeline
   on public.channel_sessions (organization_id, entry_pipeline_id) where entry_pipeline_id is not null;
+-- ---- criar funil com o interruptor ligado: a regra lê o departamento da própria linha (migration 0262, revisão do #272) ----
+-- Mesma regra, com o departamento da PRÓPRIA linha em vez de reler `crm_pipelines` pelo id (revisão do #272, item 1): a função
+-- é `stable` e não enxerga a linha que o comando em curso acabou de inserir; então, no INSERT … RETURNING, o ramo do gerente
+-- caía no `coalesce(..., false)` e a criação do funil era recusada com o interruptor ligado. Só a policy de SELECT de
+-- `crm_pipelines` usa esta; as tabelas filhas seguem com a de dois argumentos (o funil já existe quando elas escrevem).
+create or replace function public.fn_can_view_pipeline(p_org uuid, p_pipeline uuid, p_department uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when public.fn_is_platform_admin() then true
+    else coalesce((
+      select case
+        when eu.papel is null then false
+        when not public.fn_unit_access_on(p_org) then true
+        when eu.papel = 'admin' then true
+        when eu.papel = 'manager' then
+          coalesce((
+            select d.unit_id is null
+                   or exists (select 1 from public.manager_units mu
+                               where mu.organization_id = p_org and mu.unit_id = d.unit_id and mu.user_id = auth.uid())
+              from public.departments d
+             where d.id = p_department and d.organization_id = p_org
+          ), true)
+        else exists (select 1 from public.user_pipeline_access a
+                      where a.organization_id = p_org and a.pipeline_id = p_pipeline and a.user_id = auth.uid())
+      end
+      from (select public.fn_user_role_in_org(p_org) as papel offset 0) eu
+    ), false)
+  end;
+$$;
+revoke all on function public.fn_can_view_pipeline(uuid, uuid, uuid) from public, anon;
+grant execute on function public.fn_can_view_pipeline(uuid, uuid, uuid) to authenticated, service_role;
+
+-- A policy de SELECT do funil passa a usar a função de três argumentos. Fica AQUI, no fim do apêndice, e não no bloco da
+-- 0262 acima: ela lê `crm_pipelines.department_id`, que só existe depois do bloco da 0261 (e uma policy, ao contrário do
+-- corpo de função, tem as colunas conferidas na criação). No `update.sh` a versão de dois argumentos do bloco acima vale
+-- por alguns instantes até esta a substituir.
+drop policy if exists "crm_pipelines_select" on public.crm_pipelines;
+create policy "crm_pipelines_select" on public.crm_pipelines
+  for select using (
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, id, department_id))
+  );
+-- Troca atômica da lista de acesso (revisão do #271): o insert dos que entram e o delete dos que saem na MESMA transação.
+-- Antes a rota fazia as duas escritas em chamadas separadas: se o delete falhasse depois do insert, ficava metade da lista.
+-- SECURITY INVOKER de propósito: as policies de `user_pipeline_access` e `manager_units` (só `admin` escreve, suporte
+-- somente-leitura) continuam valendo, e o `auth.uid()` é o de quem chamou. `p_modo` escolhe o par (tabela, lado fixo,
+-- lado da lista) numa lista FECHADA; nenhum nome de coluna vem do cliente.
+create or replace function public.fn_substituir_vinculos_acesso(
+  p_organization_id uuid, p_modo text, p_fixa uuid, p_ids uuid[], p_granted_by uuid
+) returns jsonb
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_tabela text; v_fixa_col text; v_lista_col text;
+  v_ids uuid[]; v_atuais uuid[]; v_entram uuid[]; v_saem uuid[];
+begin
+  select t, f, l into v_tabela, v_fixa_col, v_lista_col from (values
+    ('funil_pessoas',   'user_pipeline_access', 'pipeline_id', 'user_id'),
+    ('pessoa_funis',    'user_pipeline_access', 'user_id',     'pipeline_id'),
+    ('gerente_unidades','manager_units',        'user_id',     'unit_id')
+  ) as m(modo, t, f, l) where m.modo = p_modo;
+  if v_tabela is null then
+    raise exception 'modo_de_vinculo_invalido' using errcode = '22023';
+  end if;
+
+  -- duas trocas da mesma lista não se intercalam
+  perform pg_advisory_xact_lock(hashtextextended(v_tabela || ':' || v_fixa_col || ':' || p_fixa::text, 0));
+
+  select coalesce(array_agg(distinct x), '{}') into v_ids from unnest(coalesce(p_ids, '{}')) as x;
+  execute format('select coalesce(array_agg(%I), ''{}'') from public.%I where organization_id = $1 and %I = $2',
+                 v_lista_col, v_tabela, v_fixa_col) into v_atuais using p_organization_id, p_fixa;
+  v_entram := array(select unnest(v_ids) except select unnest(v_atuais));
+  v_saem   := array(select unnest(v_atuais) except select unnest(v_ids));
+
+  if cardinality(v_entram) > 0 then
+    execute format('insert into public.%I (organization_id, %I, %I, granted_by) select $1, $2, x, $3 from unnest($4) as x',
+                   v_tabela, v_fixa_col, v_lista_col) using p_organization_id, p_fixa, p_granted_by, v_entram;
+  end if;
+  if cardinality(v_saem) > 0 then
+    execute format('delete from public.%I where organization_id = $1 and %I = $2 and %I = any($3)',
+                   v_tabela, v_fixa_col, v_lista_col) using p_organization_id, p_fixa, v_saem;
+  end if;
+  -- Q-8 (decisão do dono): o atendente que perde o funil perde de vista os negócios dele ali, e o gerente é avisado com a contagem.
+  -- Um aviso por funil e por saída, só quando há negócio aberto do atendente (sem negócio, nada se perde de vista).
+  -- A função é SECURITY INVOKER: quem grava o aviso é o admin da sessão, e a policy de INSERT da Central deixa só este kind.
+  if p_modo in ('funil_pessoas', 'pessoa_funis') and cardinality(v_saem) > 0 then
+    insert into public.agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
+    select p_organization_id, 'access_removed_with_cards', 'warn',
+           'Um atendente perdeu o acesso a um funil em que tinha negócios abertos',
+           format('%s negócio(s) em aberto de um atendente deixaram de aparecer para ele no funil «%s». Reatribua os negócios ou devolva o acesso.', c.n, f.name),
+           'pipeline', f.id
+      from (select case when p_modo = 'funil_pessoas' then p_fixa else s end as pid,
+                   case when p_modo = 'funil_pessoas' then s else p_fixa end as uid
+              from unnest(v_saem) as s) x
+      join public.crm_pipelines f on f.id = x.pid and f.organization_id = p_organization_id
+      cross join lateral (select count(*) as n from public.crm_leads l
+                           where l.organization_id = p_organization_id and l.pipeline_id = x.pid
+                             and l.owner_user_id = x.uid and l.status = 'open') c
+     where c.n > 0;
+  end if;
+  return jsonb_build_object('ids', to_jsonb(v_ids), 'added', to_jsonb(v_entram), 'removed', to_jsonb(v_saem));
+end
+$fn$;
+revoke execute on function public.fn_substituir_vinculos_acesso(uuid, text, uuid, uuid[], uuid) from public, anon;
+grant execute on function public.fn_substituir_vinculos_acesso(uuid, text, uuid, uuid[], uuid) to authenticated, service_role;

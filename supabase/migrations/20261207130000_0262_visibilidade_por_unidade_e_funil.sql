@@ -55,6 +55,37 @@ $$;
 revoke all on function public.fn_can_view_pipeline(uuid, uuid) from public, anon;
 grant execute on function public.fn_can_view_pipeline(uuid, uuid) to authenticated, service_role;
 
+-- Mesma regra, com o departamento da PRÓPRIA linha em vez de reler `crm_pipelines` pelo id (revisão do #272, item 1): a função
+-- é `stable` e não enxerga a linha que o comando em curso acabou de inserir; então, no INSERT … RETURNING, o ramo do gerente
+-- caía no `coalesce(..., false)` e a criação do funil era recusada com o interruptor ligado. Só a policy de SELECT de
+-- `crm_pipelines` usa esta; as tabelas filhas seguem com a de dois argumentos (o funil já existe quando elas escrevem).
+create or replace function public.fn_can_view_pipeline(p_org uuid, p_pipeline uuid, p_department uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when public.fn_is_platform_admin() then true
+    else coalesce((
+      select case
+        when eu.papel is null then false
+        when not public.fn_unit_access_on(p_org) then true
+        when eu.papel = 'admin' then true
+        when eu.papel = 'manager' then
+          coalesce((
+            select d.unit_id is null
+                   or exists (select 1 from public.manager_units mu
+                               where mu.organization_id = p_org and mu.unit_id = d.unit_id and mu.user_id = auth.uid())
+              from public.departments d
+             where d.id = p_department and d.organization_id = p_org
+          ), true)
+        else exists (select 1 from public.user_pipeline_access a
+                      where a.organization_id = p_org and a.pipeline_id = p_pipeline and a.user_id = auth.uid())
+      end
+      from (select public.fn_user_role_in_org(p_org) as papel offset 0) eu
+    ), false)
+  end;
+$$;
+revoke all on function public.fn_can_view_pipeline(uuid, uuid, uuid) from public, anon;
+grant execute on function public.fn_can_view_pipeline(uuid, uuid, uuid) to authenticated, service_role;
+
 create or replace function public.fn_can_view_lead(p_org uuid, p_owner_user_id uuid, p_pipeline uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.fn_can_view_pipeline(p_org, p_pipeline) and public.fn_can_view_lead(p_org, p_owner_user_id);
@@ -131,8 +162,9 @@ drop policy if exists "crm_pipelines_select" on public.crm_pipelines;
 create policy "crm_pipelines_select" on public.crm_pipelines
   for select using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, id))
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, id, department_id))
   );
+-- Q-7 (decisão do dono): com o interruptor LIGADO só o admin escreve em funil; o gerente lê. Desligado, como antes.
 drop policy if exists "crm_pipelines_manager_write" on public.crm_pipelines;
 drop policy if exists "crm_pipelines_insert" on public.crm_pipelines;
 drop policy if exists "crm_pipelines_update" on public.crm_pipelines;
@@ -140,21 +172,21 @@ drop policy if exists "crm_pipelines_delete" on public.crm_pipelines;
 create policy "crm_pipelines_insert" on public.crm_pipelines
   for insert with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager'))
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end))
   );
 create policy "crm_pipelines_update" on public.crm_pipelines
   for update using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, id))
   ) with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager'))
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end))
   );
 create policy "crm_pipelines_delete" on public.crm_pipelines
   for delete using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, id))
   );
 
@@ -164,6 +196,7 @@ create policy "crm_stages_select" on public.crm_stages
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
+-- Q-7: etapa é parte do funil; com o interruptor ligado só o admin escreve (o gerente lê e segue movendo cards).
 drop policy if exists "crm_stages_manager_write" on public.crm_stages;
 drop policy if exists "crm_stages_insert" on public.crm_stages;
 drop policy if exists "crm_stages_update" on public.crm_stages;
@@ -171,23 +204,23 @@ drop policy if exists "crm_stages_delete" on public.crm_stages;
 create policy "crm_stages_insert" on public.crm_stages
   for insert with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
 create policy "crm_stages_update" on public.crm_stages
   for update using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   ) with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
 create policy "crm_stages_delete" on public.crm_stages
   for delete using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
 

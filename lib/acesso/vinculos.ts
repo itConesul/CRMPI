@@ -69,35 +69,20 @@ async function substituir(supabase: SupabaseClient, ctx: VinculoCtx, p: Plano): 
     throw new ApiError(422, "validation_failed", { ids: ruins }, ctx.requestId, msg(ctx, p.listaInvalida));
   }
 
-  const { data: atuaisRows, error: eLer } = await tabelaVinculo(supabase, p.tabela)
-    .select(p.lista.col)
-    .eq("organization_id", ctx.organizationId)
-    .eq(p.fixa.col, p.fixa.val);
-  if (eLer) throw interno(ctx, eLer.message);
-  const atuais = ((atuaisRows ?? []) as unknown as Array<Record<string, string>>).map((r) => r[p.lista.col]!);
-  const entram = ids.filter((i) => !atuais.includes(i));
-  const saem = atuais.filter((i) => !ids.includes(i));
-
-  if (entram.length > 0) {
-    const { error } = await tabelaVinculo(supabase, p.tabela).insert(
-      entram.map((i) => ({
-        organization_id: ctx.organizationId,
-        [p.fixa.col]: p.fixa.val,
-        [p.lista.col]: i,
-        granted_by: ctx.userId,
-      })),
-    );
-    // Sem permissão (RLS) ou FK: a mensagem do Postgres não vai ao cliente.
-    if (error) throw interno(ctx, error.message);
-  }
-  if (saem.length > 0) {
-    const { error } = await tabelaVinculo(supabase, p.tabela)
-      .delete()
-      .eq("organization_id", ctx.organizationId)
-      .eq(p.fixa.col, p.fixa.val)
-      .in(p.lista.col, saem);
-    if (error) throw interno(ctx, error.message);
-  }
+  // UMA chamada, UMA transação: quem entra e quem sai mudam juntos ou nenhum muda (`fn_substituir_vinculos_acesso`, 0261).
+  // A função roda com os direitos de quem chamou, então a RLS de escrita (só `admin`) segue valendo.
+  const modo =
+    p.tabela === "manager_units" ? "gerente_unidades" : p.fixa.col === "pipeline_id" ? "funil_pessoas" : "pessoa_funis";
+  const { data: troca, error: eTroca } = await supabase.rpc("fn_substituir_vinculos_acesso", {
+    p_organization_id: ctx.organizationId,
+    p_modo: modo,
+    p_fixa: p.fixa.val,
+    p_ids: ids,
+    p_granted_by: ctx.userId,
+  });
+  // Sem permissão (RLS) ou FK: a mensagem do Postgres não vai ao cliente.
+  if (eTroca) throw interno(ctx, eTroca.message);
+  const { added: entram, removed: saem } = troca as { added: string[]; removed: string[] };
 
   if (entram.length > 0 || saem.length > 0) {
     await audit({
@@ -240,6 +225,27 @@ export async function setPipelineDepartment(
     .select("department_id")
     .maybeSingle();
   if (error?.code === "23503") {
+    // A FK `channel_sessions_entry_pipeline_fk` também recusa trocar o departamento de um funil que é a ENTRADA de um número
+    // (o funil de entrada tem de ser do departamento do número). Dizer "Departamento não encontrado" aí manda a pessoa
+    // procurar o erro no lugar errado: responde 409 e diz QUAL número usa o funil, como no arquivamento (revisão do #274).
+    const { data: numeros } = await supabase
+      .from("channel_sessions")
+      .select("display_name, phone_number")
+      .eq("organization_id", ctx.organizationId)
+      .eq("entry_pipeline_id", pipelineId)
+      .is("archived_at", null);
+    const nomes = ((numeros ?? []) as Array<{ display_name: string | null; phone_number: string | null }>).map(
+      (n) => n.display_name ?? n.phone_number ?? "número",
+    );
+    if (nomes.length > 0) {
+      throw new ApiError(
+        409,
+        "pipeline_is_entry_of_channel",
+        { numeros: nomes },
+        ctx.requestId,
+        msg(ctx, "Este funil é a entrada de um número de WhatsApp. Troque o funil de entrada do número antes de mudar o departamento do funil."),
+      );
+    }
     throw new ApiError(422, "validation_failed", undefined, ctx.requestId, msg(ctx, "Departamento não encontrado."));
   }
   if (error) throw interno(ctx, error.message);

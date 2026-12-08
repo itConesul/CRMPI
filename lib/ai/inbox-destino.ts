@@ -21,6 +21,7 @@ export const REFERENCIAS_DE_AVISO = {
   lead: { tabela: "crm_leads", papel: "agent", rotulo: "Abrir negócio", href: (id: string, pipelineId?: string) => `/app/pipelines/${pipelineId}?lead=${id}` },
   followup_enrollment: { tabela: "followup_enrollments", papel: "viewer", rotulo: "Abrir acompanhamento", href: (id: string) => `/app/ai/followups/enrollments/${id}` },
   channel_session: { tabela: "channel_sessions", papel: "admin", rotulo: "Revisar conexão", href: () => "/app/connections", ativo: true },
+  pipeline: { tabela: "crm_pipelines", papel: "manager", rotulo: "Abrir o funil", href: (id: string) => `/app/pipelines/${id}` },
   company: { tabela: "crm_companies", papel: "manager", rotulo: "Revisar empresa", href: (id: string) => `/app/companies/${id}` },
   ai_knowledge_source: { tabela: "ai_knowledge_sources", papel: "manager", rotulo: "Abrir base de conhecimento", href: () => "/app/ai/knowledge/sources" },
 } satisfies Record<string, Alvo>;
@@ -58,6 +59,7 @@ export const POLITICAS_DE_AVISO = {
   contact_proposal_expired: { refs: ["organization"], orientacao: "A sugestão venceu. Se a informação ainda for relevante, confirme com o cliente antes de editar sua ficha." },
   conhecimento_nao_indexado: { refs: ["ai_knowledge_source"], orientacao: "Peça ao gestor para conferir o material e o motivo da falha na base de conhecimento." },
   company_data_review: { refs: ["company"], orientacao: "Peça ao gestor para conferir se o nome, o telefone, o e-mail, o endereço, as inscrições e as observações da empresa são da pessoa anonimizada." },
+  access_removed_with_cards: { refs: ["pipeline"], orientacao: "Reatribua os negócios abertos desse atendente no funil ou devolva o acesso a ele." },
   other: { refs: ["lead", "channel_session", "appointment", "ai_agent"], orientacao: "Confira a situação descrita neste aviso com a pessoa responsável." },
 } satisfies Record<InboxKind, Politica>;
 

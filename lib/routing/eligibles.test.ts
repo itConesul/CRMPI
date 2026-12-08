@@ -44,6 +44,27 @@ describe("elegibilidade com origem explícita", () => {
     expect(filters).toContainEqual(["conversation_assignment_events", "conversations.organization_id", "org"]);
     expect(filters).not.toContainEqual(["conversations", "channel_session_id", "channel"]);
   });
+  describe("número com departamento (spec 263): o rodízio é do setor", () => {
+    const equipe2 = {
+      user_organizations: [{ user_id: "ana", role: "agent" }, { user_id: "bia", role: "agent" }],
+      attendant_availability: [
+        { user_id: "ana", capacity: 2, schedule: {} },
+        { user_id: "bia", capacity: 2, schedule: {} },
+      ],
+    };
+    it("só quem é do departamento do número entra no rodízio", async () => {
+      const { db } = fixture({ ...equipe2, channel_sessions: { id: "channel", department_id: "suporte" }, department_members: [{ user_id: "ana" }] });
+      expect((await loadEligibleAttendants(db, "org", now, scope)).map((c) => c.userId)).toEqual(["ana"]);
+    });
+    it("departamento sem ninguém: vazio (a conversa fica na fila, não vai para quem é de fora)", async () => {
+      const { db } = fixture({ ...equipe2, channel_sessions: { id: "channel", department_id: "suporte" }, department_members: [] });
+      expect(await loadEligibleAttendants(db, "org", now, scope)).toEqual([]);
+    });
+    it("número SEM departamento: como antes, todos os elegíveis", async () => {
+      const { db } = fixture({ ...equipe2, channel_sessions: { id: "channel", department_id: null } });
+      expect((await loadEligibleAttendants(db, "org", now, scope)).map((c) => c.userId).sort()).toEqual(["ana", "bia"]);
+    });
+  });
   it("resumo global não consulta política", async () => {
     const { db, filters } = fixture();
     await loadEligibleAttendants(db, "org", now, { kind: "organization_summary" });

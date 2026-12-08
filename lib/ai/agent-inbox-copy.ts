@@ -67,6 +67,7 @@ export const KIND_LABEL = {
   conhecimento_nao_indexado: "Um material que você enviou não entrou na base de conhecimento",
   // Diz o que ACONTECEU e o que fazer, sem repetir dado da pessoa anonimizada.
   company_data_review: "Confira os dados de uma empresa depois de uma anonimização",
+  access_removed_with_cards: "Um atendente perdeu o acesso a um funil em que tinha negócios abertos",
   other: "Aviso do assistente",
 } as const satisfies Record<InboxKind, string>;
 
