@@ -25845,6 +25845,26 @@ end $$;
 revoke all on function public.fn_unit_access_grant_all(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.fn_unit_access_grant_all(uuid, uuid) to service_role;
 
+-- O isolamento por departamento não se desliga por baixo do acesso por unidade (revisão do #276). Ligar a unidade exige o
+-- setor ligado (Q-1, na rota); aqui o banco recusa a TRANSIÇÃO inversa: `department_isolation.enabled` deixando de ser `true`
+-- enquanto `unit_access.enabled` continua `true`. Desligar os dois de uma vez, só a unidade, ou mexer em outra chave passa.
+-- É trava de transição (e não de estado) para o `update.sh` não quebrar organização que já esteja nesse estado.
+create or replace function public.fn_guard_isolamento_sob_unidades() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if coalesce(new.settings #> '{unit_access,enabled}' = 'true'::jsonb, false)
+     and coalesce(old.settings #> '{department_isolation,enabled}' = 'true'::jsonb, false)
+     and not coalesce(new.settings #> '{department_isolation,enabled}' = 'true'::jsonb, false) then
+    raise exception 'department_isolation_required_by_unit_access' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.fn_guard_isolamento_sob_unidades() from public, anon, authenticated;
+drop trigger if exists organizations_guard_isolamento_sob_unidades on public.organizations;
+create trigger organizations_guard_isolamento_sob_unidades
+  before update of settings on public.organizations
+  for each row execute function public.fn_guard_isolamento_sob_unidades();
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
@@ -26986,27 +27006,6 @@ alter table public.channel_sessions validate constraint channel_sessions_entry_n
 
 create index if not exists idx_channel_sessions_entry_pipeline
   on public.channel_sessions (organization_id, entry_pipeline_id) where entry_pipeline_id is not null;
-
--- O isolamento por departamento não se desliga por baixo do acesso por unidade (revisão do #276). Ligar a unidade exige o
--- setor ligado (Q-1, na rota); aqui o banco recusa a TRANSIÇÃO inversa: `department_isolation.enabled` deixando de ser `true`
--- enquanto `unit_access.enabled` continua `true`. Desligar os dois de uma vez, só a unidade, ou mexer em outra chave passa.
--- É trava de transição (e não de estado) para o `update.sh` não quebrar organização que já esteja nesse estado.
-create or replace function public.fn_guard_isolamento_sob_unidades() returns trigger
-language plpgsql set search_path = public as $$
-begin
-  if coalesce(new.settings #> '{unit_access,enabled}' = 'true'::jsonb, false)
-     and coalesce(old.settings #> '{department_isolation,enabled}' = 'true'::jsonb, false)
-     and not coalesce(new.settings #> '{department_isolation,enabled}' = 'true'::jsonb, false) then
-    raise exception 'department_isolation_required_by_unit_access' using errcode = '23514';
-  end if;
-  return new;
-end $$;
-revoke execute on function public.fn_guard_isolamento_sob_unidades() from public, anon, authenticated;
-drop trigger if exists organizations_guard_isolamento_sob_unidades on public.organizations;
-create trigger organizations_guard_isolamento_sob_unidades
-  before update of settings on public.organizations
-  for each row execute function public.fn_guard_isolamento_sob_unidades();
-
 
 -- ---- policy de SELECT do funil com o departamento da própria linha (migration 0262, revisão do #272) ----
 -- A policy de SELECT do funil passa a usar a função de três argumentos. Fica AQUI, no fim do apêndice, e não no bloco da
