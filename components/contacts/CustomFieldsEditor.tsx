@@ -154,7 +154,12 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
             return (
               <div key={f.key} className="space-y-2">
                 {labelEl}
-                <div className="flex flex-col gap-1">
+                <div
+                  role="group"
+                  aria-label={f.label}
+                  aria-describedby={descrito}
+                  className="flex flex-col gap-1"
+                >
                   {f.options?.map((o) => {
                     const checked = current.includes(o.value);
                     return (
@@ -175,19 +180,24 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                     );
                   })}
                 </div>
+                {ajudaEl}
               </div>
             );
           }
           case "boolean":
             return (
-              <div key={f.key} className="flex items-center justify-between gap-4 md:col-span-2">
-                {labelEl}
-                <Switch
-                  id={id}
-                  checked={Boolean(v)}
-                  onCheckedChange={(c) => set(f.key, c)}
-                  disabled={disabled}
-                />
+              <div key={f.key} className="space-y-2 md:col-span-2">
+                <div className="flex items-center justify-between gap-4">
+                  {labelEl}
+                  <Switch
+                    id={id}
+                    aria-describedby={descrito}
+                    checked={Boolean(v)}
+                    onCheckedChange={(c) => set(f.key, c)}
+                    disabled={disabled}
+                  />
+                </div>
+                {ajudaEl}
               </div>
             );
           case "email":
@@ -213,12 +223,14 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                 <Input
                   id={id}
                   type="tel"
-                  placeholder="+5511999998888"
+                  placeholder={f.placeholder || "+5511999998888"}
+                  aria-describedby={descrito}
                   value={typeof v === "string" ? v : ""}
                   onChange={(e) => set(f.key, e.target.value)}
                   disabled={disabled}
                 />
                 <p className="text-xs text-muted-foreground">{t("Formato E.164")}</p>
+                {ajudaEl}
               </div>
             );
           case "url":

@@ -53,4 +53,36 @@ describe("CustomFieldsEditor mostra exemplo e ajuda do campo", () => {
     expect(container.querySelector("p")).toBeNull();
     expect(screen.getByLabelText("A").getAttribute("aria-describedby")).toBeNull();
   });
+
+  it.each([
+    ["multiselect", () => screen.getByRole("group", { name: "Campo" })],
+    ["boolean", () => screen.getByRole("switch", { name: "Campo" })],
+    ["phone", () => screen.getByLabelText("Campo")],
+  ] as const)("%s mostra a ajuda e a liga ao controle", (type, controle) => {
+    render(
+      <CustomFieldsEditor
+        mode="lead"
+        value={{}}
+        onChange={() => {}}
+        fields={[{ key: "c", label: "Campo", type, help: "Explicação do campo.", options: [{ value: "a", label: "A" }] }]}
+      />,
+    );
+    expect(controle().getAttribute("aria-describedby")).toBe(screen.getByText("Explicação do campo.").id);
+  });
+
+  it("phone usa o exemplo do funil; sem ele, o padrão", () => {
+    render(
+      <CustomFieldsEditor
+        mode="lead"
+        value={{}}
+        onChange={() => {}}
+        fields={[
+          { key: "a", label: "Com exemplo", type: "phone", placeholder: "+5545999990000" },
+          { key: "b", label: "Sem exemplo", type: "phone" },
+        ]}
+      />,
+    );
+    expect(screen.getByLabelText("Com exemplo")).toHaveProperty("placeholder", "+5545999990000");
+    expect(screen.getByLabelText("Sem exemplo")).toHaveProperty("placeholder", "+5511999998888");
+  });
 });
