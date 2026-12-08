@@ -47,8 +47,12 @@ export function MemberAccessDialog({ member, onClose }: { member: TeamMember; on
 
   const [marcadosFunis, setMarcadosFunis] = useState<string[] | null>(null);
   const [marcadasUnidades, setMarcadasUnidades] = useState<string[] | null>(null);
-  useEffect(() => { if (funisDaPessoa.data && marcadosFunis === null) setMarcadosFunis(funisDaPessoa.data); }, [funisDaPessoa.data, marcadosFunis]);
-  useEffect(() => { if (unidadesDaPessoa.data && marcadasUnidades === null) setMarcadasUnidades(unidadesDaPessoa.data); }, [unidadesDaPessoa.data, marcadasUnidades]);
+  // As caixas acompanham o servidor ENQUANTO a pessoa não mexeu nelas. Semear só uma vez deixava o cache antigo mandar:
+  // o admin mudava o acesso pela tela do funil e este diálogo, ao salvar, desfazia a mudança (revisão do #271).
+  const [mexeuFunis, setMexeuFunis] = useState(false);
+  const [mexeuUnidades, setMexeuUnidades] = useState(false);
+  useEffect(() => { if (funisDaPessoa.data && !mexeuFunis) setMarcadosFunis(funisDaPessoa.data); }, [funisDaPessoa.data, mexeuFunis]);
+  useEffect(() => { if (unidadesDaPessoa.data && !mexeuUnidades) setMarcadasUnidades(unidadesDaPessoa.data); }, [unidadesDaPessoa.data, mexeuUnidades]);
 
   const salvar = useMutation({
     mutationFn: async () => {
@@ -68,7 +72,9 @@ export function MemberAccessDialog({ member, onClose }: { member: TeamMember; on
   });
 
   const alternar = (lista: string[], id: string) => (lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]);
-  const carregando = (ehOperador && marcadosFunis === null) || (ehGerente && marcadasUnidades === null);
+  const carregando =
+    (ehOperador && (marcadosFunis === null || (funisDaPessoa.isFetching && !mexeuFunis))) ||
+    (ehGerente && (marcadasUnidades === null || (unidadesDaPessoa.isFetching && !mexeuUnidades)));
 
   return (
     <Dialog open onOpenChange={(open) => !open && !salvar.isPending && onClose()}>
@@ -94,7 +100,7 @@ export function MemberAccessDialog({ member, onClose }: { member: TeamMember; on
                   type="checkbox"
                   checked={(marcadosFunis ?? []).includes(f.id)}
                   disabled={marcadosFunis === null}
-                  onChange={() => setMarcadosFunis((l) => alternar(l ?? [], f.id))}
+                  onChange={() => { setMexeuFunis(true); setMarcadosFunis((l) => alternar(l ?? [], f.id)); }}
                 />
                 {f.name}
               </label>
@@ -112,7 +118,7 @@ export function MemberAccessDialog({ member, onClose }: { member: TeamMember; on
                   type="checkbox"
                   checked={(marcadasUnidades ?? []).includes(u.id)}
                   disabled={marcadasUnidades === null}
-                  onChange={() => setMarcadasUnidades((l) => alternar(l ?? [], u.id))}
+                  onChange={() => { setMexeuUnidades(true); setMarcadasUnidades((l) => alternar(l ?? [], u.id)); }}
                 />
                 {u.name}
               </label>
