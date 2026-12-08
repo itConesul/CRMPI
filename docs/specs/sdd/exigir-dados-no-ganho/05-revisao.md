@@ -1,6 +1,6 @@
 # 05 — Revisão e aprovação
 
-**Estado:** `em-revisao` — perguntas Q1–Q9 respondidas em 2026-12-08; **falta o dono registrar a aprovação da spec**. Nenhuma migration nem código antes disso.
+**Estado:** `aprovada` (2026-12-08). Implementação em andamento, começando pelo G1.
 
 ## Pedido (dono do produto, 2026-12-08), resumido
 Chave por organização que, ligada, exige no ganho os campos de faturamento do negócio e os dados do pagador; função pura única chamada por todo caminho; recusa
@@ -49,5 +49,5 @@ engolem a recusa · NV-5 busca de CEP existente no repo · NV-6 papel mínimo pa
 
 ## Aprovação
 - [x] Perguntas Q1 a Q9 respondidas (2026-12-08)
-- [ ] Spec aprovada pelo dono (registrar aqui: data e quem)
+- [x] Spec aprovada pelo dono em 2026-12-08 (aprovação dada na conversa; G1 liberado)
 - [ ] Issue aberta (a pasta usa o nome provisório; renomear com o número)

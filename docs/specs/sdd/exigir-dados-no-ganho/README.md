@@ -2,7 +2,7 @@
 
 **Issue:** ainda não aberta (a pasta ganha o número do PR/issue quando existir; renomear então).
 **Origem:** pedido do dono do produto em 2026-12-08 (brief e respostas na íntegra em [`05-revisao.md`](05-revisao.md)).
-**Estado:** `em-revisao` — **aguardando aprovação do dono**. Nenhuma migration nem código antes disso.
+**Estado:** `aprovada` (2026-12-08)
 **Autor:** Sciuba (com Claude)
 **Medido em:** `5bb85de7d` (develop). Leitura de código, `baseline.sql` e migrations. **Nada foi executado.**
 
@@ -18,7 +18,7 @@ negócio não é ganho, a recusa é auditada e abre um item na Central para o re
 deixa `agent`+ escrever direto pela REST. Uma função TypeScript chamada "em todos os caminhos" **não alcança** quem escreve direto. A spec
 propõe um desenho para isso e faz dele a **Q1, que bloqueia**.
 
-🔒 Toca o banco. **Nenhuma migration antes da aprovação do dono.**
+🔒 Toca o banco (G2 em diante).
 
 ## Documentos
 | Arquivo | Conteúdo |
@@ -37,6 +37,6 @@ propõe um desenho para isso e faz dele a **Q1, que bloqueia**.
 - [x] Impacto em schema, RLS, API, MCP e `.changes/` declarado
 - [x] Living System Checklist respondido
 - [x] Perguntas em aberto (Q1 a Q9) respondidas pelo dono (2026-12-08)
-- [ ] Aprovação registrada em `05-revisao.md`
+- [x] Aprovação registrada em `05-revisao.md`
 
-**Nenhum código é escrito antes da aprovação.**
+
