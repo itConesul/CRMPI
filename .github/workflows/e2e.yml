@@ -606,6 +606,7 @@ jobs:
         central-avisos-resolver-em-lote.spec.ts
         trocar-propria-senha.spec.ts
         funil-cor-das-colunas.spec.ts
+        campos-do-funil-exemplo-e-ajuda.spec.ts
         nota-mencao.spec.ts
         contato-excluir-so-manager.spec.ts
         modo-espiao.spec.ts
