@@ -44,6 +44,19 @@ estreita; se a ferramenta MCP de marcadores precisa mostrar cor (fora de escopo)
 `exclude_finished` é obrigatório em "Em atendimento" porque a conversa finalizada com dono continua
 `humano`. Os ids existentes não mudam: link salvo continua funcionando.
 
+### Abas em duas linhas (emenda 1)
+Medido na implementação da T2, em build de produção: a barra tem 247 px em 1280×720 e 317 px em 390×844, e as
+abas ocupam 433 px. Ficam cortadas três e duas abas, com a barra de rolagem escondida. O CA-15 não pega isso,
+porque o clique rola a barra.
+
+Em `InboxFilters.tsx`, a lista de abas passa a quebrar linha (`flex-wrap`), alinhada à esquerda. O componente
+`components/ui/tabs.tsx` não muda: as outras telas continuam como estão.
+
+| Alternativa | Por que não |
+|---|---|
+| Seta ou sombra indicando que há mais | As abas continuam escondidas |
+| Rótulos menores ou menos abas | Muda o texto que a #72 pede |
+
 ### Cor da etiqueta
 Chave **nova e separada**: `organizations.settings.conversation_tag_colors`, um mapa
 `{ "<etiqueta>": "#rrggbb" }`, com schema Zod central ao lado do vocabulário.

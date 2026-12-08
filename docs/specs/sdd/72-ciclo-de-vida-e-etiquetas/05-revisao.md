@@ -13,6 +13,7 @@
 | 2026-12-08 | Q-5: retorno do cliente com o automático no ar | Aba Automático atende o aceite (2) | cMoreiraSul (a confirmar) |
 | 2026-12-08 | Q-6: agente com visão restrita | Vê a aba Em atendimento | cMoreiraSul |
 | 2026-12-08 | A conversa que o cliente reabre mantém o dono anterior? | Não: volta sem dono, no mesmo departamento, como o produto já faz. CA-08 e T3 passam a vigiar | cMoreiraSul |
+| 2026-12-08 | Emenda 1: sete abas não cabem numa linha (review do #289 e medição da T2) | Quebram em duas linhas, todas à vista (RNF-03, CA-16, T2b) | cMoreiraSul |
 
 ## Comentários de review
 | Data | Revisor | Comentário | Resolução |
