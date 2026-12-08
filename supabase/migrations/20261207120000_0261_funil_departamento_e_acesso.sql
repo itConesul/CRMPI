@@ -131,8 +131,122 @@ begin
     execute format('delete from public.%I where organization_id = $1 and %I = $2 and %I = any($3)',
                    v_tabela, v_fixa_col, v_lista_col) using p_organization_id, p_fixa, v_saem;
   end if;
+  -- Q-8 (decisão do dono): o atendente que perde o funil perde de vista os negócios dele ali, e o gerente é avisado com a contagem.
+  -- Um aviso por funil e por saída, só quando há negócio aberto do atendente (sem negócio, nada se perde de vista).
+  -- A função é SECURITY INVOKER: quem grava o aviso é o admin da sessão, e a policy de INSERT da Central deixa só este kind.
+  if p_modo in ('funil_pessoas', 'pessoa_funis') and cardinality(v_saem) > 0 then
+    insert into public.agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
+    select p_organization_id, 'access_removed_with_cards', 'warn',
+           'Um atendente perdeu o acesso a um funil em que tinha negócios abertos',
+           format('%s negócio(s) em aberto de um atendente deixaram de aparecer para ele no funil «%s». Reatribua os negócios ou devolva o acesso.', c.n, f.name),
+           'pipeline', f.id
+      from (select case when p_modo = 'funil_pessoas' then p_fixa else s end as pid,
+                   case when p_modo = 'funil_pessoas' then s else p_fixa end as uid
+              from unnest(v_saem) as s) x
+      join public.crm_pipelines f on f.id = x.pid and f.organization_id = p_organization_id
+      cross join lateral (select count(*) as n from public.crm_leads l
+                           where l.organization_id = p_organization_id and l.pipeline_id = x.pid
+                             and l.owner_user_id = x.uid and l.status = 'open') c
+     where c.n > 0;
+  end if;
   return jsonb_build_object('ids', to_jsonb(v_ids), 'added', to_jsonb(v_entram), 'removed', to_jsonb(v_saem));
 end
 $fn$;
 revoke execute on function public.fn_substituir_vinculos_acesso(uuid, text, uuid, uuid[], uuid) from public, anon;
 grant execute on function public.fn_substituir_vinculos_acesso(uuid, text, uuid, uuid[], uuid) to authenticated, service_role;
+
+-- ---- Q-8: aviso `access_removed_with_cards` (kind novo na constraint única + os avisos de funil só para manager+) ----
+alter table public.agent_inbox_items
+  drop constraint if exists agent_inbox_items_kind_check;
+
+alter table public.agent_inbox_items
+  add constraint agent_inbox_items_kind_check check (kind in (
+    'appointment_outcome_required',
+    'appointment_recovery_review',
+    'qr_rescan',
+    'routing_unassigned',
+    'job_dead',
+    'event_dead',
+    'budget_exceeded',
+    'handoff',
+    'promotion_review',
+    'judge_unaligned',
+    'followup_dead',
+    'snooze_expired',
+    'next_action_ambiguous',
+    'risk_backlog_seeded',
+    'reactivation_expired',
+    'capabilities_missing',
+    'message_send_stuck',
+    'midia_nao_lida',
+    'channel_template_review',
+    'channel_number_alert',
+    'promise_unfulfilled',
+    'contact_proposal_expired',
+    'budget_warning',
+    'conhecimento_nao_indexado',
+    'company_data_review',
+    'access_removed_with_cards',
+    'other'
+  ));
+
+drop policy if exists conversa_visivel_agent_inbox_items on public.agent_inbox_items;
+drop policy if exists conversa_visivel_agent_inbox_items_select on public.agent_inbox_items;
+create policy conversa_visivel_agent_inbox_items_select on public.agent_inbox_items as restrictive for select to authenticated
+  using (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    else true
+  end);
+drop policy if exists conversa_visivel_agent_inbox_items_update on public.agent_inbox_items;
+create policy conversa_visivel_agent_inbox_items_update on public.agent_inbox_items as restrictive for update to authenticated
+  using (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    else true
+  end)
+  with check (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    else true
+  end);
+drop policy if exists conversa_visivel_agent_inbox_items_delete on public.agent_inbox_items;
+create policy conversa_visivel_agent_inbox_items_delete on public.agent_inbox_items as restrictive for delete to authenticated
+  using (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    else true
+  end);
+
+-- A Central deixa a sessão gravar só `next_action_ambiguous`; o admin que tira o acesso grava também o aviso do Q-8.
+drop policy if exists "agent_inbox_items_insert_agent" on public.agent_inbox_items;
+create policy "agent_inbox_items_insert_agent" on public.agent_inbox_items
+  as restrictive for insert to authenticated
+  with check (
+    (public.fn_role_at_least(organization_id, 'agent') and kind = 'next_action_ambiguous')
+    or (public.fn_role_at_least(organization_id, 'admin') and kind = 'access_removed_with_cards')
+  );
