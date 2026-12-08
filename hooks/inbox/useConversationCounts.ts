@@ -11,6 +11,7 @@ export interface ConversationCounts {
    */
   fila?: number;
   automatico?: number;
+  attending?: number;
   /** Nome antigo de `fila`, mantido pela rota versionada. Prefira `fila`. */
   unassigned: number;
   mine: number;

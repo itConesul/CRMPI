@@ -39,6 +39,15 @@ recusar_projeto_de_outra_arvore || die "Atualização interrompida para não que
 # tela nunca ligaria justamente em quem já está em dia. É idempotente.
 setup_update_agent_cron
 
+# ── 0+. Senha do banco que o worker não aceita (#261) ────────────────────────
+# Só avisa: atualizar não reescreve a connection string de ninguém. Fica antes das
+# decisões de versão para aparecer também em quem já está em dia.
+if senha_do_banco_quebra_url "${SUPABASE_DB_URL:-}"; then
+  c_ylw "⚠ A SUPABASE_DB_URL do .env tem na senha um caractere (# ? ou /) que o worker não aceita: ele reinicia sem parar."
+  como_codificar_a_senha
+  c_ylw "  Depois de corrigir o .env, rode: bash setup-kit/update.sh --force"
+fi
+
 # ── 1. Tem atualização mesmo? ────────────────────────────────────────────────
 step "Procurando atualizações"
 if ! git fetch --tags --quiet origin 2>/dev/null; then

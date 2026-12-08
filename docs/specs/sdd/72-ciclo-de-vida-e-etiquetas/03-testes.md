@@ -1,0 +1,45 @@
+# 03 — Testes e provas
+
+## Matriz de rastreabilidade
+| Requisito | Critério | Nível | Teste (arquivo::nome) | Parte | Evidência (comando) | Status |
+|---|---|---|---|---|---|---|
+| RF-01 | CA-01 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-01` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
+| RF-01 | CA-02 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-02` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
+| RF-02 | CA-03 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-03` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
+| RF-03 | CA-04 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-04` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
+| RF-04 | CA-05 | unitário | `tests/unit/inbox-finalizar-e-arquivar.test.tsx::CA-05` | T2 | `pnpm exec vitest run tests/unit/inbox-finalizar-e-arquivar.test.tsx` | provado (local) |
+| RF-05, RF-06 | CA-06 | E2E | `tests/e2e/encerramento-atendimento.spec.ts::CA-06 e CA-15` | T2 | `playwright test tests/e2e/encerramento-atendimento.spec.ts` | provado (local) |
+| RF-06 | CA-07 | unitário | `tests/unit/inbox-finalizar-e-arquivar.test.tsx::CA-07` | T2 | `pnpm exec vitest run tests/unit/inbox-finalizar-e-arquivar.test.tsx` | provado (local) |
+| RF-07 | CA-08 | integração | `tests/invariants/service-boundary.test.ts::antigo/igual/outbound não reabre…` (existe) + casos novos de arquivada, dono e departamento | T3 | `pnpm test:db` | pendente |
+| RF-07 | CA-09 | E2E | `tests/e2e/encerramento-atendimento.spec.ts` (existe) | T3 | - | pendente |
+| RF-08 | CA-10 | unitário | - | T4 | - | pendente |
+| RF-09, RNF-02 | CA-11 | unitário | - | T4 | - | pendente |
+| RNF-01 | CA-12 | unitário | - | T4 | - | pendente |
+| RF-10 | CA-13 | unitário | - | T5 | - | pendente |
+| RNF-03 | CA-16 | E2E (medição) | - | T2b | - | pendente |
+| RF-09, RF-10 | CA-14 | E2E | - | T5 | - | pendente |
+| RNF-03 | CA-15 | E2E (medição) | `tests/e2e/encerramento-atendimento.spec.ts::CA-06 e CA-15` | T2 | `playwright test tests/e2e/encerramento-atendimento.spec.ts` | provado (local) |
+
+**CA-08 e CA-09** vigiam comportamento que já existe: não há "vermelho antes". A prova de que o teste
+vigia é a sabotagem (retirar a reabertura num banco descartável e ver reprovar). Se um deles não cobrir
+o critério por inteiro, o caso que falta é acrescentado ali.
+
+### Medido antes da aprovação (2026-12-08, `369f093`)
+| Sabotagem | `service-boundary.test.ts` |
+|---|---|
+| `fn_service_inbound` nunca reabre | reprova |
+| só a arquivada deixa de reabrir | **passa** |
+| as duas travas que soltam o dono desligadas | **passa** |
+
+Com a reabertura desligada, `encerramento-atendimento.spec.ts` reprova. Uma sonda temporária confirmou
+que o produto reabre a arquivada e solta o dono; a falta é de teste. O departamento não foi exercitado.
+
+## Prova pela tela
+CA-06, CA-14 e CA-15 em ambiente fresco, com os envs opcionais ausentes. Evidência em
+`.superpowers/evidence/`. Jornada nova no `docs/testing/user-journey-map.md`.
+
+## Gates antes de cada PR
+- [ ] `pnpm typecheck`
+- [ ] `pnpm lint` nos arquivos tocados
+- [ ] testes das áreas tocadas (suíte completa fica com o CI, declarado no PR)
+- [ ] `pnpm release:conferir`

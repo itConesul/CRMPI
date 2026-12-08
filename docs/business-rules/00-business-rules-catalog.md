@@ -197,7 +197,7 @@ owner: Rafael Melgaço
 - **Tipo**: Hard constraint
 - **Regra**: GIVEN automação tentando enviar mensagem outbound; WHEN tempo desde `last_inbound_at` do contact > 24h; THEN o envio é abortado, alerta é registrado e atendente é notificado.
 - **Enforcement**: API send (interceptor).
-- **Exceção**: Templates aprovados (Fase 2 — fora do MVP). Atendente humano pode tentar manualmente; risco fica com ele.
+- **Exceção**: templates aprovados. Em canal sem janela (conexão por QR code), o atendente humano pode enviar manualmente; risco fica com ele. Em canal com janela (API oficial e parceiro), o servidor recusa também o envio humano: a plataforma o rejeitaria (#71, RF-05).
 
 ### W-05 — Idempotência de webhook inbound via `unique (org, external_id)`
 - **Origem**: Sub-PRD 03 §3.3

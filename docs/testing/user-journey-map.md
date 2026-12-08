@@ -2129,3 +2129,40 @@ anonimização reais são chamadas. O idioma espanhol é coberto pelo guarda de 
 
 **Depois do #198:** os blocos "Endereço" e "Inscrições" passaram a começar recolhidos quando vazios (design §2.5), e a spec
 J25.1 e J25.4 abrem o bloco antes de preencher.
+
+## J26 — Responder com um atalho, sem tirar a mão do teclado `[P1]` (2026-12-07)
+
+Spec `tests/e2e/respostas-rapidas-teclado.spec.ts` (PRD-05, #71).
+
+| Caso | O que prova | Estado |
+|---|---|---|
+| J26.1 | O atendente digita `/` e o atalho, o item fica marcado, Enter preenche o nome do cliente e o dele, e nada é enviado | PASSOU local (build de produção) |
+
+**Limites:** a conversa, o contato e a resposta rápida são criados direto no banco. As setas, o Esc e o bloqueio de
+variável sem valor são cobertos por teste unitário, não por esta spec.
+
+## J27 — Fora das 24 horas, reabrir a conversa por um modelo aprovado `[P1]` (2026-12-07)
+
+Spec `tests/e2e/janela-fechada-so-modelo.spec.ts` (PRD-05, #71).
+
+| Caso | O que prova | Estado |
+|---|---|---|
+| J27.1 | Conversa de canal oficial parada há 25 h: o campo está travado, o texto enviado direto ao servidor leva 422 sem gravar nada, e o modelo preenchido na tela é aceito | PASSOU local (build de produção) |
+
+**Limites:** canal, conversa e modelo são criados direto no banco. Sem conta na Meta, a entrega ao cliente não é
+provada. O aviso na Central para envio automático barrado é coberto por teste unitário, não por esta spec.
+
+## J28 — Finalizar o atendimento, achar nas abas e arquivar `[P1]` (2026-12-08)
+
+Spec `tests/e2e/encerramento-atendimento.spec.ts`, caso CA-06/CA-15 (PRD-06, #72).
+
+| Caso | O que prova | Estado |
+|---|---|---|
+| J28.1 | A conversa assumida é finalizada, o contador de "Em atendimento" zera em até 5 s e ela aparece em Finalizadas; arquivada, aparece em Arquivadas | PASSOU local (build de produção) |
+| J28.2 | Em 1280×720 e 390×844 as sete abas são clicáveis e a página não rola para o lado | PASSOU local (build de produção) |
+
+**Limites:** contato, canal e conversa são criados direto no banco.
+
+**Achado, não corrigido:** a barra de abas mede 433 px de conteúdo. Em 1280×720 ela tem 247 px, e Finalizadas,
+Arquivadas e Automático não aparecem inteiras; em 390×844 tem 317 px, e ficam de fora Arquivadas e Automático. Não
+há sinal de que existem mais abas.

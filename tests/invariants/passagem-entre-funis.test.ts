@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, sql, writeCountAs } from "./gov-helpers";
 
@@ -140,5 +140,53 @@ describe("0265 · a tabela é só do servidor e legível por quem vê um dos car
   it("a função não é executável por anon, PUBLIC nem authenticated", () => {
     const a = "fn_handoff_lead(uuid,uuid,uuid,uuid,uuid,text,uuid)";
     expect(sql(`select has_function_privilege('anon', 'public.${a}', 'execute')::text || has_function_privilege('public', 'public.${a}', 'execute')::text || has_function_privilege('authenticated', 'public.${a}', 'execute')::text`)).toBe("falsefalsefalse");
+  });
+});
+
+describe("0265 · o responsável sem acesso ao funil de destino não recebe o card (design 263 §6)", () => {
+  const interruptor = (ligado: boolean) =>
+    sql(`update public.organizations set settings = '{"visibility_mode":"all","unit_access":{"enabled":${ligado}}}'::jsonb where id = '${ORG}'`);
+  const donoDe = (id: string) => sql(`select coalesce(owner_user_id::text, 'nulo') from public.crm_leads where id = '${id}'`);
+  const avisos = () => Number(sql(`select count(*) from public.agent_inbox_items where organization_id = '${ORG}' and kind = 'handoff_without_owner'`));
+  const passagem = (n: number, modo: string, dono = "null") => {
+    sql(ganho(L(n), P_A, E_A, `'${AG_A}'`));
+    return JSON.parse(passar(L(n), P_B, E_B, modo, dono)).target_lead_id as string;
+  };
+
+  afterAll(() => interruptor(false));
+
+  it("desligado: 'mesmo responsável' mantém o dono, como antes, sem aviso", () => {
+    interruptor(false);
+    const antes = avisos();
+    expect(donoDe(passagem(41, "same"))).toBe(AG_A);
+    expect(avisos()).toBe(antes);
+  });
+
+  it("ligado e sem acesso: o card nasce sem dono e a gestão é avisada, uma vez só", () => {
+    interruptor(true);
+    const antes = avisos();
+    const alvo = passagem(42, "same");
+    expect(donoDe(alvo)).toBe("nulo");
+    passar(L(42), P_B, E_B, "same");
+    expect(avisos()).toBe(antes + 1);
+  });
+
+  it("ligado: pessoa fixa sem acesso também fica sem dono", () => {
+    interruptor(true);
+    expect(donoDe(passagem(43, "fixed", `'${AG_B}'`))).toBe("nulo");
+  });
+
+  it("ligado e COM acesso: o dono é mantido, sem aviso", () => {
+    interruptor(true);
+    sql(`insert into public.user_pipeline_access (organization_id, pipeline_id, user_id) values ('${ORG}', '${P_B}', '${AG_A}') on conflict do nothing`);
+    const antes = avisos();
+    expect(donoDe(passagem(44, "same"))).toBe(AG_A);
+    expect(avisos()).toBe(antes);
+  });
+
+  it("o aviso é da gestão: o atendente não o lê, o admin lê", () => {
+    const q = "select count(*) from public.agent_inbox_items where kind = 'handoff_without_owner'";
+    expect(countAs(AG_A, q)).toBe(0);
+    expect(countAs(ADMIN, q)).toBeGreaterThan(0);
   });
 });

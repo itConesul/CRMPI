@@ -25,6 +25,7 @@ import { reportarEnvio, type MensagemEnviada } from "@/lib/automation/desfecho-d
 import { dadosDoFormularioDoContexto } from "@/lib/automation/dados-do-formulario";
 import { checarGuardasDeContato } from "@/lib/automation/guarda-do-contato";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
+import { avisarRecusaDeJanela, ehRecusaDeJanela, FRASE_FORA_DA_JANELA } from "@/lib/messaging/recusa-de-janela";
 import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
@@ -174,6 +175,14 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     desfecho.detail = { ...(desfecho.detail ?? {}), texto_gerado: texto };
     return desfecho;
   } catch (err) {
+    if (ehRecusaDeJanela(err)) {
+      await avisarRecusaDeJanela(ctx.admin, {
+        organizationId: ctx.organizationId,
+        conversationId: boundary.conversation_id,
+        origem: ctx.ruleName,
+      });
+      return { type: TIPO, status: "failed", error: FRASE_FORA_DA_JANELA, detail: { texto_gerado: texto } };
+    }
     return {
       type: TIPO,
       status: "failed",

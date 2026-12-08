@@ -47,6 +47,7 @@ import { motivoDoAviso, textoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
 import { carregarRosterDeAtendimento, podeAssumirAgora } from "@/lib/escalacao/atendentes";
 import type { QuemPodeAssumir } from "@/lib/escalacao/disponibilidade";
 import { logger } from "@/lib/logger";
+import { avisarRecusaDeJanela, CODIGO_FORA_DA_JANELA, ehRecusaDeJanela } from "@/lib/messaging/recusa-de-janela";
 
 /** Ator do envio — é o automático falando, não uma pessoa. */
 const ATOR_DO_AVISO = "handoff-orchestrator";
@@ -98,6 +99,14 @@ export async function avisarLeadDoCrm(
     );
     return { avisado: true };
   } catch (err) {
+    if (ehRecusaDeJanela(err)) {
+      await avisarRecusaDeJanela(admin, {
+        organizationId: input.organizationId,
+        conversationId: input.conversationId,
+        origem: "aviso de passagem para atendente",
+      });
+      return { avisado: false, porque: CODIGO_FORA_DA_JANELA };
+    }
     // PII fora do log: só o motivo da falha.
     const porque = err instanceof Error ? err.name : "erro_desconhecido";
     logger.warn("[handoff-orchestrator] aviso ao lead não saiu", {

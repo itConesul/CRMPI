@@ -65,15 +65,14 @@ describe("de onde vêm as definições", () => {
 describe("os elos que somem sem barulho", () => {
   it("a tela do inbox NÃO decide pelo nome do provider", () => {
     const fonte = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
-    expect(fonte).toMatch(/fonteDeTemplates/);
     expect(fonte, "a tela está nomeando provider").not.toMatch(/"zernio"|"meta_cloud"|"waha"/);
   });
 
-  it("o cache é POR FONTE — senão a lista de uma conta vaza para a outra", () => {
-    // Trocar de conversa entre canais com a mesma chave serviria o cache do
-    // anterior, e o operador mandaria um modelo que não existe nesta conta.
+  it("o cache é POR CONVERSA — senão a lista de um número vaza para o outro", () => {
+    // Desde a #71 a lista vem da conversa (o servidor resolve número e canal). Uma chave mais larga
+    // serviria o cache do anterior, e o operador mandaria um modelo que não existe neste número.
     const fonte = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
-    expect(fonte).toMatch(/queryKey: \["templates-da-conversa", fonte\]/);
+    expect(fonte).toMatch(/queryKey: \["modelos-da-conversa", conversationId\]/);
   });
 
   it("a aba existe dentro do canal do parceiro", () => {
