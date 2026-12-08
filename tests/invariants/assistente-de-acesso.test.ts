@@ -81,6 +81,26 @@ describe("0266 · o atalho 'liberar todos os funis atuais aos atendentes atuais'
   });
 });
 
+describe("0266 · o atalho não ressuscita quem saiu da equipe (revisão do #276, item 3)", () => {
+  const SAIU = "0266aaaa-1111-4000-8000-000000000009";
+  it("membro revogado não recebe acesso a funil nenhum, nem na primeira nem na segunda rodada", () => {
+    sql(`insert into auth.users (id, email) values ('${SAIU}', 'aa-saiu@invariant.test') on conflict do nothing;
+         insert into public.user_organizations (user_id, organization_id, role, accepted_at, revoked_at)
+           values ('${SAIU}', '${ORG}', 'agent', now(), now()) on conflict do nothing;`);
+    sql(`select public.fn_unit_access_grant_all('${ORG}', '${ADMIN}')`);
+    sql(`select public.fn_unit_access_grant_all('${ORG}', '${ADMIN}')`);
+    expect(sql(`select count(*) from public.user_pipeline_access where user_id = '${SAIU}'`)).toBe("0");
+  });
+
+  it("depois do atalho, 'Salvar acesso' do funil (troca da lista) segue funcionando: nenhum vínculo de quem saiu o trava", () => {
+    // O 422 que a revisora mediu vinha de um vínculo de quem saiu e ficou na tabela. Com o atalho só criando para ativos,
+    // a lista do funil contém apenas membros ativos.
+    expect(sql(`select count(*) from public.user_pipeline_access a join public.user_organizations m
+                 on m.organization_id = a.organization_id and m.user_id = a.user_id
+                where a.organization_id = '${ORG}' and m.revoked_at is not null`)).toBe("0");
+  });
+});
+
 describe("0266 · permissões", () => {
   it("as duas funções só são executáveis por service_role (nem anon, nem PUBLIC, nem authenticated)", () => {
     for (const a of ["fn_unit_access_preview(uuid)", "fn_unit_access_grant_all(uuid,uuid)"]) {
