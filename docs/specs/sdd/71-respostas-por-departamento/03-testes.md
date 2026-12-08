@@ -15,6 +15,9 @@ Cada teste leva o ID do critério no nome. Teste primeiro, vermelho provado, dep
 | RNF-21 | CA-48 | invariante | - | - | - | pendente |
 | RF-27 | CA-50 | invariante | - | - | - | pendente |
 | RF-21, RF-22 | CA-49 | E2E | - | - | - | pendente |
+| RF-23, RF-28 | CA-51 | invariante | - | - | - | pendente |
+| RF-28 | CA-52 | unitário | - | - | - | pendente |
+| RF-26 | CA-53 | unitário | - | - | - | pendente |
 
 ## Prova pela tela
 CA-49 em ambiente fresco estilo VPS, com evidência em `.superpowers/evidence/`. A spec Playwright nova entra
