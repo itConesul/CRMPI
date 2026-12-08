@@ -2,7 +2,7 @@
 issue: 68
 status: em-review
 branch-spec: docs/68-distribuicao-por-departamento
-pr-spec: "-"
+pr-spec: https://github.com/itConesul/CRMPI/pull/288
 branch-impl: "-"
 pr-impl: "-"
 ---
