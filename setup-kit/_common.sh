@@ -391,6 +391,25 @@ enter_project() {
   PROJECT_DIR="$(pwd)"
 }
 
+# ── Senha do banco que quebra a URL (#261) ───────────────────────────────────
+# O psql aceita `#` e `?` crus na senha; o worker lê a mesma string como URL e
+# recusa. O app sobe "healthy" e só o worker fica reiniciando. O `/` quebra os
+# dois lados. `@`, `:` e `!` não quebram o worker e ficam de fora.
+senha_do_banco_quebra_url() {  # senha_do_banco_quebra_url <connection string>
+  local resto="${1#*://}" credencial
+  case "$resto" in *@*) ;; *) return 1;; esac
+  credencial="${resto%@*}"
+  case "$credencial" in *:*) ;; *) return 1;; esac
+  case "${credencial#*:}" in *'#'*|*'?'*|*/*) return 0;; esac
+  return 1
+}
+
+# Nunca imprime a connection string: ela carrega a senha.
+como_codificar_a_senha() {
+  echo "   👉 Na connection string, troque dentro da senha:  # por %23   ? por %3F   / por %2F"
+  echo "      Ou redefina uma senha só com letras e números em Settings > Database > Reset database password."
+}
+
 # ── As DUAS conexões: a do app e a do schema ─────────────────────────────────
 # `SUPABASE_DB_URL` tinha dois papéis numa string só: ela vai para o `.env` dos
 # contêineres (o app fala com o banco por ela) E era a mesma que rodava

@@ -230,6 +230,19 @@ check ".env continua 600 (só o dono lê)" test -n "$(find .env -perm 600)"
 # ID local do rollback — que é o que a prova logo acima verifica.
 # Ver docs/doctrine/packaging.md, invariante 5.
 
+echo "── 4a. #261: quem instalou com senha sem codificar é avisado, sem o update parar"
+cp .env .env.antes-261
+sed -i.bak 's|^SUPABASE_DB_URL=.*|SUPABASE_DB_URL=postgresql://u:segredo#123@h:5432/postgres|' .env && rm -f .env.bak
+run_update --to v1.1.0 --force
+check "a atualização continua até o fim" test "$RC" -eq 0
+check "avisa que o worker não sobe com essa senha" grep -q "SUPABASE_DB_URL.*worker" "$OUTFILE"
+check "ensina a codificação" grep -q "%23" "$OUTFILE"
+check "não imprime a senha" test -z "$(grep -F 'segredo#123' "$OUTFILE" || true)"
+check "não reescreve a connection string" grep -q '^SUPABASE_DB_URL=postgresql://u:segredo#123@h:5432/postgres$' .env
+cp .env.antes-261 .env && rm -f .env.antes-261
+run_update --to v1.1.0 --force
+check "senha sem problema → silêncio" test -z "$(grep -F 'SUPABASE_DB_URL' "$OUTFILE" || true)"
+
 echo "── 4b. As três imagens sobem juntas, na mesma versão"
 # O worker e o scheduler eram `build:`-only no compose: `dc pull` os pulava e o
 # `up -d` sem --build recriava o contêiner sobre a imagem velha. O worker — o

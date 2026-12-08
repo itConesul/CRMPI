@@ -9,6 +9,8 @@
 | 2026-12-07 | Q-4: variável que não é texto fica de fora? | Não: entra, com um campo por variável | cMoreiraSul |
 | 2026-12-07 | Q-5: variável sem valor bloqueia o envio? | Sim (RF-07) | cMoreiraSul |
 | 2026-12-07 | Q-1, revista após o review: a IA fica fora da recusa? | Não. A recusa vale para qualquer ator, com tratamento nos caminhos automáticos (substitui a parte "a IA mantém a trava própria") | cMoreiraSul |
+| 2026-12-07 | Emenda: o CA-20 pedia `SendToolError` como recusa definitiva, mas o adaptador do motor também o repete | Motor sem mudança; a nova tentativa é barrada pelo `before_send` | cMoreiraSul |
+| 2026-12-07 | Emenda: envio já saído reapresentado com a janela fechada | Devolve a mensagem, sem recusar | cMoreiraSul |
 
 ## Comentários de review
 | Data | Revisor | Comentário | Resolução |

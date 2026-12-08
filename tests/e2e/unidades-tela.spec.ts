@@ -14,10 +14,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { abrirAtendimento } from "./helpers/atendimento";
 
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
-const TELA = "/app/settings/atendimento";
 const EVIDENCIA = path.join(process.cwd(), ".superpowers/evidence/unidades-tela");
 const SUFIXO = `${Date.now()}`.slice(-7);
 const UNIDADE = `Unidade E2E ${SUFIXO}`;
@@ -59,7 +59,7 @@ test.describe("tela de unidades", () => {
 
   test("o admin cria a unidade, liga o setor, é impedido de apagar com setor dentro, e apaga depois de tirá-lo", async ({ page }) => {
     await loginComoAdmin(page, creds);
-    await page.goto(TELA);
+    await abrirAtendimento(page);
     const secao = page.getByTestId("secao-unidades");
     await expect(secao).toBeVisible({ timeout: 30_000 });
 
@@ -114,7 +114,7 @@ test.describe("tela de unidades", () => {
     await page.locator("#password").fill(creds.password);
     await page.getByRole("button", { name: /entrar/i }).click();
     await page.waitForURL(/\/app/, { timeout: 60_000 });
-    await page.goto(TELA);
+    await abrirAtendimento(page);
 
     const cartao = page.getByTestId(`unidade-${UNIDADE}`);
     await expect(cartao).toBeVisible({ timeout: 30_000 });
