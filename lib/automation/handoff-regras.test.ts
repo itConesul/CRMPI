@@ -6,7 +6,7 @@ import { validarPassagens } from "./handoff-regras";
 
 const ORG = "org";
 type Linha = Record<string, unknown>;
-function banco(t: { funis: string[]; regras?: Linha[] }) {
+function banco(t: { funis: string[]; regras?: Linha[]; etapas?: Linha[] }) {
   return {
     from(tabela: string) {
       const q: Record<string, unknown> = {};
@@ -16,14 +16,19 @@ function banco(t: { funis: string[]; regras?: Linha[] }) {
       q.in = (_c: string, v: string[]) => ((ids = v), q);
       q.then = (ok: (v: unknown) => unknown) =>
         Promise.resolve({
-          data: tabela === "crm_pipelines" ? t.funis.filter((f) => (ids ?? []).includes(f)).map((id) => ({ id })) : (t.regras ?? []),
+          data:
+            tabela === "crm_pipelines"
+              ? t.funis.filter((f) => (ids ?? []).includes(f)).map((id) => ({ id }))
+              : tabela === "crm_stages"
+                ? (t.etapas ?? (ids ?? []).map((id) => ({ id, pipeline_id: id.replace(/^s-/, ""), is_won: false, is_lost: false, is_archived: false })))
+                : (t.regras ?? []),
           error: null,
         }).then(ok);
       return q;
     },
   } as unknown as SupabaseClient;
 }
-const acao = (from: string, to: string) => ({ type: "handoff_to_pipeline", config: { source_pipeline_id: from, pipeline_id: to, stage_id: "s" } });
+const acao = (from: string, to: string) => ({ type: "handoff_to_pipeline", config: { source_pipeline_id: from, pipeline_id: to, stage_id: `s-${to}` } });
 
 describe("validarPassagens", () => {
   it("regra sem passagem: nada a validar (e nenhuma consulta)", async () => {
@@ -39,6 +44,22 @@ describe("validarPassagens", () => {
       code: "handoff_pipeline_out_of_scope",
       details: { pipeline_ids: ["B"] },
     });
+  });
+
+  it("etapa de GANHO, de PERDA, arquivada ou de outro funil como destino → 422 handoff_stage_invalid", async () => {
+    const aberta = { pipeline_id: "B", is_won: false, is_lost: false, is_archived: false };
+    for (const etapa of [
+      { ...aberta, id: "s-B", is_won: true },
+      { ...aberta, id: "s-B", is_lost: true },
+      { ...aberta, id: "s-B", is_archived: true },
+      { ...aberta, id: "s-B", pipeline_id: "C" },
+    ]) {
+      expect(await validarPassagens(banco({ funis: ["A", "B"], etapas: [etapa] }), ORG, null, "lead.won", [acao("A", "B")])).toMatchObject({
+        code: "handoff_stage_invalid",
+        details: { stage_ids: ["s-B"] },
+      });
+    }
+    expect(await validarPassagens(banco({ funis: ["A", "B"], etapas: [{ ...aberta, id: "s-B" }] }), ORG, null, "lead.won", [acao("A", "B")])).toBeNull();
   });
 
   it("cadeia A→B→C passa; voltar fecha ciclo → 422 handoff_cycle com o caminho (CA-9)", async () => {

@@ -26,6 +26,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Conversation } from "@/lib/types/messaging";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { carregarAtores, carregarContexto } from "@/lib/visibilidade/carregar";
+import { podeVerConversa } from "@/lib/visibilidade/regra";
 
 export const dynamic = "force-dynamic";
 
@@ -141,6 +142,36 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
           requestId,
         });
       }
+    }
+  }
+
+  // Acesso por unidade ligado (spec 263, decisão do dono: recusar): o gerente de OUTRA unidade não enxerga a conversa
+  // que receberia, e ela some para ele. Quem transfere é avisado em vez de perder a conversa em silêncio. Falha fechada.
+  if (admin && papelDoDestino && roleAtLeast(papelDoDestino, "manager") && papelDoDestino !== "admin") {
+    try {
+      const contexto = await carregarContexto(admin, orgId);
+      if (contexto.unidadesLigado === true) {
+        const { data: alvo, error: alvoErr } = await supabase
+          .from("conversations")
+          .select("department_id")
+          .eq("organization_id", orgId)
+          .eq("id", id)
+          .maybeSingle();
+        if (alvoErr) throw new Error(alvoErr.message);
+        if (!alvo) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+        const ator = (await carregarAtores(admin, orgId, [input.to_user_id], contexto)).get(input.to_user_id);
+        const departmentId = (alvo as { department_id: string | null }).department_id;
+        if (!ator || !podeVerConversa(ator, contexto, { assignedToUserId: input.to_user_id, departmentId })) {
+          return fail(
+            "unprocessable_entity",
+            t("Esse gerente não tem acesso à unidade desta conversa. Escolha quem a enxerga ou peça ao administrador para liberar a unidade."),
+            422,
+            { requestId },
+          );
+        }
+      }
+    } catch (err) {
+      return erro500("Não foi possível verificar o alcance do destino.", err instanceof Error ? err.message : String(err));
     }
   }
 

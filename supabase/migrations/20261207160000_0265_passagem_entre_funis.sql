@@ -22,13 +22,22 @@ create table if not exists public.crm_lead_handoffs (
   rule_id         uuid references public.automation_rules(id) on delete set null,
   source_lead_id  uuid not null,
   target_lead_id  uuid not null,
+  -- o funil de DESTINO entra na chave de idempotência (revisão do #275): a mesma regra, o mesmo ganho e outro destino é OUTRA passagem
+  target_pipeline_id uuid,
   contact_id      uuid references public.contacts(id) on delete set null,
   created_at      timestamptz not null default now(),
   foreign key (source_lead_id, organization_id) references public.crm_leads (id, organization_id) on delete cascade,
   foreign key (target_lead_id, organization_id) references public.crm_leads (id, organization_id) on delete cascade,
-  unique (organization_id, rule_id, source_lead_id),
   check (source_lead_id <> target_lead_id)
 );
+-- Tabela que já existia na forma anterior (chave só por regra + origem): ganha o destino, preenche, troca a chave.
+alter table public.crm_lead_handoffs add column if not exists target_pipeline_id uuid;
+update public.crm_lead_handoffs h set target_pipeline_id = l.pipeline_id from public.crm_leads l
+ where l.id = h.target_lead_id and l.organization_id = h.organization_id and h.target_pipeline_id is null;
+alter table public.crm_lead_handoffs alter column target_pipeline_id set not null;
+alter table public.crm_lead_handoffs drop constraint if exists crm_lead_handoffs_organization_id_rule_id_source_lead_id_key;
+create unique index if not exists uq_crm_lead_handoffs_regra_origem_destino
+  on public.crm_lead_handoffs (organization_id, rule_id, source_lead_id, target_pipeline_id);
 create index if not exists idx_crm_lead_handoffs_source on public.crm_lead_handoffs (organization_id, source_lead_id);
 create index if not exists idx_crm_lead_handoffs_target on public.crm_lead_handoffs (organization_id, target_lead_id);
 
@@ -59,9 +68,10 @@ begin
   if not found then raise exception 'handoff_source_not_found' using errcode = 'P0002'; end if;
   if v_src.status <> 'won' then raise exception 'handoff_source_not_won' using errcode = '22023'; end if;
 
-  -- Idempotência: o mesmo ganho entregue de novo devolve o card que já nasceu.
+  -- Idempotência: o mesmo ganho entregue de novo PARA O MESMO DESTINO devolve o card que já nasceu.
   select h.target_lead_id into v_exist from public.crm_lead_handoffs h
-   where h.organization_id = p_org and h.rule_id is not distinct from p_rule and h.source_lead_id = p_source;
+   where h.organization_id = p_org and h.rule_id is not distinct from p_rule and h.source_lead_id = p_source
+     and h.target_pipeline_id = p_pipeline;
   if found then return jsonb_build_object('target_lead_id', v_exist, 'created', false); end if;
 
   if not exists (
@@ -88,8 +98,8 @@ begin
   values (p_org, p_pipeline, p_stage, v_src.contact_id, v_owner, v_src.title, 'automation', '{}'::text[])
   returning id into v_target;
 
-  insert into public.crm_lead_handoffs (organization_id, rule_id, source_lead_id, target_lead_id, contact_id)
-  values (p_org, p_rule, p_source, v_target, v_src.contact_id);
+  insert into public.crm_lead_handoffs (organization_id, rule_id, source_lead_id, target_lead_id, target_pipeline_id, contact_id)
+  values (p_org, p_rule, p_source, v_target, p_pipeline, v_src.contact_id);
 
   insert into public.crm_lead_activities (organization_id, lead_id, source_module, type, payload) values
     (p_org, p_source, 'automacao.handoff', 'handoff_out', jsonb_build_object('target_lead_id', v_target, 'rule_id', p_rule)),
