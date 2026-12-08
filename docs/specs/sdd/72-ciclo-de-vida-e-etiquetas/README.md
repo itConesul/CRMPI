@@ -2,7 +2,7 @@
 issue: 72
 status: em-review
 branch-spec: docs/72-ciclo-de-vida-e-etiquetas
-pr-spec: "-"
+pr-spec: https://github.com/itConesul/CRMPI/pull/287
 branch-impl: "-"
 pr-impl: "-"
 ---
