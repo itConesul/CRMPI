@@ -135,25 +135,35 @@ componente do P2, que cifra no servidor; endereço com busca de CEP se já exist
 (`POST /leads/{id}/win` com `dados`), que valida **com os valores propostos** (a função pura aceita a sobreposição), grava pagador e campos e move a etapa
 **numa transação** (RPC `fn_ganhar_com_dados`, desenho abaixo). Falha em qualquer passo desfaz tudo (CA-9).
 
-**`fn_ganhar_com_dados` e o selo (revisão do #290, ponto 3).** O desenho anterior (`security invoker`) não fechava: o selo exige o hash do estado **já alterado**, que o
-servidor não consegue ler antes de a função gravar, e `fn_lead_won_selar` é só de `service_role`, então a função não podia selar por dentro e o "salvar e ganhar"
-seria sempre recusado. Redesenho:
-1. `fn_ganhar_com_dados(p_org, p_lead, p_actor, p_dados jsonb, p_hash_validado text)` é **`security definer`**, `search_path` fixo, **`execute` só para `service_role`**
-   (as **duas** revogações do CLAUDE.md §9: `from public, anon`, e `authenticated` também fica sem). Quem chega a ela é o servidor, **depois** de validar.
-2. Antes de chamar, o servidor valida com a sobreposição (função pura) e pede o hash **do estado proposto** por uma função de leitura
-   `fn_ganho_estado_hash_proposto(p_lead, p_dados)` (`service_role`, sem escrita: aplica a sobreposição em memória à linha e ao pagador e devolve o hash). Esse é o
-   `p_hash_validado`.
-3. **De onde vêm a organização e o papel.** `service_role` não tem `auth.uid()`, então a função **não consegue** descobrir quem chamou: `p_org` e `p_actor` são
-   **parâmetros**, e só valem porque a **rota** os resolve de fonte confiável — `requireRole("agent")` sobre a **sessão** (`getUser()` + vínculo do usuário com a
-   organização), nunca do corpo da requisição nem de parâmetro de URL. O `{ lead, dados }` do body só diz *qual* negócio e *quais* dados; `p_org` e `p_actor` saem de
-   `authz.org.orgId` e `authz.user.id`. Como o chamador é a `service_role` e a função não pode confiar nos parâmetros por si, ela **confere dentro do corpo**:
-   (i) o negócio `p_lead` pertence a `p_org` (`crm_leads.organization_id = p_org`, senão `not_found`, sem revelar se o id existe em outra organização);
-   (ii) `p_actor` é membro de `p_org` com papel ≥ `agent` (lê o vínculo de membros). Isso não substitui o `requireRole` da rota: é a **segunda trava**, para que um
-   erro de roteamento na rota (org trocada, ator de outra organização) vire recusa e não escrita cruzada entre organizações. O CA-9 tem os dois casos de recusa
-   (negócio de outra organização; ator sem papel).
-   Em seguida, na mesma transação, trava a linha (`for update`); grava pagador, campos e `value_cents`
-   (CPF **já cifrado** pelo servidor); **recalcula** `fn_ganho_estado_hash` do estado que acabou de gravar e **compara com `p_hash_validado`** (diferente → `won_state_changed`
-   e tudo desfeito); insere o selo internamente e faz o `UPDATE … stage_id`, que a transição consome.
+**`fn_ganhar_com_dados` e o selo (revisão do #290, ponto 3; segunda rodada, travas de acesso e ordem do hash).** O desenho anterior (`security invoker`) não fechava: o selo
+exige o hash do estado **já alterado**, que o servidor não consegue ler antes de a função gravar, e `fn_lead_won_selar` é só de `service_role`. Redesenho: a função
+é **`security definer`** (`execute` só para `service_role`, as **duas** revogações do CLAUDE.md §9). ⚠️ Por ser `definer`, **a RLS não vale dentro dela**: sem travas
+próprias, um atendente poderia ganhar e alterar um negócio de funil a que não tem acesso. Por isso há **duas travas**, uma em cada camada, e a sequência abaixo.
+
+**Rota `POST /leads/{id}/win` com `dados`, na ordem:**
+1. `requireRole("agent")` sobre a **sessão** (`getUser()`): `p_org = authz.org.orgId` e `p_actor = authz.user.id`. **Nunca** do body nem da URL; o body só diz *qual* negócio e *quais* dados.
+2. **Trava (a), na rota, com o cliente de SESSÃO (RLS valendo):** lê o negócio e o pagador (contato/empresa). Negócio que não aparece → `404` (não revela se existe em
+   outra organização ou em funil sem acesso). Confere que a pessoa **pode editar o pagador** (papel mínimo das políticas de UPDATE de contato e empresa, NV-6): sem permissão → `403`.
+   Nada é gravado até aqui.
+3. **Pede o hash do estado proposto ANTES de ler os dados para validar**, como no fluxo sem `dados`: `fn_ganho_estado_hash_proposto(lead, dados)` (`service_role`, só leitura:
+   aplica a sobreposição em memória à linha e ao pagador). Esse é o `p_hash_validado`.
+4. **Só então lê os dados atuais** (cliente de sessão), aplica a sobreposição e roda `validarGanho`. Faltas → `422 won_requirements_missing`. Sem faltas, chama a função.
+   *Por que nesta ordem:* se o hash fosse pedido **depois** de ler os dados, uma edição feita entre a leitura e o hash entraria no hash e a validação (feita sobre os dados
+   antigos) valeria para um estado que ninguém validou. Com o hash **antes**, a edição no intervalo faz o estado que a função grava (estado atual + sobreposição) ter
+   hash diferente de `p_hash_validado`, e a função recusa com `won_state_changed`.
+
+**Dentro de `fn_ganhar_com_dados(p_org, p_lead, p_actor, p_dados jsonb, p_hash_validado text)`, numa só transação:**
+- **Trava (b), segunda, no corpo.** `service_role` não tem `auth.uid()` e os predicados de visibilidade do repositório **leem `auth.uid()`** (`fn_can_view_pipeline(p_org, p_pipeline)`,
+  baseline.sql l.25313; `fn_can_view_lead(p_org, p_owner_user_id, p_pipeline)`, l.25341, que compõe a de 2 argumentos da l.5706; `fn_role_at_least`). Por isso a função
+  fixa o ator **localmente à transação** — `set_config('request.jwt.claim.sub', p_actor::text, true)` — e avalia **exatamente o predicado da política `crm_leads_update`**
+  (baseline l.25495): `fn_role_at_least(p_org,'agent') and fn_can_view_pipeline(p_org, pipeline_id) and (fn_role_at_least(p_org,'manager') or fn_can_view_lead(p_org, owner_user_id, pipeline_id))`.
+  Para o pagador, `fn_can_view_contact(p_org, contact_id)` (l.25621) e o mesmo papel mínimo da rota. **Sem acesso → recusa** (`not_found`, sem revelar). Usar os **mesmos**
+  predicados e não uma cópia com o ator por parâmetro evita duas regras de acesso que divergem (DIRC). Custo declarado e **NV-8**: o `set_config` local muda o que
+  `auth.uid()` devolve até o fim da transação (o que também atribui ao ator os gatilhos que a transação dispara); precisa de teste de que não vaza para a conexão seguinte.
+- Antes disso, as conferências de identidade: o negócio pertence a `p_org` (`crm_leads.organization_id = p_org`, senão `not_found`) e `p_actor` é membro de `p_org` com papel ≥ `agent`.
+  Elas não substituem o `requireRole` da rota: `p_org` e `p_actor` são **parâmetros** e só valem porque a rota os resolveu da sessão.
+- Trava a linha (`for update`); grava pagador, campos e `value_cents` (CPF **já cifrado** pelo servidor); **recalcula** `fn_ganho_estado_hash` do estado que acabou de gravar e
+  **compara com `p_hash_validado`** (diferente → `won_state_changed`, tudo desfeito); insere o selo internamente e faz o `UPDATE … stage_id`, que a transição consome.
 **Por que isto não abre uma porta que pula o selo:** (i) a função **não desliga nem contorna** o trigger (nenhum `session_replication_role`, nenhuma bandeira de
 exceção): o selo que ela cria é consumido pela **mesma** transição das outras portas; (ii) ela só grava **o que foi validado**: o hash do estado que ela escreveu tem de ser
 igual ao hash que o servidor validou, então uma chamada não consegue gravar dado diferente do que a regra aprovou; (iii) não é alcançável pela REST nem pelo `anon`/`authenticated`

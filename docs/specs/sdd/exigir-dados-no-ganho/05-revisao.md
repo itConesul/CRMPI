@@ -58,6 +58,12 @@ existe. Só valem hoje a empresa 1:1 por `contacts.company_id` (spec 171) e o en
 | 3 | `fn_ganhar_com_dados` não fecha com o selo | `security definer`, só `service_role`, filtro de organização e de papel no corpo, as duas revogações; grava, **recalcula o hash do que gravou, compara com o hash que o servidor validou** e sela por dentro. Por que não abre porta: §2.7 | `02-design.md` §2.7; CA-9; G3 e G5 |
 | menor | `companies` → `crm_companies` (§1.6); "5 campos" → 4 (§2.2; o total é `value_cents`); "duas portas" → três | feitos | `02-design.md`; este arquivo |
 
+## Segunda revisão do #290 por @cMoreiraSul (sobre `7f3451d`): corrigido (só documentação)
+| # | Ponto | Correção | Onde |
+|---|---|---|---|
+| 1 (bloqueia) | `fn_ganhar_com_dados` é `security definer`, a RLS não vale dentro dela, e organização + papel não bastam: um atendente poderia ganhar e alterar negócio de funil sem acesso | **Duas travas.** (a) a rota lê negócio e pagador com o **cliente de sessão** (RLS valendo): negócio invisível → `404`; sem permissão no pagador → `403`. (b) dentro da função, o `p_actor` é fixado por `set_config(..., true)` e avalia o **mesmo** predicado da política `crm_leads_update` (`fn_can_view_pipeline` 2 arg, `fn_can_view_lead` 3 arg, citados com a linha do `baseline.sql`). Achado: esses predicados leem `auth.uid()`, que a `service_role` não tem, daí o `set_config`; custo declarado como **NV-8** | `02-design.md` §2.7; CA-9; G5 |
+| 2 (menor) | O hash proposto deve ser pedido **antes** de ler os dados | Sequência reescrita (§2.7, passos 3 e 4) com a justificativa; caso novo no CA-2c ("ordem do hash") | `02-design.md` §2.7; CA-2c |
+
 **G3 e G5 conferidos contra o desenho novo:** o G3 ganha `fn_ganho_estado_hash(crm_leads)`, `fn_ganho_estado_hash_atual` e a porta do `INSERT` que recusa sempre; o G5 ganha o `security definer` com `fn_ganho_estado_hash_proposto`. A ordem G3 → G4 → G5 continua: o G5 só chama selo que o G3 já criou.
 
 **Obrigatório antes do G3:** ler o #265 (gatilhos de ganho/perda) — está no NÃO VERIFICADO e agora também no `04-tarefas.md`.
