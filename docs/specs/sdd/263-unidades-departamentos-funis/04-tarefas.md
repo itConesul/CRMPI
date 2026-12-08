@@ -104,7 +104,7 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 | 8.1 | Pré-visualização em modo sombra (aplica a regra nova sem ligar) | RF-14 | [x] (PR8: `fn_unit_access_preview` conta em modo leitura o que mudaria. Desvio: contagens por grupo, não uma simulação linha a linha da regra por pessoa) |
 | 8.2 | Atalho explícito "liberar todos os funis atuais aos atendentes atuais" | RF-15 | [x] (PR8: `fn_unit_access_grant_all` + botão explícito) |
 | 8.3 | `PATCH /organization/unit-access` (exige `department_isolation`), audit | RF-14 | [x] (PR8: `GET/PATCH /api/v1/settings/unit-access`, no padrão de `settings/department-isolation`; exige o isolamento por departamento; audit `unit_access.changed`) |
-| 8.4 | Avisos `access_removed_with_cards`, `pipeline_moved_department` | RF-17 | **NÃO FEITO** (avisos `access_removed_with_cards` e `pipeline_moved_department` na Central; CA-11 pendente) |
+| 8.4 | Avisos `access_removed_with_cards`, `pipeline_moved_department` | RF-17 | [x] parcial. **Feito:** `access_removed_with_cards` (um aviso por funil em que a pessoa tinha negócios abertos, com a contagem, só para gerente e admin; emitido dentro de `fn_substituir_vinculos_acesso`; prova em `tests/invariants/acesso-removido-avisa-gerente.test.ts`). **NÃO FEITO:** `pipeline_moved_department` (CA-11 pendente) |
 | 8.5 | Mapa vivo, jornada J23, specs e2e, runbook; `pnpm test:shell` | todos | [x] parcial (PR8: mapa vivo, J23 no mapa de jornadas, e2e `acesso-por-unidade-assistente`, runbook). `pnpm test:shell` não se aplica (sem mudança de kit) |
 
 ## ⚠️ O interruptor `unit_access` NÃO pode ser ligado em produção até estas pendências fecharem
@@ -119,7 +119,7 @@ O assistente do PR8 existe e a regra funciona nas telas e na API de sessão, mas
 5. As correções de RLS pedidas na revisão: ~~gerente cria funil~~ (corrigido no #272: a policy de SELECT lê o departamento da própria linha) e atendente cadastra contato com o interruptor ligado (`insert … returning`, #274), e o gerente editar funis (Q-7): **feito no #272**, com a chave ligada só o `admin` escreve em `crm_pipelines`; o gerente lê (`funil-criar-com-interruptor-ligado.test.ts`).
 
 **De ACABAMENTO — não bloqueiam a segurança, mas a experiência:**
-6. Avisos na Central: `access_removed_with_cards` / `pipeline_moved_department` (8.4, e com eles o CA-11), `entry_funnel_invalid` (6.3) e `handoff_failed` (7.5).
+6. Avisos na Central: `pipeline_moved_department` (8.4, e com ele o CA-11; `access_removed_with_cards` já está feito), `entry_funnel_invalid` (6.3) e `handoff_failed` (7.5).
 7. A lista de contatos explicar o 409 `cpf_in_use` na tela.
 8. Medição de desempenho com 200 mil contatos (4.7).
 9. O rodízio de atendimento ignora o departamento do número (apontado na revisão do #268): conversa pode ser atribuída a quem não é do setor.
