@@ -327,6 +327,9 @@ export async function DELETE(
     // Canal arquivado some de Conexões e o PATCH do departamento responde 404 para ele; se ficasse preso ao setor,
     // a FK passaria a barrar a exclusão do setor ("Desligue o número do setor") sem haver onde desligar.
     department_id: null,
+    // O funil de entrada depende do departamento (CHECK `channel_sessions_entry_needs_department`): sai junto.
+    entry_pipeline_id: null,
+    entry_stage_id: null,
   };
 
   if (session.provider === CHANNEL_PROVIDER_WAHA) {
