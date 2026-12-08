@@ -11,6 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { Actor } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
+import { avisarRecusaDeJanela, ehRecusaDeJanela } from "@/lib/messaging/recusa-de-janela";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SerializedStep } from "./serialize";
 
@@ -159,6 +160,14 @@ export async function sendFinalResponse(
     );
     return message.id;
   } catch (err) {
+    if (ehRecusaDeJanela(err)) {
+      await avisarRecusaDeJanela(input.supabase, {
+        organizationId: input.organizationId,
+        conversationId: input.conversationId,
+        origem: "resposta do assistente",
+      });
+      return null;
+    }
     console.error("[agent-runtime] sendFinalResponse failed", err);
     return null;
   }

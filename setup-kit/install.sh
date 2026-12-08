@@ -296,6 +296,12 @@ v_db_url() {
     *"[YOUR-PASSWORD]"*|*"[SUA-SENHA]"*|*"[your-password]"*)
       echo "Você colou a string com o [YOUR-PASSWORD] no meio — troque isso pela senha do banco (a que você definiu ao criar o projeto)."; return 1;;
   esac
+  # Antes de conectar: o psql aceitaria, e quem recusa é o worker, depois (#261).
+  if senha_do_banco_quebra_url "$1"; then
+    echo "A senha do banco tem um caractere (# ? ou /) que precisa ser codificado, senão o CRM instala e o worker não sobe."
+    como_codificar_a_senha
+    return 1
+  fi
   case "$1" in
     *db.*.supabase.co*)
       echo "Essa é a 'Direct connection' do Supabase — ela só existe em IPv6 e o VPS é IPv4, então nunca conecta."
