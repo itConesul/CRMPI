@@ -92,11 +92,11 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 ### PR7 — Passagem A→B
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 7.1 | Migration: `crm_lead_handoffs`, `fn_handoff_lead` (transação única), `revoke` | RF-12 | [ ] |
-| 7.2 | Ação `handoff_to_pipeline` + testes de idempotência e de `skip/link/create` | RF-12, RF-13 | [ ] |
-| 7.3 | Validação de ciclo ao salvar; corte de 5 saltos | RF-13 | [ ] |
-| 7.4 | Autorização de quem configura (alcance de A e B) | RNF-1 | [ ] |
-| 7.5 | Assistente na tela de regras; atividades; aviso `handoff_failed` | RF-16, RF-17 | [ ] |
+| 7.1 | Migration: `crm_lead_handoffs`, `fn_handoff_lead` (transação única), `revoke` | RF-12 | [x] (PR7: migration 0265, `passagem-entre-funis.test.ts`) |
+| 7.2 | Ação `handoff_to_pipeline` + testes de idempotência e de `skip/link/create` | RF-12, RF-13 | [x] (PR7: ação `handoff_to_pipeline`; Q-11a: sempre cria, sem `skip`; dono `none/same/fixed`) |
+| 7.3 | Validação de ciclo ao salvar; corte de 5 saltos | RF-13 | [x] (PR7: `handoff-ciclo.ts` e `validarPassagens` ao salvar; corte de 5 saltos no banco) |
+| 7.4 | Autorização de quem configura (alcance de A e B) | RNF-1 | [x] (PR7: quem configura precisa ver os dois funis, sob a RLS) |
+| 7.5 | Assistente na tela de regras; atividades; aviso `handoff_failed` | RF-16, RF-17 | [x] parcial (PR7: formulário na tela de regras e atividade nos dois cards). **Pendente**: aviso `handoff_failed` na Central (hoje o motivo vai ao registro da regra, aba Atividade) |
 
 ### PR8 — Assistente de ativação
 | # | Tarefa | Cobre | Feito |

@@ -7,6 +7,7 @@ import type { TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 export type ActionType =
   | "create_or_move_lead"
+  | "handoff_to_pipeline"
   | "send_whatsapp_message"
   | "send_ai_message"
   | "add_tag"
@@ -27,6 +28,7 @@ export const TRIGGER_LABELS: Record<TriggerEvent, string> = {
 
 export const ACTION_LABELS: Record<ActionType, string> = {
   create_or_move_lead: "Criar/mover lead no funil",
+  handoff_to_pipeline: "Passar o negócio ganho para outro funil",
   send_whatsapp_message: "Enviar mensagem no WhatsApp",
   send_ai_message: "Mensagem escrita pela IA",
   add_tag: "Adicionar tag",

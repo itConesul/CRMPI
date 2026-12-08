@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptRuleActionSecrets } from "@/lib/webhooks/secrets";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { validarPassagens } from "@/lib/automation/handoff-regras";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       requestId,
       details: parsed.error.flatten(),
     });
+  }
+
+  // Passagem entre funis (spec 263, PR7): gatilho, alcance de quem configura e ciclo, ANTES de gravar.
+  try {
+    const erro = await validarPassagens(await createClient(), activeOrg.orgId, null, parsed.data.trigger_event, parsed.data.actions);
+    if (erro) return fail(erro.code, t(erro.message), erro.status, { requestId, ...(erro.details ? { details: erro.details } : {}) });
+  } catch (err) {
+    return fail("internal_error", (err as Error).message, 500, { requestId });
   }
 
   // Secrets de call_webhook nunca ficam em claro no jsonb (migration 0041).
