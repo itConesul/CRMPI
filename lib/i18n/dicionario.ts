@@ -7742,6 +7742,12 @@ export const DICIONARIO: Traducoes = {
   "O acesso por unidade está ligado e depende do isolamento por departamento. Desligue antes o acesso por unidade.": {
     es: "El acceso por unidad está activado y depende del aislamiento por departamento. Desactiva antes el acceso por unidad.",
   },
+  "O acesso por unidade ainda não pode ser ligado: há pendências de segurança abertas.": { es: "El acceso por unidad aún no se puede activar: hay pendientes de seguridad abiertos." },
+  "Pendências de segurança que impedem de ligar:": { es: "Pendientes de seguridad que impiden activarlo:" },
+  "Token de API e MCP ainda não conhecem o funil, e a busca de contato por token não aplica a regra.": { es: "El token de API y MCP aún no conocen el embudo, y la búsqueda de contacto por token no aplica la regla." },
+  "Os 61 pontos da varredura de card, funil e etapa ainda não foram classificados um a um, e há relatórios e conversões com client administrativo.": { es: "Los 61 puntos del barrido de tarjeta, embudo y etapa aún no se clasificaron uno a uno, y hay informes y conversiones con cliente administrativo." },
+  "Tabelas filhas de contato (solicitações de LGPD, pedidos, capturas de webhook e semelhantes) ainda têm política só por organização.": { es: "Las tablas hijas de contacto (solicitudes de LGPD, pedidos, capturas de webhook y similares) aún tienen política solo por organización." },
+  "A sobrecarga antiga de 2 argumentos de fn_can_view_lead ainda existe e deixa um caminho sem funil.": { es: "La sobrecarga antigua de 2 argumentos de fn_can_view_lead aún existe y deja un camino sin embudo." },
   "Ligue antes o isolamento por departamento. O acesso por unidade vem um degrau acima dele.": { es: "Activa antes el aislamiento por departamento. El acceso por unidad va un escalón por encima." },
   "O que mudaria se você ligasse agora:": { es: "Qué cambiaría si lo activaras ahora:" },
   "atendentes e visualizadores ficariam sem nenhum funil liberado.": { es: "agentes y visualizadores se quedarían sin ningún embudo habilitado." },

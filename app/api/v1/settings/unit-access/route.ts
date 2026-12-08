@@ -3,7 +3,8 @@
  * PATCH /api/v1/settings/unit-access — liga ou desliga (`admin`)
  *
  * Spec 263, PR8 (RF-14). O interruptor é `organizations.settings.unit_access.enabled`, desligado por padrão: ESTA é a única porta
- * que o liga. Ligar exige o isolamento por departamento já ligado (Q-1: a regra por unidade é um degrau acima da de setor, e
+ * que o liga. Ligar exige as pendências de segurança do `04-tarefas.md` fechadas (409 `unit_access_blocked_by_pending_security`, com
+ * `details.pending`; fonte única em `lib/visibilidade/pendencias-ativacao.ts`) e o isolamento por departamento já ligado (Q-1: a regra por unidade é um degrau acima da de setor, e
  * ligar só um deixaria a organização num meio-termo que ninguém decidiu) e devolve 409 `department_isolation_required` com o
  * que falta. Desligar é sempre permitido. Mandar o valor que já vale não grava nem audita.
  *
@@ -24,6 +25,7 @@ import { validateRequest } from "@/lib/schemas";
 import { unitAccessSchema, type UnitAccessInput } from "@/lib/schemas/acesso";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lerSetorLigado, lerUnidadesLigado } from "@/lib/visibilidade/carregar";
+import { PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO, pendenciasAbertas } from "@/lib/visibilidade/pendencias-ativacao";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +52,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (ePrevia) return erroDoBanco(ePrevia.message, requestId, org.orgId, user.idioma);
 
   return ok(
-    { enabled: lerUnidadesLigado(settings), department_isolation_enabled: lerSetorLigado(settings), preview: previa },
+    {
+      enabled: lerUnidadesLigado(settings),
+      department_isolation_enabled: lerSetorLigado(settings),
+      // As pendências de segurança que travam o "ligar" (fonte única: lib/visibilidade/pendencias-ativacao.ts).
+      pending_security: PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO.map(({ id, descricao }) => ({ id, description: descricao })),
+      preview: previa,
+    },
     { requestId },
   );
 }
@@ -82,6 +90,20 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const atual = (orgRow.settings as Settings | null) ?? {};
   const anterior = lerUnidadesLigado(atual);
   if (anterior === input.enabled) return ok({ enabled: anterior }, { requestId });
+
+  // Ligar exige as pendências de SEGURANÇA fechadas (spec 263, 04-tarefas.md). Vem ANTES do isolamento: com pendência aberta, ligar o
+  // isolamento não adianta, e a mensagem certa é a que diz que a regra ainda não é segura para ligar.
+  if (input.enabled) {
+    const pendentes = pendenciasAbertas();
+    if (pendentes.length > 0) {
+      return fail(
+        "unit_access_blocked_by_pending_security",
+        traduzir("O acesso por unidade ainda não pode ser ligado: há pendências de segurança abertas.", user.idioma),
+        409,
+        { requestId, details: { pending: pendentes } },
+      );
+    }
+  }
 
   // Ligar exige o isolamento por departamento ligado (Q-1). Nunca liga o outro em silêncio.
   if (input.enabled && !lerSetorLigado(atual)) {

@@ -28,7 +28,12 @@ interface Previa {
   departamentos_sem_unidade: number;
   numeros_sem_departamento: number;
 }
-interface Estado { enabled: boolean; department_isolation_enabled: boolean; preview: Previa }
+interface Estado {
+  enabled: boolean;
+  department_isolation_enabled: boolean;
+  pending_security: Array<{ id: string; description: string }>;
+  preview: Previa;
+}
 
 const CHAVE = ["unit-access"] as const;
 
@@ -61,6 +66,8 @@ export function AcessoPorUnidadeSecao() {
   }
   const p = data.preview;
   const faltaIsolamento = !data.enabled && !data.department_isolation_enabled;
+  const pendencias = data.enabled ? [] : (data.pending_security ?? []);
+  const travado = pendencias.length > 0;
 
   return (
     <Card className="space-y-3 p-4" data-testid="acesso-por-unidade">
@@ -76,7 +83,7 @@ export function AcessoPorUnidadeSecao() {
             {t("Desligar acesso por unidade")}
           </Button>
         ) : (
-          <Button type="button" size="sm" disabled={ocupado || confirmando || faltaIsolamento} data-testid="acesso-por-unidade-ligar" onClick={() => setConfirmando(true)}>
+          <Button type="button" size="sm" disabled={ocupado || confirmando || faltaIsolamento || travado} data-testid="acesso-por-unidade-ligar" onClick={() => setConfirmando(true)}>
             {t("Ligar acesso por unidade")}
           </Button>
         )}
@@ -85,6 +92,16 @@ export function AcessoPorUnidadeSecao() {
       <p className="text-xs text-muted-foreground">
         {t("Com o acesso por unidade ligado, o gerente vê só as unidades dele; atendente e quem só visualiza veem só os funis liberados a eles. Desligado, nada disso vale.")}
       </p>
+      {travado && (
+        <div className="space-y-1 text-sm text-amber-700" role="status" data-testid="acesso-por-unidade-pendencias">
+          <p className="font-medium">{t("Pendências de segurança que impedem de ligar:")}</p>
+          <ul className="list-disc pl-5">
+            {pendencias.map((p) => (
+              <li key={p.id} data-testid={`pendencia-${p.id}`}>{t(p.description)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {faltaIsolamento && (
         <p className="text-sm text-amber-700" role="status" data-testid="acesso-por-unidade-falta-isolamento">
           {t("Ligue antes o isolamento por departamento. O acesso por unidade vem um degrau acima dele.")}

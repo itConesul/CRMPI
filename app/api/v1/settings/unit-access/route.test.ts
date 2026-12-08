@@ -9,12 +9,19 @@ import { NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { pendenciasAbertas as pendenciasReais, PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO } from "@/lib/visibilidade/pendencias-ativacao";
 
 import { GET, PATCH } from "./route";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
+// A lista REAL é provada em `lib/visibilidade/pendencias-ativacao.test.ts` e no bloco "pendências de segurança" abaixo. Nos demais
+// testes a lista é esvaziada para exercitar o fluxo que vale quando todas as pendências fecharem.
+vi.mock("@/lib/visibilidade/pendencias-ativacao", async (importOriginal) => {
+  const real = await importOriginal<Record<string, unknown>>();
+  return { ...real, pendenciasAbertas: vi.fn(() => [] as string[]) };
+});
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -38,6 +45,7 @@ const req = (corpo: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(pendenciasReais).mockReturnValue([]);
   vi.mocked(requireRole).mockResolvedValue({ ok: true, user: { id: USER, idioma: "pt-BR" }, org: { orgId: ORG, name: "O", role: "admin" } } as never);
 });
 
@@ -91,7 +99,51 @@ describe("GET /settings/unit-access", () => {
     const db = banco({ department_isolation: { enabled: true } });
     const r = await GET(new NextRequest("http://localhost/api/v1/settings/unit-access"));
     expect(r.status).toBe(200);
-    expect((await r.json()).data).toEqual({ enabled: false, department_isolation_enabled: true, preview: { operadores: 3 } });
+    const corpo = (await r.json()).data;
+    expect(corpo).toMatchObject({ enabled: false, department_isolation_enabled: true, preview: { operadores: 3 } });
+    expect(corpo.pending_security.map((p: { id: string }) => p.id)).toEqual(PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO.map((p) => p.id));
     expect(db.rpcs).toEqual(["fn_unit_access_preview"]);
+  });
+});
+
+describe("PATCH /settings/unit-access — pendências de segurança (spec 263, #276)", () => {
+  const IDS = ["token_e_mcp_sem_funil", "varredura_de_card_funil_e_etapa"];
+
+  it("ligar COM pendência aberta → 409 unit_access_blocked_by_pending_security com a lista, nada gravado nem auditado", async () => {
+    vi.mocked(pendenciasReais).mockReturnValue(IDS);
+    const db = banco({ department_isolation: { enabled: true } });
+    const r = await PATCH(req({ enabled: true }));
+    expect(r.status).toBe(409);
+    const corpo = await r.json();
+    expect(corpo.error.code).toBe("unit_access_blocked_by_pending_security");
+    expect(corpo.error.details.pending).toEqual(IDS);
+    expect(db.updates).toHaveLength(0);
+    expect(vi.mocked(audit)).not.toHaveBeenCalled();
+  });
+
+  it("a trava vem ANTES do isolamento: sem isolamento e com pendência, o código é o da pendência", async () => {
+    vi.mocked(pendenciasReais).mockReturnValue(IDS);
+    const db = banco({ visibility_mode: "all" });
+    const r = await PATCH(req({ enabled: true }));
+    expect(r.status).toBe(409);
+    expect((await r.json()).error.code).toBe("unit_access_blocked_by_pending_security");
+    expect(db.updates).toHaveLength(0);
+  });
+
+  it("desligar é SEMPRE permitido, mesmo com pendência aberta", async () => {
+    vi.mocked(pendenciasReais).mockReturnValue(IDS);
+    const db = banco({ unit_access: { enabled: true } });
+    expect((await PATCH(req({ enabled: false }))).status).toBe(200);
+    expect(db.updates).toEqual([{ settings: { unit_access: { enabled: false } } }]);
+  });
+
+  it("com a lista vazia, ligar segue o fluxo de antes (isolamento exigido; com ele, liga)", async () => {
+    vi.mocked(pendenciasReais).mockReturnValue([]);
+    const sem = banco({});
+    expect((await (await PATCH(req({ enabled: true }))).json()).error.code).toBe("department_isolation_required");
+    expect(sem.updates).toHaveLength(0);
+    const com = banco({ department_isolation: { enabled: true } });
+    expect((await PATCH(req({ enabled: true }))).status).toBe(200);
+    expect(com.updates).toHaveLength(1);
   });
 });
