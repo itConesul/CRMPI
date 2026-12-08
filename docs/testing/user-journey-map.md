@@ -2149,3 +2149,18 @@ Spec `tests/e2e/janela-fechada-so-modelo.spec.ts` (PRD-05, #71).
 
 **Limites:** canal, conversa e modelo são criados direto no banco. Sem conta na Meta, a entrega ao cliente não é
 provada. O aviso na Central para envio automático barrado é coberto por teste unitário, não por esta spec.
+
+## J28 — Finalizar o atendimento, achar nas abas e arquivar `[P1]` (2026-12-08)
+
+Spec `tests/e2e/encerramento-atendimento.spec.ts`, caso CA-06/CA-15 (PRD-06, #72).
+
+| Caso | O que prova | Estado |
+|---|---|---|
+| J28.1 | A conversa assumida é finalizada, o contador de "Em atendimento" zera em até 5 s e ela aparece em Finalizadas; arquivada, aparece em Arquivadas | PASSOU local (build de produção) |
+| J28.2 | Em 1280×720 e 390×844 as sete abas são clicáveis e a página não rola para o lado | PASSOU local (build de produção) |
+
+**Limites:** contato, canal e conversa são criados direto no banco.
+
+**Achado, não corrigido:** a barra de abas mede 433 px de conteúdo. Em 1280×720 ela tem 247 px, e Finalizadas,
+Arquivadas e Automático não aparecem inteiras; em 390×844 tem 317 px, e ficam de fora Arquivadas e Automático. Não
+há sinal de que existem mais abas.

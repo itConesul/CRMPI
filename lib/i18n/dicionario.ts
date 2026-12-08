@@ -4426,6 +4426,8 @@ export const DICIONARIO: Traducoes = {
   },
   "Pausando...": { es: "Pausando..." },
   "Fechar esta conversa?": { es: "¿Cerrar esta conversación?" },
+  "Finalizar atendimento": { es: "Finalizar atención" },
+  "Arquivar esta conversa?": { es: "¿Archivar esta conversación?" },
   Automático: { es: "Automático" },
   Alguém: { es: "Alguien" },
   "Nota interna · só o time vê": { es: "Nota interna · solo la ve el equipo" },

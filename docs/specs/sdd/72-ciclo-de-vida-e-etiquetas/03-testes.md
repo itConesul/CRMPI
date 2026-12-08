@@ -7,9 +7,9 @@
 | RF-01 | CA-02 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-02` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
 | RF-02 | CA-03 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-03` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
 | RF-03 | CA-04 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-04` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
-| RF-04 | CA-05 | unitário | - | T2 | - | pendente |
-| RF-05, RF-06 | CA-06 | E2E | - | T2 | - | pendente |
-| RF-06 | CA-07 | unitário | - | T2 | - | pendente |
+| RF-04 | CA-05 | unitário | `tests/unit/inbox-finalizar-e-arquivar.test.tsx::CA-05` | T2 | `pnpm exec vitest run tests/unit/inbox-finalizar-e-arquivar.test.tsx` | provado (local) |
+| RF-05, RF-06 | CA-06 | E2E | `tests/e2e/encerramento-atendimento.spec.ts::CA-06 e CA-15` | T2 | `playwright test tests/e2e/encerramento-atendimento.spec.ts` | provado (local) |
+| RF-06 | CA-07 | unitário | `tests/unit/inbox-finalizar-e-arquivar.test.tsx::CA-07` | T2 | `pnpm exec vitest run tests/unit/inbox-finalizar-e-arquivar.test.tsx` | provado (local) |
 | RF-07 | CA-08 | integração | `tests/invariants/service-boundary.test.ts::antigo/igual/outbound não reabre…` (existe) + casos novos de arquivada, dono e departamento | T3 | `pnpm test:db` | pendente |
 | RF-07 | CA-09 | E2E | `tests/e2e/encerramento-atendimento.spec.ts` (existe) | T3 | - | pendente |
 | RF-08 | CA-10 | unitário | - | T4 | - | pendente |
@@ -17,7 +17,7 @@
 | RNF-01 | CA-12 | unitário | - | T4 | - | pendente |
 | RF-10 | CA-13 | unitário | - | T5 | - | pendente |
 | RF-09, RF-10 | CA-14 | E2E | - | T5 | - | pendente |
-| RNF-03 | CA-15 | E2E (medição) | - | T2 | - | pendente |
+| RNF-03 | CA-15 | E2E (medição) | `tests/e2e/encerramento-atendimento.spec.ts::CA-06 e CA-15` | T2 | `playwright test tests/e2e/encerramento-atendimento.spec.ts` | provado (local) |
 
 **CA-08 e CA-09** vigiam comportamento que já existe: não há "vermelho antes". A prova de que o teste
 vigia é a sabotagem (retirar a reabertura num banco descartável e ver reprovar). Se um deles não cobrir
