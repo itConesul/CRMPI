@@ -25379,6 +25379,7 @@ create policy "crm_stages_select" on public.crm_stages
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
+-- Q-7: etapa é parte do funil; com o interruptor ligado só o admin escreve (o gerente lê e segue movendo cards).
 drop policy if exists "crm_stages_manager_write" on public.crm_stages;
 drop policy if exists "crm_stages_insert" on public.crm_stages;
 drop policy if exists "crm_stages_update" on public.crm_stages;
@@ -25386,23 +25387,23 @@ drop policy if exists "crm_stages_delete" on public.crm_stages;
 create policy "crm_stages_insert" on public.crm_stages
   for insert with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
 create policy "crm_stages_update" on public.crm_stages
   for update using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   ) with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
 create policy "crm_stages_delete" on public.crm_stages
   for delete using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, pipeline_id))
   );
 

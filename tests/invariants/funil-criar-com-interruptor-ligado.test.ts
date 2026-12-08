@@ -99,6 +99,23 @@ describe("criar funil com o interruptor LIGADO (INSERT … RETURNING)", () => {
     expect(sql(`select count(*) from public.crm_pipelines where id = '${id}' and name = 'Do gerente' and department_id = '${DEPT_DELE}';`)).toMatch(/^1$/);
   });
 
+  it("etapa de funil: gerente NÃO cria, edita nem apaga com a chave ligada; admin sim", () => {
+    const pipe = "0262dddd-7777-4000-8000-000000000002";
+    const etapa = "0262dddd-8888-4000-8000-000000000001";
+    sql(`insert into public.crm_pipelines (id, organization_id, name, slug, department_id)
+         values ('${pipe}', '${ORG}', 'Com etapas', 'funil-0262d-etapas', '${DEPT_DELE}') on conflict do nothing;
+         insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position)
+         values ('${etapa}', '${ORG}', '${pipe}', 'Novo', 'novo', 1) on conflict do nothing;`);
+    const como = (u: string, dml: string) => inserirComoRetornandoId(u, dml);
+    const ins = (u: string, slug: string) =>
+      como(u, `insert into public.crm_stages (organization_id, pipeline_id, name, slug, position) values ('${ORG}', '${pipe}', 'X', '${slug}', 9)`);
+    expect(ins(GERENTE, "g1")).toBe(0);
+    expect(como(GERENTE, `update public.crm_stages set name = 'y' where id = '${etapa}'`)).toBe(0);
+    expect(como(GERENTE, `delete from public.crm_stages where id = '${etapa}'`)).toBe(0);
+    expect(ins(ADMIN, "a1")).toBe(1);
+    expect(como(ADMIN, `update public.crm_stages set name = 'z' where id = '${etapa}'`)).toBe(1);
+  });
+
   it("com o interruptor DESLIGADO o gerente segue criando funil, como antes", () => {
     sql(`update public.organizations set settings = '{}'::jsonb where id = '${ORG}';`);
     try {
