@@ -83,7 +83,8 @@ padrão: quem já instalou não precisa fazer nada.
   lista de conversas, no painel lateral e no filtro.
 - **Log:** `conversation.tag_vocabulary_changed` e a auditoria de status já existente.
 - **Tela:** Caixa de entrada e Configurações › Atendimento.
-- **Porta na navegação:** as duas telas já estão em `lib/navigation/registry.ts`; não há tela nova.
+- **Porta na navegação:** `/app/inbox` e `/app/settings/atendimento` já estão em
+  `lib/navigation/catalogo.ts`, que o `registry.ts` carrega; não há tela nova.
 - **Anti-morte:** conversa arquivada volta sozinha quando o cliente escreve (`fn_service_inbound`).
 - **Laço de retorno:** arquivou por engano, "Reabrir" devolve à fila; etiqueta retirada do vocabulário
   segue visível nas conversas, sem cor.
