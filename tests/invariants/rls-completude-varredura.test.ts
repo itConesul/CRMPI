@@ -75,6 +75,7 @@ interface Excecao {
  * linhas da OUTRA organização, não uma leitura como superusuário.
  */
 const PROVA_PROPRIA: readonly Excecao[] = [
+  { tabela: "scheduled_messages", razao: "tests/invariants/mensagens-agendadas-acesso-e-anonimizacao.test.ts — JWT do admin da org B lê zero da agendada da org A; setor, unidade e papel restringem a leitura; authenticated não insere, altera nem apaga; a FK composta recusa conversa de outra organização" },
   { tabela: "crm_companies", razao: "tests/invariants/empresas-isolamento-e-papel.test.ts — JWT de A e de B não leem a empresa da outra, admin de B não escreve em A, e a FK composta recusa contato de outra organização" },
   {
     tabela: "departments",
