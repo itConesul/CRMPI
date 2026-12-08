@@ -59,7 +59,7 @@ export async function GET(req?: Request): Promise<Response> {
   // convenção da regra: assume que há automático.
   const automaticoDaOrg = await orgTemAutomatico(supabase, org);
 
-  const [fila, automatico, mine, all] = await Promise.all([
+  const [fila, automatico, mine, attending, all] = await Promise.all([
     // A FILA DEIXOU DE SER "sem dono + status de espera".
     //
     // Aquele par contava como trabalho humano pendente tudo que o robô estava
@@ -75,10 +75,14 @@ export async function GET(req?: Request): Promise<Response> {
     countExact()
       .eq("assigned_to_user_id", user.id)
       .not("status", "in", `(${CONVERSATION_TERMINAL_STATUSES.join(",")})`),
+    // "Em atendimento": o mesmo predicado da aba (`tabToFilter`).
+    countExact()
+      .eq("comando_da_conversa", "humano")
+      .not("status", "in", `(${CONVERSATION_TERMINAL_STATUSES.join(",")})`),
     countExact(),
   ]);
 
-  const firstErr = fila.error ?? automatico.error ?? mine.error ?? all.error;
+  const firstErr = fila.error ?? automatico.error ?? mine.error ?? attending.error ?? all.error;
   if (firstErr) {
     return fail("internal_error", firstErr.message, 500, { requestId });
   }
@@ -93,6 +97,7 @@ export async function GET(req?: Request): Promise<Response> {
       // velho até recarregar.
       unassigned: fila.count ?? 0,
       mine: mine.count ?? 0,
+      attending: attending.count ?? 0,
       all: all.count ?? 0,
     },
     { requestId },

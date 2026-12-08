@@ -3,10 +3,10 @@
 ## Matriz de rastreabilidade
 | Requisito | Critério | Nível | Teste (arquivo::nome) | Parte | Evidência (comando) | Status |
 |---|---|---|---|---|---|---|
-| RF-01 | CA-01 | unitário | - | T1 | - | pendente |
-| RF-01 | CA-02 | unitário | - | T1 | - | pendente |
-| RF-02 | CA-03 | unitário | - | T1 | - | pendente |
-| RF-03 | CA-04 | unitário | - | T1 | - | pendente |
+| RF-01 | CA-01 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-01` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
+| RF-01 | CA-02 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-02` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
+| RF-02 | CA-03 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-03` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
+| RF-03 | CA-04 | unitário | `tests/unit/inbox-abas-do-ciclo.test.tsx::CA-04` | T1 | `pnpm exec vitest run tests/unit/inbox-abas-do-ciclo.test.tsx` | provado (local) |
 | RF-04 | CA-05 | unitário | - | T2 | - | pendente |
 | RF-05, RF-06 | CA-06 | E2E | - | T2 | - | pendente |
 | RF-06 | CA-07 | unitário | - | T2 | - | pendente |

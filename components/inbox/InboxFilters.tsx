@@ -18,13 +18,16 @@ import { useConversationTagVocabulary } from "@/hooks/inbox/useConversationTags"
 import { useConversationCounts } from "@/hooks/inbox/useConversationCounts";
 import type { Role, VisibilityMode } from "@/lib/auth/types";
 
-export type InboxTab = "unassigned" | "mine" | "all" | "closed" | "ai";
+export type InboxTab = "unassigned" | "mine" | "attending" | "all" | "closed" | "archived" | "ai";
 
 const INBOX_TABS: { value: InboxTab; label: string }[] = [
   { value: "unassigned", label: "Fila" },
   { value: "mine", label: "Minhas" },
+  { value: "attending", label: "Em atendimento" },
   { value: "all", label: "Todas" },
-  { value: "closed", label: "Fechadas" },
+  // O id segue `closed`: link salvo (`?filter=closed`) continua abrindo esta aba (#72).
+  { value: "closed", label: "Finalizadas" },
+  { value: "archived", label: "Arquivadas" },
   // "Automático", não "IA": a palavra deste ator já é contrato em quatro arquivos
   // e no dicionário, e `handoff-por-orcamento.test.ts` usa literalmente "Voltar
   // para a IA" como a sabotagem que deve reprovar. A aba era a última fora do
@@ -79,6 +82,7 @@ export function InboxFilters({ value, onChange }: Props) {
     // aparece na tela é trabalho feito que ninguém vê.
     ai: counts?.automatico,
     mine: counts?.mine,
+    attending: counts?.attending,
     all: counts?.all,
   };
   // Filtrar por um número que saiu da lista (o operador acabou de excluir o
