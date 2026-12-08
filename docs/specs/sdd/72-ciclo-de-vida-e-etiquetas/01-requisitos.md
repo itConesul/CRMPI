@@ -33,7 +33,7 @@ pela cor da etiqueta.
 | RF-10 | A cor aparece nas etiquetas da conversa: no painel lateral e na lista de conversas. | #72: "etiquetas coloridas por conversa"; Q-4 |
 | RNF-01 | Nenhuma mudança de schema. A lista do vocabulário continua no formato atual, para que voltar à versão anterior da imagem não esvazie as sugestões. | decisão da #72; `CLAUDE.md` (rollback) |
 | RNF-02 | Toda mudança de vocabulário ou cor grava auditoria e preserva as demais chaves de `organizations.settings`. | `CLAUDE.md` |
-| RNF-03 | As sete abas continuam alcançáveis em 1280×720 e em 390×844, sem rolagem horizontal da página. | decisão D3 de 08/12 |
+| RNF-03 | As sete abas ficam **todas à vista ao mesmo tempo** em 1280×720 e em 390×844, sem rolagem horizontal da barra nem da página: o que não cabe numa linha passa para a de baixo. | decisão D3 de 08/12; emenda 1 |
 
 ## Critérios de aceite
 | ID | Cobre | Nível | Dado / Quando / Então |
@@ -53,9 +53,11 @@ pela cor da etiqueta.
 | CA-13 | RF-10 | unitário | Dado uma etiqueta com cor, quando o painel lateral e o item da lista são desenhados, então usam essa cor; sem cor definida, o visual é o de hoje. |
 | CA-14 | RF-09, RF-10 | E2E | Um gerente cria a etiqueta "urgente" com uma cor, um atendente a aplica a uma conversa e a cor aparece na lista. |
 | CA-15 | RNF-03 | E2E (medição) | Em 1280×720 e 390×844, cada uma das sete abas é clicável e `document.documentElement.scrollWidth` não passa da largura da janela. |
+| CA-16 | RNF-03 | E2E (medição) | Em 1280×720 e 390×844, antes de qualquer clique e sem contadores nas abas, cada uma das sete aparece inteira dentro da barra, em no máximo duas linhas, e a barra não rola na horizontal (`scrollWidth` ≤ `clientWidth`). |
 
 ## Riscos
-- **Sete abas** numa coluna estreita (CA-15 vigia).
+- **Sete abas** numa coluna estreita (CA-15 e CA-16 vigiam). Com contadores grandes pode surgir uma terceira linha:
+  continuam todas à vista, e a lista de conversas perde essa altura.
 - **Duas gravações ao mesmo tempo** em `organizations.settings` podem se sobrescrever: é o padrão das
   rotas de configuração atuais, sem função de merge no banco.
 - **Texto do botão** muda: specs de E2E que procuram "Fechar" precisam acompanhar.

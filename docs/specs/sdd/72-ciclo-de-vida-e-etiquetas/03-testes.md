@@ -16,6 +16,7 @@
 | RF-09, RNF-02 | CA-11 | unitário | - | T4 | - | pendente |
 | RNF-01 | CA-12 | unitário | - | T4 | - | pendente |
 | RF-10 | CA-13 | unitário | - | T5 | - | pendente |
+| RNF-03 | CA-16 | E2E (medição) | - | T2b | - | pendente |
 | RF-09, RF-10 | CA-14 | E2E | - | T5 | - | pendente |
 | RNF-03 | CA-15 | E2E (medição) | - | T2 | - | pendente |
 
