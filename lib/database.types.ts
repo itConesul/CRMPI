@@ -6508,6 +6508,76 @@ export type Database = {
           },
         ]
       }
+      scheduled_messages: {
+        Row: {
+          author_user_id: string | null
+          body: string | null
+          claimed_at: string | null
+          conversation_id: string
+          created_at: string
+          finished_at: string | null
+          id: string
+          message_id: string | null
+          organization_id: string
+          outcome_reason: string | null
+          scheduled_for: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          author_user_id?: string | null
+          body?: string | null
+          claimed_at?: string | null
+          conversation_id: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          message_id?: string | null
+          organization_id: string
+          outcome_reason?: string | null
+          scheduled_for: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          author_user_id?: string | null
+          body?: string | null
+          claimed_at?: string | null
+          conversation_id?: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          message_id?: string | null
+          organization_id?: string
+          outcome_reason?: string | null
+          scheduled_for?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_messages_conversation_fk"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "scheduled_messages_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scheduled_messages_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_pipeline_access: {
         Row: {
           created_at: string
