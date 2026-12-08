@@ -7,6 +7,7 @@ import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
 import { checkDailyLimit, espacarEnvio } from "@/lib/automation/throttle";
 import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
+import { avisarRecusaDeJanela, ehRecusaDeJanela, FRASE_FORA_DA_JANELA } from "@/lib/messaging/recusa-de-janela";
 import { reportarEnvio, type MensagemEnviada } from "@/lib/automation/desfecho-do-envio";
 import { checarGuardasDeContato } from "@/lib/automation/guarda-do-contato";
 
@@ -43,10 +44,12 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
   // O espaçamento é COMPARTILHADO com a ação de IA (mesmo número, mesmo
   // contador) — ver lib/automation/throttle.ts.
+  let conversaDaRegra: string | null = null;
   try {
     await assertAgendaEffectSupabase(ctx.admin, { organizationId: ctx.organizationId, contactId: contact.id });
     const boundary = await serviceForAutomation(ctx, contact.id, sessionId);
     const conversationId = boundary.conversation_id;
+    conversaDaRegra = conversationId;
     await espacarEnvio(sessionId);
     const body = renderTemplate(template, ctx.context);
     const message = await sendMessageHandler(
@@ -65,6 +68,14 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     // lib/automation/desfecho-do-envio.ts para o defeito medido).
     return await reportarEnvio(ctx, "send_whatsapp_message", message as unknown as MensagemEnviada, conversationId);
   } catch (err) {
+    if (conversaDaRegra && ehRecusaDeJanela(err)) {
+      await avisarRecusaDeJanela(ctx.admin, {
+        organizationId: ctx.organizationId,
+        conversationId: conversaDaRegra,
+        origem: ctx.ruleName,
+      });
+      return { type: "send_whatsapp_message", status: "failed", error: FRASE_FORA_DA_JANELA };
+    }
     return {
       type: "send_whatsapp_message",
       status: "failed",

@@ -46,6 +46,8 @@ import {
 } from "@/lib/messaging/contact-card";
 import type { ListMessagesQuery, SendMessageInput } from "@/lib/schemas";
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
+import { estadoDaJanela } from "@/lib/channels/janela";
+import { CODIGO_FORA_DA_JANELA, FRASE_FORA_DA_JANELA } from "@/lib/messaging/recusa-de-janela";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Message } from "@/lib/types/messaging";
 
@@ -288,6 +290,17 @@ function extendBotSilence(current: string | null, now: string): string | undefin
   return candidate.toISOString();
 }
 
+/** O envio já gravado com este identificador interno, nesta organização e nesta conversa. */
+function envioComIdentificador(supabase: SB, organizationId: string, id: string, conversationId: string) {
+  return supabase
+    .from("messages")
+    .select(MSG_COLS)
+    .eq("organization_id", organizationId)
+    .eq("id", id)
+    .eq("conversation_id", conversationId)
+    .maybeSingle();
+}
+
 export async function sendMessageHandler(
   supabase: SB,
   ctx: HandlerCtx,
@@ -313,7 +326,7 @@ export async function sendMessageHandler(
   // envio com 42703. Sem a coluna, nada está arquivado — e a consulta sem ela é a
   // consulta certa (ver lib/channels/archived).
   const convSelect = (comArchived: boolean) =>
-    `id, organization_id, contact_id, channel_session_id, is_group, group_chat_id, bot_silenced_until, provider_conversation_id, contacts:contact_id(phone_number, wa_identity, wa_lid, is_blocked), channel_sessions:channel_session_id(${CHANNEL_SESSION_REF_COLUMNS}, status${comArchived ? `, ${ARCHIVED_AT}` : ""})`;
+    `id, organization_id, contact_id, channel_session_id, is_group, group_chat_id, bot_silenced_until, provider_conversation_id, last_inbound_at, contacts:contact_id(phone_number, wa_identity, wa_lid, is_blocked), channel_sessions:channel_session_id(${CHANNEL_SESSION_REF_COLUMNS}, status${comArchived ? `, ${ARCHIVED_AT}` : ""})`;
   const { data: conv, error: convErr } = await queryTolerantToMissingArchived(
     () =>
       supabase
@@ -352,6 +365,7 @@ export async function sendMessageHandler(
     bot_silenced_until: string | null;
     /** Thread do provider, quando ele endereça por thread própria (migration 0132). */
     provider_conversation_id: string | null;
+    last_inbound_at: string | null;
     contacts: {
       phone_number: string | null;
       wa_identity: string | null;
@@ -369,6 +383,39 @@ export async function sendMessageHandler(
       undefined,
       ctx.requestId,
       traduzir("Contato bloqueou o atendimento.", ctx.idioma ?? "pt-BR"),
+    );
+  }
+
+  // ─── A JANELA DE 24 H (#71, RF-05) ──────────────────────────────────────────
+  //
+  // Sem olhar o ATOR: este é o caminho de saída do sistema inteiro, e uma lista de
+  // atores deixaria de fora o próximo caminho que nascer. Só modelo passa. A recusa
+  // vem antes do insert: não fica mensagem na conversa nem nada vai ao canal.
+  if (
+    input.type !== "template" &&
+    estadoDaJanela(c.channel_sessions?.provider, c.last_inbound_at, new Date()).tipo === "fechada"
+  ) {
+    // Reapresentação de um envio que JÁ SAIU (mesmo identificador) devolve a mensagem:
+    // recusá-la faria registrar como não enviada uma que chegou.
+    if (ctx.internalMessageId) {
+      const { data: anterior, error: erroDaBusca } = await envioComIdentificador(
+        supabase,
+        ctx.organization_id,
+        ctx.internalMessageId,
+        input.conversation_id,
+      );
+      if (erroDaBusca) {
+        throw new ApiError(500, "internal_error", undefined, ctx.requestId, erroDaBusca.message);
+      }
+      const enviada = anterior as unknown as Message | null;
+      if (enviada && ["sent", "delivered", "read", "failed"].includes(String(enviada.status))) return enviada;
+    }
+    throw new ApiError(
+      422,
+      CODIGO_FORA_DA_JANELA,
+      undefined,
+      ctx.requestId,
+      traduzir(FRASE_FORA_DA_JANELA, ctx.idioma ?? "pt-BR"),
     );
   }
 
@@ -547,14 +594,13 @@ export async function sendMessageHandler(
     .single();
 
   if (insErr?.code === "23505" && ctx.internalMessageId) {
-    const existing = await supabase
-      .from("messages")
-      .select(MSG_COLS)
-      .eq("organization_id", ctx.organization_id)
-      .eq("id", ctx.internalMessageId)
-      .eq("conversation_id", input.conversation_id)
-      .single();
-    if (existing.error) throw new Error("inline_message_identity_mismatch");
+    const existing = await envioComIdentificador(
+      supabase,
+      ctx.organization_id,
+      ctx.internalMessageId,
+      input.conversation_id,
+    );
+    if (existing.error || !existing.data) throw new Error("inline_message_identity_mismatch");
     created = existing.data;
     insErr = null;
     if (

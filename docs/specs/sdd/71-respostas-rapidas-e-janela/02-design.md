@@ -18,7 +18,7 @@
 | Follow-up de envio imediato | `lib/followup/enviar-texto-fixo.ts` | Não confere a janela. Exceção devolve o job para `pending`. |
 | Aviso de passagem para humano | `lib/ai/handoff/aviso-ao-lead.ts` | Envia como `ai_agent`, sem conferir a janela. Chamado pelo orquestrador e pela resposta de caso (`app/api/v1/ai/cases/[id]/reply/route.ts`), que pode ocorrer dias depois. Nunca lança; a rota grava o desfecho em `avisoAoLead`. |
 | Resposta do runtime | `lib/ai/runtime/finalize.ts` (`sendFinalResponse`) | Envia como `ai_agent`, sem conferir a janela. Erro vira nulo e `console.error`. |
-| Envio do motor | `lib/agent-engine/edge/crm/send-message.ts` | Erro do handler que não seja 403 ou 404 é tratado como falha de transporte, a repetir. |
+| Envio do motor | `lib/agent-engine/edge/crm/send-message.ts` | Erro do handler que não seja 403 vira `CrmTransportError` ou `SendToolError`; `edge/channel/waha-adapter.ts` trata os dois como `unavailable`, e o turno é repetido pela fila. Antes de cada envio novo passa o `before_send`. |
 | Aviso de envio que falhou | `lib/automation/desfecho-do-envio.ts` (`avisarEnvioQueFalhou`) | Abre `message_send_stuck` na Central, com a conversa; agrupa por organização em 15 min. |
 | Lista de modelos (oficial) | `app/api/v1/channels/templates/route.ts` | **Exige `admin`.** O aviso da caixa de entrada usa esta rota. Não filtra por número. |
 | Lista de modelos (parceiro) | `app/api/v1/channels/partner/templates/route.ts` | Sem checagem de papel; filtra pela conexão de parceiro, não pela da conversa; **não devolve `slots`**. |
@@ -49,8 +49,15 @@ próximo caminho de envio que nascer.
 `outside_messaging_window`, registram o motivo e chamam `avisarEnvioQueFalhou`. O follow-up encerra o job e
 registra o desfecho `skipped`: repetir não reabre a janela (`restricao-de-canal.md`, invariante 2).
 `avisarLeadDoCrm` e `sendFinalResponse` mantêm o contrato de não lançar, e passam a reconhecer o erro e abrir
-o aviso. No motor, o erro vira recusa definitiva (`SendToolError`), como o 404 hoje; ali o `before_send` já
-barra antes, e esta recusa só cobre a janela que fecha entre a checagem e o envio.
+o aviso.
+
+**Motor do agente: sem mudança.** O `before_send` já barra antes do envio; a recusa do handler só alcança a
+janela que fecha entre a trava e o envio, e a nova tentativa é vetada pela própria trava. Criar um desfecho
+definitivo mexeria em quatro pontos do agente por esse caso raro. O desfecho `blocked` não serve: significa
+que o contato pediu para não receber mensagens.
+
+**Reapresentação.** Com `internalMessageId` de uma mensagem que já saiu, o handler a devolve antes de aplicar a
+janela, como já faz na colisão de identificador. Recusar faria registrar como não enviada uma que chegou.
 
 **Documento.** A W-04 ainda diz que o atendente "pode tentar manualmente", texto anterior ao canal oficial.
 A entrega 3 corrige o catálogo, registrando que a exceção só vale em canal sem janela.
