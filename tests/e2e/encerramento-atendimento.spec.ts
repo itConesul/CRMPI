@@ -229,7 +229,7 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await page.screenshot({ path: `${evidence}/task4-historico-es.png`, fullPage: true });
     await page.getByRole("button", { name: "Reabrir", exact: true }).click();
     await expect.poll(async () => (await db.from("conversations").select("status").eq("organization_id",org).eq("id",conversation).single()).data?.status).toBe("open");
-    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await page.getByRole("button", { name: "Finalizar atención", exact: true }).click();
     await expect.poll(async () => (await db.from("conversations").select("status").eq("organization_id",org).eq("id",conversation).single()).data?.status).toBe("closed");
     expect(hits.filter((url) => url.includes("sendText"))).toHaveLength(1);
 
@@ -270,4 +270,121 @@ test("silêncio consulta proveniência real pelo PostgREST: legado e reabertura 
     await rpc("fn_service_begin", { p_org: org, p_contact: contact, p_session: session });
     expect(await sweep.loadSilentContactIds(org, new Date(Date.now() + 1000).toISOString(), [])).toEqual([]);
   } finally { await db.from("organizations").delete().eq("id", org); }
+});
+
+// PRD-06 (#72), T2: o ciclo do atendimento pela tela e as sete abas na coluna estreita.
+test("CA-06 e CA-15: finalizar muda de aba na hora, arquivar guarda, e as sete abas são alcançáveis", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await context.newPage();
+  const password = `Local-${randomUUID()}!`,
+    email = `ciclo-${randomUUID()}@invariant.test`;
+  let org = "",
+    user = "";
+  mkdirSync(evidence, { recursive: true });
+  try {
+    const created = await db.auth.admin.createUser({ email, password, email_confirm: true });
+    if (created.error || !created.data.user) throw created.error;
+    user = created.data.user.id;
+    org = await insert("organizations", {
+      display_name: "Ciclo local",
+      legal_name: "Ciclo local",
+      slug: `ciclo-${randomUUID()}`,
+      onboarded_at: new Date().toISOString(),
+    });
+    const membership = await db.from("user_organizations").insert({
+      organization_id: org,
+      user_id: user,
+      role: "manager", // vê as sete abas, que é o pior caso de largura
+      accepted_at: new Date().toISOString(),
+    });
+    if (membership.error) throw membership.error;
+    const contact = await insert("contacts", {
+      organization_id: org,
+      display_name: "Cliente do Ciclo",
+      phone_number: "+5511999000111",
+    });
+    const session = await insert("channel_sessions", {
+      organization_id: org,
+      waha_session_name: `ciclo-${randomUUID()}`,
+      display_name: "Canal do ciclo",
+      status: "WORKING",
+      webhook_secret_encrypted: "\\x00",
+    });
+    const conversation = await insert("conversations", {
+      organization_id: org,
+      contact_id: contact,
+      channel_session_id: session,
+      status: "open",
+    });
+    const status = async () =>
+      (await db.from("conversations").select("status").eq("id", conversation).single()).data?.status;
+
+    await page.goto("/login");
+    await page.getByLabel(/e-?mail/i).fill(email);
+    await page.getByLabel(/senha/i).fill(password);
+    await page.getByRole("button", { name: /entrar/i }).click();
+    await page.waitForURL(/\/app(?:\/|$)/);
+    page.on("dialog", (dialog) => dialog.accept());
+
+    await page.goto(`/app/inbox/${conversation}`);
+    await page.getByRole("button", { name: "Assumir", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Liberar", exact: true })).toBeVisible();
+
+    const aba = (nome: string) => page.getByRole("tab", { name: new RegExp(`^${nome}`) });
+    // O CA parte de uma conversa JÁ assumida: a tela é recarregada, porque "Assumir" não é uma das ações do RF-06.
+    await page.goto("/app/inbox?filter=attending");
+    await expect(aba("Em atendimento")).toHaveText(/Em atendimento\s*1/);
+    await page.getByText("Cliente do Ciclo").first().click();
+    await page.getByRole("button", { name: "Finalizar atendimento", exact: true }).click();
+    // 5 s é o critério: o contador sozinho só se atualizaria a cada 30 s.
+    await expect(aba("Em atendimento")).not.toHaveText(/1/, { timeout: 5_000 });
+    await expect.poll(status).toBe("closed");
+    await page.screenshot({ path: `${evidence}/72-finalizada-em-atendimento-vazia.png` });
+    await aba("Finalizadas").click();
+    await expect(page.getByText("Cliente do Ciclo").first()).toBeVisible();
+
+    await page.getByText("Cliente do Ciclo").first().click();
+    await page.getByRole("button", { name: "Arquivar", exact: true }).click();
+    await expect.poll(status).toBe("archived");
+    await aba("Arquivadas").click();
+    await expect(page.getByText("Cliente do Ciclo").first()).toBeVisible();
+    await page.screenshot({ path: `${evidence}/72-arquivada.png` });
+
+    const nomes = ["Fila", "Minhas", "Em atendimento", "Todas", "Finalizadas", "Arquivadas", "Automático"];
+    for (const [width, height] of [[1280, 720], [390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/app/inbox");
+      await expect(aba("Fila")).toBeVisible();
+      // MEDIÇÃO antes de qualquer clique: o clique rola a barra sozinho e esconderia o problema.
+      const medida = await page.evaluate(() => {
+        const abas = [...document.querySelectorAll<HTMLElement>('[role="tab"]')];
+        const barra = abas[0]!.closest<HTMLElement>('[role="tablist"]')!;
+        const caixa = barra.getBoundingClientRect();
+        return {
+          larguraDaBarra: Math.round(caixa.width),
+          larguraDoConteudo: barra.scrollWidth,
+          abas: abas.map((a) => {
+            const r = a.getBoundingClientRect();
+            return { nome: a.textContent, inteira: r.left >= caixa.left - 1 && r.right <= caixa.right + 1 };
+          }),
+          pagina: document.documentElement.scrollWidth,
+        };
+      });
+      console.info(`[72] ${width}x${height} ${JSON.stringify(medida)}`);
+      await page.screenshot({ path: `${evidence}/72-abas-${width}x${height}.png` });
+      expect(medida.pagina).toBeLessThanOrEqual(width);
+      for (const nome of nomes.slice(0, medida.abas.length)) {
+        await aba(nome).click();
+        await expect(aba(nome)).toHaveAttribute("aria-selected", "true");
+      }
+      expect(medida.abas).toHaveLength(7);
+    }
+  } finally {
+    await context.close().catch(() => undefined);
+    if (org) await db.from("organizations").delete().eq("id", org);
+    if (user) await db.auth.admin.deleteUser(user);
+  }
 });
