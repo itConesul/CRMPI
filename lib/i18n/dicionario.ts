@@ -8429,6 +8429,8 @@ export const DICIONARIO: Traducoes = {
   "CNPJ inválido": { es: "CNPJ inválido" },
   "Informe o nome da empresa": { es: "Indica el nombre de la empresa" },
   "Revisar empresa": { es: "Revisar empresa" },
+  "Passou para outro funil": { es: "Pasó a otro embudo" },
+  "Chegou de outro funil": { es: "Llegó de otro embudo" },
   "Peça ao gestor para conferir se o nome, o telefone, o e-mail, o endereço, as inscrições e as observações da empresa são da pessoa anonimizada.": { es: "Pide al gestor que confirme si el nombre, el teléfono, el correo, la dirección, las inscripciones y las observaciones de la empresa son de la persona anonimizada." },
   "Confira os dados de uma empresa depois de uma anonimização": { es: "Revisa los datos de una empresa tras una anonimización" },
   "Um contato anonimizado estava ligado a esta empresa. Um gestor deve conferir se o nome, o telefone, o e-mail, o endereço, as inscrições ou as observações dela são da pessoa.": { es: "Un contacto anonimizado estaba vinculado a esta empresa. Un gestor debe confirmar si el nombre, el teléfono, el correo, la dirección, las inscripciones o las observaciones de la empresa son de la persona." },
