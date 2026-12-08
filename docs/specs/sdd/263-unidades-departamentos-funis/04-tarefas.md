@@ -116,7 +116,7 @@ O assistente do PR8 existe e a regra funciona nas telas e na API de sessão, mas
 2. Os 61 pontos da varredura de AST de card, funil e etapa (4.3, `06-inventario-4a.md`), classificados um a um; relatórios e conversões com client administrativo.
 3. Tabelas filhas de contato com política só por organização (lgpd_requests, orders, webhook_lead_captures e semelhantes): legíveis por quem não vê o contato.
 4. PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.
-5. As correções de RLS pedidas na revisão: gerente cria funil e atendente cadastra contato com o interruptor ligado (`insert … returning`), e o gerente editar funis (Q-7).
+5. As correções de RLS pedidas na revisão: ~~gerente cria funil~~ (corrigido no #272: a policy de SELECT lê o departamento da própria linha) e atendente cadastra contato com o interruptor ligado (`insert … returning`, #274), e o gerente editar funis (Q-7): **feito no #272**, com a chave ligada só o `admin` escreve em `crm_pipelines`; o gerente lê (`funil-criar-com-interruptor-ligado.test.ts`).
 
 **De ACABAMENTO — não bloqueiam a segurança, mas a experiência:**
 6. Avisos na Central: `access_removed_with_cards` / `pipeline_moved_department` (8.4, e com eles o CA-11), `entry_funnel_invalid` (6.3) e `handoff_failed` (7.5).

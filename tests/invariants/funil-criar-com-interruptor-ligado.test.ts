@@ -69,22 +69,42 @@ beforeAll(() => {
 
 describe("criar funil com o interruptor LIGADO (INSERT … RETURNING)", () => {
   it("o interruptor está mesmo ligado neste banco", () => {
-    expect(sql(`select public.fn_unit_access_on('${ORG}');`)).toMatch(/\bt\b/);
+    expect(sql(`select public.fn_unit_access_on('${ORG}');`)).toMatch(/^t$/);
   });
 
-  it("gerente cria funil SEM departamento", () => {
-    expect(criar(GERENTE, null)).toBe(1);
+  it("admin cria funil SEM departamento (o returning id passa pela policy de SELECT)", () => {
+    expect(criar(ADMIN, null)).toBe(1);
   });
 
-  it("gerente cria funil no departamento de uma unidade que é dele", () => {
-    expect(criar(GERENTE, DEPT_DELE)).toBe(1);
+  it("admin cria funil num departamento de unidade qualquer", () => {
+    expect(criar(ADMIN, DEPT_DELE)).toBe(1);
+    expect(criar(ADMIN, DEPT_OUTRA)).toBe(1);
   });
 
-  it("gerente NÃO cria funil em departamento de unidade que não é dele (a regra de visibilidade segue valendo)", () => {
+  // Q-7 (decisão do dono, 05-revisao.md): com o interruptor ligado só o admin escreve em funil; o gerente lê.
+  it("gerente NÃO cria funil, nem na própria unidade", () => {
+    expect(criar(GERENTE, null)).toBe(0);
+    expect(criar(GERENTE, DEPT_DELE)).toBe(0);
     expect(criar(GERENTE, DEPT_OUTRA)).toBe(0);
   });
 
-  it("admin cria em qualquer departamento", () => {
-    expect(criar(ADMIN, DEPT_OUTRA)).toBe(1);
+  it("gerente NÃO edita nem apaga funil que enxerga (inclui trocar o department_id)", () => {
+    const id = "0262dddd-7777-4000-8000-000000000001";
+    sql(`insert into public.crm_pipelines (id, organization_id, name, slug, department_id)
+         values ('${id}', '${ORG}', 'Do gerente', 'funil-0262d-q7', '${DEPT_DELE}') on conflict do nothing;`);
+    const como = (dml: string) => inserirComoRetornandoId(GERENTE, dml);
+    expect(como(`update public.crm_pipelines set name = 'x' where id = '${id}'`)).toBe(0);
+    expect(como(`update public.crm_pipelines set department_id = '${DEPT_OUTRA}' where id = '${id}'`)).toBe(0);
+    expect(como(`delete from public.crm_pipelines where id = '${id}'`)).toBe(0);
+    expect(sql(`select count(*) from public.crm_pipelines where id = '${id}' and name = 'Do gerente' and department_id = '${DEPT_DELE}';`)).toMatch(/^1$/);
+  });
+
+  it("com o interruptor DESLIGADO o gerente segue criando funil, como antes", () => {
+    sql(`update public.organizations set settings = '{}'::jsonb where id = '${ORG}';`);
+    try {
+      expect(criar(GERENTE, null)).toBe(1);
+    } finally {
+      sql(`update public.organizations set settings = '{"unit_access": {"enabled": true}}'::jsonb where id = '${ORG}';`);
+    }
   });
 });

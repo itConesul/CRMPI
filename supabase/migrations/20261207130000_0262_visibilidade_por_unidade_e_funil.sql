@@ -164,6 +164,7 @@ create policy "crm_pipelines_select" on public.crm_pipelines
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, id, department_id))
   );
+-- Q-7 (decisão do dono): com o interruptor LIGADO só o admin escreve em funil; o gerente lê. Desligado, como antes.
 drop policy if exists "crm_pipelines_manager_write" on public.crm_pipelines;
 drop policy if exists "crm_pipelines_insert" on public.crm_pipelines;
 drop policy if exists "crm_pipelines_update" on public.crm_pipelines;
@@ -171,21 +172,21 @@ drop policy if exists "crm_pipelines_delete" on public.crm_pipelines;
 create policy "crm_pipelines_insert" on public.crm_pipelines
   for insert with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager'))
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end))
   );
 create policy "crm_pipelines_update" on public.crm_pipelines
   for update using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, id))
   ) with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager'))
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end))
   );
 create policy "crm_pipelines_delete" on public.crm_pipelines
   for delete using (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'manager')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, case when public.fn_unit_access_on(organization_id) then 'admin' else 'manager' end)
         and public.fn_can_view_pipeline(organization_id, id))
   );
 
