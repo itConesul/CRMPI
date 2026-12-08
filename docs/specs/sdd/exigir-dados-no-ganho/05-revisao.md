@@ -42,8 +42,18 @@ existe. Só valem hoje a empresa 1:1 por `contacts.company_id` (spec 171) e o en
 | Q3 | Sim: `crm_leads.value_cents` é o valor total; **não** há campo `faturamento_valor_total` |
 | Q4 a Q9 | Como recomendado: centavos inteiros; `companies.email` como e-mail de cobrança; empresa **principal** paga se houver P4; item da Central a todos os gerentes sem responsável; recusa por linha em importação e `bulk`; desligar a chave não remove campos |
 
+## Revisão do #290 pelo dono (2026-12-08): aprovada com 4 ajustes, incorporados
+| # | Ajuste | Onde |
+|---|---|---|
+| 1 | O trigger do selo cobre **as duas portas** (transição de `stage_id` para etapa de ganho **e** `status='won'` direto), mais o `INSERT` já em etapa de ganho. Listado em §1: **não há escritor de `status` na aplicação**, mas o trigger de fechamento só dispara em `UPDATE OF stage_id`, então a escrita direta é possível no banco | `02-design.md` §1 (2b), §2.1; `03-testes.md` CA-2c |
+| 2 | O selo guarda o **hash do estado validado** (negócio e pagador) e a transição confere que não mudou; edição nos 60 s não passa com selo antigo | `02-design.md` §2.1; CA-2c |
+| 3 | Chave e catálogo em **`settings.faturamento.*`**, não `settings.billing.*` (resolve o NV-3) | todos os arquivos |
+| 4 | Webhook de saída leva `event_id` e a empresa emissora **pelo id do catálogo** | `02-design.md` §2.8, RF-15, CA-12 |
+
+**Obrigatório antes do G3:** ler o #265 (gatilhos de ganho/perda) — está no NÃO VERIFICADO e agora também no `04-tarefas.md`.
+
 ## NÃO VERIFICADO
-NV-1 se `required` é cobrado fora da tela · NV-2 `companies` no apêndice do baseline · NV-3 que ninguém lê `settings.billing` · NV-4 se automação e webhook de entrada hoje
+NV-1 se `required` é cobrado fora da tela · NV-2 `companies` no apêndice do baseline · NV-3 **resolvido** (ninguém lê `settings.billing`; a chave vai para `settings.faturamento`) · NV-4 se automação e webhook de entrada hoje
 engolem a recusa · NV-5 busca de CEP existente no repo · NV-6 papel mínimo para editar contato/empresa · o que o #265 (gatilhos de ganho/perda) já faz no ganho
 (a spec não o leu: **ler antes do G3** para não duplicar o evento `lead.won`).
 

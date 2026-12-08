@@ -27,7 +27,7 @@ export interface CatalogoDeFaturamento {
 }
 
 export interface EntradaDoGanho {
-  /** `organizations.settings.billing.exigir_dados_no_ganho`. */
+  /** `organizations.settings.faturamento.exigir_dados_no_ganho`. */
   chaveLigada: boolean;
   /** O funil do negócio tem etapa de ganho? Sem ela, nada é exigido. */
   funilTemEtapaDeGanho: boolean;

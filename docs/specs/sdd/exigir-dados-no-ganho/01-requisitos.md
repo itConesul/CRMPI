@@ -4,7 +4,7 @@
 | # | Requisito | Origem (brief) |
 |---|---|---|
 | RF-1 | `CustomFieldDef` ganha `required_on_won` (boolean), `placeholder` e `help` (texto). Retrocompatível; `required` segue como está | 1 |
-| RF-2 | Chave `organizations.settings.billing.exigir_dados_no_ganho`, padrão `false`; só `admin` liga/desliga, em Configurações › Organização; **audita** cada mudança | 4, resp. 5 |
+| RF-2 | Chave `organizations.settings.faturamento.exigir_dados_no_ganho`, padrão `false`; só `admin` liga/desliga, em Configurações › Organização; **audita** cada mudança | 4, resp. 5 |
 | RF-3 | Chave ligada: todo funil **com etapa de ganho** (inclusive criado depois) exige no ganho os campos de faturamento e os dados do pagador. Funil sem etapa de ganho não é afetado | 4 |
 | RF-4 | Pagador = **empresa** do negócio, se houver (CNPJ, e-mail de cobrança, endereço completo com CEP); senão o **contato** (CPF, e-mail, endereço completo com CEP) | resp. 4 |
 | RF-5 | CPF/CNPJ pelo fluxo do P2 (cifrado, mascarado, revelação auditada); **nunca em claro** em log, payload, webhook ou na lista de faltas | resp. 2 |
@@ -17,7 +17,7 @@
 | RF-12 | Quem tentou foi automação, agente ou webhook (sem pessoa na tela): o negócio **não** é ganho, a recusa é **auditada** e abre um item na **Central** para o responsável, com o que falta | resp. 3 |
 | RF-13 | Na tela, ao tentar ganhar com faltas: diálogo que lista as faltas e **permite preencher ali mesmo** (CPF pelo componente do P2, endereço, e-mail e campos do negócio), salvando e concluindo o ganho **num passo só**. Quem não pode editar o pagador vê a lista e a quem pedir | resp. 4 |
 | RF-14 | Negócios **já ganhos** não são revalidados; a regra vale na **transição** para ganho | 5 |
-| RF-15 | O webhook de ganho para o `agents_law` leva campos de faturamento, ids (lead, contato, empresa, responsável) e o tipo de pagador; **CPF/CNPJ não vão**. Contrato documentado em `docs/` | 6 |
+| RF-15 | O webhook de ganho para o `agents_law` leva campos de faturamento, ids (lead, contato, empresa, responsável), o tipo de pagador, o **`event_id`** (para descartar repetição) e a **empresa emissora pelo id do catálogo**, não pelo nome; **CPF/CNPJ não vão**. Contrato documentado em `docs/` | 6 |
 
 ## Critérios de aceite
 | CA | Critério |
