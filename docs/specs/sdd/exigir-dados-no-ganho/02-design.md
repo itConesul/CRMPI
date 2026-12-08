@@ -143,8 +143,15 @@ seria sempre recusado. Redesenho:
 2. Antes de chamar, o servidor valida com a sobreposição (função pura) e pede o hash **do estado proposto** por uma função de leitura
    `fn_ganho_estado_hash_proposto(p_lead, p_dados)` (`service_role`, sem escrita: aplica a sobreposição em memória à linha e ao pagador e devolve o hash). Esse é o
    `p_hash_validado`.
-3. Dentro, numa só transação: confere no corpo que o negócio é de `p_org` (**filtro de organização**) e que `p_actor` é membro de `p_org` com papel ≥ `agent`
-   (**filtro de papel**, defesa em profundidade: o servidor já passou por `requireRole`); trava a linha (`for update`); grava pagador, campos e `value_cents`
+3. **De onde vêm a organização e o papel.** `service_role` não tem `auth.uid()`, então a função **não consegue** descobrir quem chamou: `p_org` e `p_actor` são
+   **parâmetros**, e só valem porque a **rota** os resolve de fonte confiável — `requireRole("agent")` sobre a **sessão** (`getUser()` + vínculo do usuário com a
+   organização), nunca do corpo da requisição nem de parâmetro de URL. O `{ lead, dados }` do body só diz *qual* negócio e *quais* dados; `p_org` e `p_actor` saem de
+   `authz.org.orgId` e `authz.user.id`. Como o chamador é a `service_role` e a função não pode confiar nos parâmetros por si, ela **confere dentro do corpo**:
+   (i) o negócio `p_lead` pertence a `p_org` (`crm_leads.organization_id = p_org`, senão `not_found`, sem revelar se o id existe em outra organização);
+   (ii) `p_actor` é membro de `p_org` com papel ≥ `agent` (lê o vínculo de membros). Isso não substitui o `requireRole` da rota: é a **segunda trava**, para que um
+   erro de roteamento na rota (org trocada, ator de outra organização) vire recusa e não escrita cruzada entre organizações. O CA-9 tem os dois casos de recusa
+   (negócio de outra organização; ator sem papel).
+   Em seguida, na mesma transação, trava a linha (`for update`); grava pagador, campos e `value_cents`
    (CPF **já cifrado** pelo servidor); **recalcula** `fn_ganho_estado_hash` do estado que acabou de gravar e **compara com `p_hash_validado`** (diferente → `won_state_changed`
    e tudo desfeito); insere o selo internamente e faz o `UPDATE … stage_id`, que a transição consome.
 **Por que isto não abre uma porta que pula o selo:** (i) a função **não desliga nem contorna** o trigger (nenhum `session_replication_role`, nenhuma bandeira de
