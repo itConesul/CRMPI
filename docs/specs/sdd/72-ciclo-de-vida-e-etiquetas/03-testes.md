@@ -1,0 +1,34 @@
+# 03 — Testes e provas
+
+## Matriz de rastreabilidade
+| Requisito | Critério | Nível | Teste (arquivo::nome) | Parte | Evidência (comando) | Status |
+|---|---|---|---|---|---|---|
+| RF-01 | CA-01 | unitário | - | T1 | - | pendente |
+| RF-01 | CA-02 | unitário | - | T1 | - | pendente |
+| RF-02 | CA-03 | unitário | - | T1 | - | pendente |
+| RF-03 | CA-04 | unitário | - | T1 | - | pendente |
+| RF-04 | CA-05 | unitário | - | T2 | - | pendente |
+| RF-05, RF-06 | CA-06 | E2E | - | T2 | - | pendente |
+| RF-06 | CA-07 | unitário | - | T2 | - | pendente |
+| RF-07 | CA-08 | integração | `tests/invariants/service-boundary.test.ts::antigo/igual/outbound não reabre…` (existe) | T3 | `pnpm test:db` | pendente |
+| RF-07 | CA-09 | E2E | `tests/e2e/encerramento-atendimento.spec.ts` (existe) | T3 | - | pendente |
+| RF-08 | CA-10 | unitário | - | T4 | - | pendente |
+| RF-09, RNF-02 | CA-11 | unitário | - | T4 | - | pendente |
+| RNF-01 | CA-12 | unitário | - | T4 | - | pendente |
+| RF-10 | CA-13 | unitário | - | T5 | - | pendente |
+| RF-09, RF-10 | CA-14 | E2E | - | T5 | - | pendente |
+| RNF-03 | CA-15 | E2E (medição) | - | T2 | - | pendente |
+
+**CA-08 e CA-09** vigiam comportamento que já existe: não há "vermelho antes". A prova de que o teste
+vigia é a sabotagem (retirar a reabertura num banco descartável e ver reprovar). Se um deles não cobrir
+o critério por inteiro, o caso que falta é acrescentado ali.
+
+## Prova pela tela
+CA-06, CA-14 e CA-15 em ambiente fresco, com os envs opcionais ausentes. Evidência em
+`.superpowers/evidence/`. Jornada nova no `docs/testing/user-journey-map.md`.
+
+## Gates antes de cada PR
+- [ ] `pnpm typecheck`
+- [ ] `pnpm lint` nos arquivos tocados
+- [ ] testes das áreas tocadas (suíte completa fica com o CI, declarado no PR)
+- [ ] `pnpm release:conferir`
