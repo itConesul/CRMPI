@@ -109,9 +109,17 @@ export interface ListContactsResult {
 
 /** `fn_contact_exists_by_document` devolve só `exists`: sem id, sem nome. Erro de leitura não vira "existe" nem "não existe". */
 async function cpfExisteForaDoAlcance(supabase: SB, ctx: HandlerCtx, digits: string): Promise<boolean> {
+  let hash: string;
+  try {
+    hash = hashCpf(digits);
+  } catch (err) {
+    // Sem a chave (ausente ou curta) não há hash para perguntar: a busca segue como lista vazia, não como 500.
+    if (err instanceof CpfChaveInvalidaError) return false;
+    throw err;
+  }
   const { data, error } = await supabase.rpc("fn_contact_exists_by_document", {
     p_org: ctx.organization_id,
-    p_cpf_hash: hashCpf(digits),
+    p_cpf_hash: hash,
   });
   if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, traduzir("Erro interno. Tente de novo em instantes.", ctx.idioma ?? "pt-BR"));
   return data === true;
@@ -235,7 +243,8 @@ export async function listContactsHandler(
   // D7 (spec 263): quem procura um CPF inteiro e não acha nada pode estar diante de um contato FORA do seu alcance. A resposta é o
   // contrato único do CPF (`409 cpf_in_use`), SEM `contact_id`: nada do contato sai. Só na primeira página; com o acesso por
   // unidade desligado todo contato é visível e esta consulta nunca dispara.
-  if (rows.length === 0 && !q.cursor && q.search) {
+  // Só quando a busca é SÓ o CPF: com `tag` ou `source` a lista vazia pode ser o filtro excluindo um contato que a pessoa vê.
+  if (rows.length === 0 && !q.cursor && q.search && !q.tag && !q.source) {
     const digits = q.search.replace(/\D/g, "");
     if (digits.length === 11 && (await cpfExisteForaDoAlcance(supabase, ctx, digits))) throw erroCpfEmUso(ctx, null);
   }

@@ -79,6 +79,15 @@ describe("busca por CPF fora do alcance", () => {
     expect(db.rpcs).toEqual([]);
   });
 
+  it("CPF inteiro COM filtro de tag ou origem: lista vazia, não 409 (o contato pode ser visível e só estar excluído pelo filtro)", async () => {
+    const db = banco({ lista: [], existeRpc: true });
+    const comTag = await listContactsHandler(db.client, ctx, { search: CPF, tag: "vip" } as never);
+    const comOrigem = await listContactsHandler(db.client, ctx, { search: CPF, source: "manual" } as never);
+    expect(comTag.contacts).toEqual([]);
+    expect(comOrigem.contacts).toEqual([]);
+    expect(db.rpcs).toEqual([]);
+  });
+
   it("busca que não é um CPF inteiro nunca pergunta por existência", async () => {
     const db = banco({ lista: [], existeRpc: true });
     await listContactsHandler(db.client, ctx, { search: "Maria" } as never);
