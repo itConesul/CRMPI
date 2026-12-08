@@ -7,7 +7,7 @@
 **Medido em:** `5bb85de7d` (develop). Leitura de código, `baseline.sql` e migrations. **Nada foi executado.**
 
 ## Resumo
-Uma chave da organização (`organizations.settings.billing.exigir_dados_no_ganho`, padrão **desligada**) faz todo funil com etapa de ganho
+Uma chave da organização (`organizations.settings.faturamento.exigir_dados_no_ganho`, padrão **desligada**) faz todo funil com etapa de ganho
 exigir, para o negócio ser ganho, (a) os campos de faturamento do negócio e (b) os dados do **pagador** (a empresa, se o negócio tem; senão o
 contato), incluindo CPF/CNPJ pelo fluxo cifrado do P2. A exigência é **regra de servidor**: uma função pura decide e todo caminho que leva
 o negócio a ganho a obedece. Recusa = `422 won_requirements_missing` com a lista; quando quem tentou foi automação, agente ou webhook, o

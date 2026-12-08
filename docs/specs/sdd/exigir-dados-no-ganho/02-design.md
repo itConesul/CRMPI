@@ -10,6 +10,12 @@
    handoff-stage-move,appointment-stage-move,stage-operations}.ts`, `lib/ai/runtime/tools.ts`, `lib/mcp/tools/{leads,handoff,retencao}.ts`,
    `lib/followup/*`, workers e funções SQL (`fn_demanda_encerrar`, atualizações em `baseline.sql`). Há também `INSERT` direto em etapa de ganho
    (importação, criação com `stage_id`).
+2b. **Escrita direta de `status='won'` (medido).** O trigger de fechamento é `trg_crm_lead_close_on_stage` e dispara em
+   `BEFORE INSERT OR UPDATE OF stage_id` (`baseline.sql` l.2994): **não dispara em atualização de `status`**. Nenhum código de aplicação grava
+   `crm_leads.status` (grep em `app/`, `lib/` e `workers/`: zero escritas; nenhum schema de `PATCH` de lead aceita `status`; a coluna só muda pelo
+   trigger). Mas o banco **aceita** `update crm_leads set status='won', closed_at=now()` de quem tem escrita (a única barreira é o CHECK
+   `crm_leads_closed_at_consistency`, que exige `closed_at` junto): o negócio fica ganho **sem mudar de etapa**. O portão tem de cobrir essa porta
+   (§2.1), mesmo sem escritor hoje: o que não tem escritor hoje é exatamente o que o SQL de amanhã faz sem querer.
 3. **A RLS deixa `agent`+ escrever em `crm_leads` pela REST**, com o JWT do usuário. Logo uma regra só em TypeScript **não é fechável** por
    "chamar em todo caminho": o caminho que não passa pelo nosso servidor escapa.
 4. **`CustomFieldDef`** (`lib/schemas/settings.ts` l.130–158): `key,label,type,required,options`. Não tem `required_on_won`, `placeholder` nem
@@ -28,8 +34,9 @@
    restritivas por tipo. Tipo novo = migration + apêndice + 4 lugares de TypeScript (repository, copy, destino, dicionário). Mesmo molde do
    `access_removed_with_cards` da spec 263.
 10. **Configuração de organização:** `organizations.settings` (jsonb) já guarda `security.mfa_required` e `department_isolation`/`unit_access` com guarda
-    em `fn_guard_*`. A tela é `app/app/settings/tenant`. Existe `app/app/settings/billing` (tela de assinatura da instalação): **só colide no nome**
-    da chave `settings.billing`, não no armazenamento (NV-3: conferir que ninguém lê `settings.billing` hoje).
+    em `fn_guard_*`. A tela é `app/app/settings/tenant`. Existe `app/app/settings/billing` (tela de assinatura da instalação) e o nome "billing" já designa **aquilo**:
+    por isso a chave e o catálogo desta spec vivem em **`settings.faturamento.*`** (revisão do #290, ajuste 3), nunca em `settings.billing.*`.
+    Medido em `5bb85de7d`: nenhum código em `app/`, `lib/` ou `components/` lê `organizations.settings.billing` (NV-3 resolvido).
 
 ## 2. Desenho
 
@@ -42,21 +49,33 @@ O que a função não alcança é quem escreve `stage_id` sem passar por ela (§
   qualquer SQL novo escapam. Não cumpre "nenhum caminho escapa".
 - **B. Regra duplicada em SQL.** Trigger que recusa a transição conferindo campos e pagador em plpgsql. Fecha tudo, mas duplica a regra
   (parcelas, pagador, CPF) em duas linguagens: viola DIRC e diverge com o tempo.
-- **C. Selo de verificação (recomendado).** A regra mora **só** na função TypeScript. O banco só garante que ninguém ganha **sem ter passado por ela**:
-  um trigger `BEFORE INSERT OR UPDATE` em `crm_leads` recusa a transição para etapa `is_won`, quando a chave da organização está ligada, se não existir um
-  selo válido para aquele negócio. O selo é uma linha em `lead_won_checks (organization_id, lead_id, checked_at, checked_by)` gravada por
-  `fn_lead_won_selar(lead)`, função `security definer` **revogada de `public` e `anon`** e concedida só a `service_role`, chamada pelo servidor depois
-  de a função pura devolver lista vazia. O selo vale ~60 s e é **consumido** pela transição (uso único). Escrita direta pela REST, sem selo → o
-  trigger recusa com `won_requirements_missing`. Consequência: os caminhos legítimos selam e ganham na mesma chamada; o SQL novo de amanhã não
-  consegue ganhar por engano.
+- **C. Selo de verificação (decidido, Q1).** A regra mora **só** na função TypeScript. O banco só garante que ninguém ganha **sem ter passado por ela**,
+  **e que nada mudou desde que passou**.
+  - **As três portas.** Um trigger `BEFORE INSERT OR UPDATE OF stage_id, status` em `crm_leads` (nome que ordena **depois** de
+    `trg_crm_lead_close_on_stage`, mas sem depender da ordem: confere as duas condições por si) recusa, com a chave da organização ligada, toda **transição
+    para ganho**: (a) `stage_id` passa a uma etapa `is_won`; (b) `status` passa a `'won'` **sem** mudar a etapa (§1, 2b); (c) o **`INSERT`** já nasce em
+    etapa de ganho ou com `status='won'` (importação, criação). Transição = `old.status is distinct from 'won'` (ou `INSERT`), então negócio **já ganho
+    não é revalidado** (RF-14) e editar um negócio ganho continua livre.
+  - **O selo.** `lead_won_checks (organization_id, lead_id, estado_hash, checked_at, checked_by)`, gravado por `fn_lead_won_selar(lead, estado_hash_esperado)`
+    depois de a função pura devolver lista vazia. Vale ~60 s e é **consumido** pela transição (uso único).
+  - **Selo amarrado ao que foi validado (revisão do #290, ajuste 2).** `estado_hash` é o SHA-256 de uma forma canônica de: `value_cents`, `custom_fields`
+    inteiro do negócio, `contact_id` e o **estado do pagador** (se empresa: id e `cnpj`, `email`, `postal_code`, `street`, `street_number`, `district`, `city`, `state`;
+    se contato: id, "tem CPF" (`cpf_encrypted is not null`), `email` e o mesmo endereço). **Uma só definição, em SQL**: `fn_ganho_estado_hash(lead)`. O servidor
+    **lê** o hash antes de validar, valida com os dados que leu e chama `fn_lead_won_selar(lead, hash_lido)`; a função **recalcula** e recusa (`409
+    won_state_changed`) se o estado já mudou entre a leitura e o selo. A transição recalcula de novo e compara com o selo. Resultado: uma edição feita nos 60 s
+    **não passa com o selo antigo**, e a validação não vale para dados diferentes dos que foram validados.
+  - **Isto não é o desenho B.** O hash é um resumo dos **dados**, não a regra: o que é "falta" continua só no TypeScript. O custo é que a **lista de colunas do
+    hash** (SQL) precisa cobrir tudo o que a regra lê (TypeScript). Divergência só pode ser **fail-closed no lado errado** se a regra passar a ler algo que o hash
+    ignora (a edição passaria despercebida); por isso há um **invariante** que compara as colunas do pagador usadas por `lib/crm/pagador.ts`
+    (`CAMPOS_DO_ENDERECO` etc.) com as do `fn_ganho_estado_hash` e reprova se a regra ler coluna que o hash não cobre (`03-testes.md`, CA-2c).
   - **Custo e risco declarados:** o selo precisa vir do **servidor** (recalcular a regra em SQL seria o desenho B). Logo a função de selo é `service_role`-only e o
     servidor a chama com o admin client **filtrando `organization_id` de fonte confiável** (o lead lido sob RLS do usuário). O risco aceito: quem conseguir
     chamar a função de selo sem passar pela regra ganha o negócio; por isso ela não é alcançável pela REST (as duas revogações de `EXECUTE`) e há teste que prova isso.
   - Ver Q1: se o dono prefere A (mais simples) assumindo o buraco da REST direta, ou C.
 
 ### 2.2 Chave, semeadura e desligar
-- `settings.billing.exigir_dados_no_ganho` (boolean, padrão ausente = `false`). Mudança só por `PATCH /api/v1/settings/billing-requirements` (nome a
-  fixar), `admin`, audit `billing_requirements.changed` com antes/depois. Guarda de banco para o `update.sh` não quebrar org existente (precedente:
+- `settings.faturamento.exigir_dados_no_ganho` (boolean, padrão ausente = `false`). Mudança só por `PATCH /api/v1/settings/faturamento` (nome a
+  fixar), `admin`, audit `faturamento.changed` com antes/depois. Guarda de banco para o `update.sh` não quebrar org existente (precedente:
   `fn_guard_isolamento_sob_unidades`).
 - **Semeadura ao ligar** (função `fn_semear_campos_de_faturamento(org)`, idempotente): para cada funil com etapa de ganho, acrescenta os 5 campos a
   `pipeline.settings.fields` **se a `key` ainda não existe**; se existe, **não toca** e devolve a colisão. A resposta do `PATCH` traz `colisoes[]` e a
@@ -66,7 +85,7 @@ O que a função não alcança é quem escreve `stage_id` sem passar por ela (§
   prefixo `faturamento_`, para a colisão ser previsível).
 
 ### 2.3 Configuração da organização (RF-8, RF-9)
-`settings.billing.faturamento = { empresas: [{ id, nome, formas: ["PIX","BOLETO"] }], servicos: [{ id, nome }] }`, editável em Configurações › Organização. Zod
+`settings.faturamento.catalogo = { empresas: [{ id, nome, formas: ["PIX","BOLETO"] }], servicos: [{ id, nome }] }`, editável em Configurações › Organização. Zod
 central em `lib/schemas/settings.ts`. As `formas` aceitas por empresa moram aqui. Lista vazia de `empresas`/`servicos` com a chave ligada: o diálogo
 avisa "peça ao administrador para cadastrar" (nunca bloqueia a org inteira sem explicar).
 
@@ -98,16 +117,18 @@ Quem não tem permissão para editar o pagador vê a lista e "peça a <gerente>"
 
 ### 2.8 Webhook de saída (RF-15)
 O evento `lead.won` ganha, quando a chave está ligada, o bloco `faturamento`: campos do negócio, `{lead_id, contact_id, company_id, owner_user_id}`,
-`pagador: "empresa"|"contato"`. **Sem CPF/CNPJ.** Contrato em `docs/integrations/webhook-ganho-agents-law.md` (novo) e teste que reprova qualquer 11 ou 14
-dígitos no payload.
+`pagador: "empresa"|"contato"`, mais (revisão do #290, ajuste 4): **`event_id`** (a mesma identidade do evento em `event_log`, estável entre reenvios, para o
+`agents_law` descartar repetição) e a **empresa emissora pelo `id` do catálogo** (`faturamento.empresa_emissora_id`), **nunca pelo nome** (o nome é editável e
+muda; o id é a chave de integração). **Sem CPF/CNPJ.** Contrato em `docs/integrations/webhook-ganho-agents-law.md` (novo), que documenta a semântica de
+`event_id` (entrega ao-menos-uma-vez, consumidor idempotente) e que `empresa_emissora_id` é o `id` do catálogo; teste que reprova qualquer 11 ou 14 dígitos no payload.
 
 ## 3. API / MCP
 | Rota | Mudança |
 |---|---|
 | `POST /leads/{id}/win`, `PATCH /leads/{id}` (stage), `POST /leads/{id}/move`, `/leads/bulk`, `/pipelines/{id}/board`, `/leads/import`, `webhooks/in/{token}` | passam pela função e devolvem `won_requirements_missing`; `bulk` e `import` devolvem **por linha** |
 | MCP `crm_win_lead`/`crm_move_lead` e a capacidade de encerramento da IA | idem; ferramenta recusada devolve a lista de faltas ao agente |
-| `PATCH /settings/billing-requirements` (novo) | liga/desliga + semeadura, `admin` |
-| `GET/PUT /settings/billing-requirements/catalogo` (novo) | empresas/serviços/formas, `admin` |
+| `PATCH /settings/faturamento` (novo) | liga/desliga + semeadura, `admin` |
+| `GET/PUT /settings/faturamento/catalogo` (novo) | empresas/serviços/formas, `admin` |
 
 ## 4. Telas
 Configurações › Organização: interruptor, catálogo de empresas/serviços/formas, aviso de colisões. Editor de campo do funil: `required_on_won`, `placeholder`,
@@ -124,5 +145,5 @@ Configurações › Organização: interruptor, catálogo de empresas/serviços/
 Mapa vivo: peça nova `validar-ganho` com arestas para `encerramento`, `automation/engine`, `webhooks/in`, `mcp/tools/leads`, Central e `event_log`.
 
 ## 6. Schema (resumo; só após a aprovação)
-`lead_won_checks` (Q1=C), `fn_lead_won_selar`, trigger de transição, tipo `won_requirements_missing` em `agent_inbox_items`, guarda da chave, função de
+`lead_won_checks` com `estado_hash` (Q1=C), `fn_ganho_estado_hash`, `fn_lead_won_selar`, trigger de transição nas três portas, tipo `won_requirements_missing` em `agent_inbox_items`, guarda da chave, função de
 semeadura; tripla de migration; as **duas** revogações de `EXECUTE` nas funções novas; teste de isolamento entre organizações para `lead_won_checks`.
