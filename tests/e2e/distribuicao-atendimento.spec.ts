@@ -21,6 +21,8 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "@playwright/test";
 
+import { abrirAtendimento, esperarAtendimento, recarregarAtendimento } from "./helpers/atendimento";
+
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
 interface Creds {
@@ -80,7 +82,7 @@ test.describe("distribuição de atendimento — a tela que liga o rodízio e a 
     await page.goto("/app/settings");
     const porta = page.getByRole("link", { name: /Distribuição de atendimento/i });
     await expect(porta).toBeVisible();
-    await porta.click();
+    await esperarAtendimento(page, () => porta.click());
     await page.waitForURL(/\/app\/settings\/atendimento/);
 
     await expect(
@@ -105,7 +107,7 @@ test.describe("distribuição de atendimento — a tela que liga o rodízio e a 
     await page.getByRole("button", { name: /^Salvar$/ }).click();
     await expect(page.getByText(/Distribuição de atendimento salva/i)).toBeVisible();
 
-    await page.reload();
+    await recarregarAtendimento(page);
     expect(await marcada(page, "modo", "round_robin")).toBe(true);
     expect(await marcada(page, "visibilidade", "own")).toBe(true);
     await expect(page.locator("#max_retries")).toBeVisible();
@@ -126,7 +128,7 @@ test.describe("distribuição de atendimento — a tela que liga o rodízio e a 
     // e nenhum cliente é atendido. É a configuração que o operador escolheria
     // achando que está sendo restritivo.
     await login(page, creds.users.manager!.email);
-    await page.goto("/app/settings/atendimento");
+    await abrirAtendimento(page);
 
     await page.getByTestId("opcao-modo-manual").click();
     await page.getByTestId("opcao-visibilidade-own").click();

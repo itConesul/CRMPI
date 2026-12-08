@@ -146,6 +146,8 @@ function conversaCompleta(forma: Forma = {}): Row {
     is_group: false,
     group_chat_id: null,
     provider_conversation_id: forma.providerConversationId ?? null,
+    // Cliente acabou de escrever: janela aberta (#71). Estes casos medem o transporte, não a janela.
+    last_inbound_at: new Date().toISOString(),
     contacts: { phone_number: "+595991733685", wa_identity: null, wa_lid: "999888", is_blocked: false },
     channel_sessions: {
       provider,

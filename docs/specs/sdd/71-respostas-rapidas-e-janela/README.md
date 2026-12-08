@@ -1,6 +1,6 @@
 ---
 issue: 71
-status: em-review
+status: implementada
 branch-spec: docs/71-spec-respostas-e-janela
 pr-spec: https://github.com/itConesul/CRMPI/pull/269
 branch-impl: "-"
@@ -10,7 +10,7 @@ pr-impl: "-"
 # Respostas rápidas com `/` e janela de 24 h (PRD-05, spec A)
 
 **Issue:** [#71](https://github.com/itConesul/CRMPI/issues/71)
-**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `concluida`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Medido em:** `8df4111`
 
 ## Resumo
