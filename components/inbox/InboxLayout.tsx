@@ -84,10 +84,15 @@ export function tabToFilter(
     case "mine":
       // Sem `exclude_finished` a aba mostra tudo que o atendente JÁ atendeu —
       // `Fechar` muda o status mas não solta o dono (de propósito: quem atendeu
-      // é histórico). O lugar de "minhas fechadas" é a aba Fechadas.
+      // é histórico). O lugar de "minhas fechadas" é a aba Finalizadas.
       return { assigned_to: "me", exclude_finished: true };
+    case "attending":
+      // `exclude_finished` é obrigatório: conversa finalizada com dono continua `humano` no banco.
+      return { comando: ["humano"], exclude_finished: true };
     case "closed":
-      return { status: "closed" };
+      return { status: ["closed", "resolved"] };
+    case "archived":
+      return { status: "archived" };
     case "ai":
       // `ai_handling` é escrito por UM caminho só em produção (a volta pelo botão
       // "Devolver ao automático"), então a aba vivia mostrando 2 enquanto o robô
@@ -99,13 +104,13 @@ export function tabToFilter(
   }
 }
 
-const FILTER_TABS: InboxTab[] = ["unassigned", "mine", "all", "closed", "ai"];
+const FILTER_TABS: InboxTab[] = ["unassigned", "mine", "attending", "all", "closed", "archived", "ai"];
 
 /**
  * Lê ?filter= (G4-02, deep-link). ?filter=all é HONRADO mesmo para agent — a
  * lista volta RLS-scoped (a tab só some cosmeticamente); default: fila.
  */
-function parseFilterParam(v: string | null): InboxTab {
+export function parseFilterParam(v: string | null): InboxTab {
   return v && FILTER_TABS.includes(v as InboxTab) ? (v as InboxTab) : "unassigned";
 }
 
