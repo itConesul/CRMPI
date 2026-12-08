@@ -6,8 +6,12 @@
 | 2026-12-08 | D1: uma spec ou duas | Duas: A (esta) e B (painel de supervisão) | cMoreiraSul |
 | 2026-12-08 | D2: a aba Fila segue o comando ou o status | Comando, como hoje. **Difere da tabela da #72** (Fila = `open`, `pending`): o código deixou o status porque contava como espera o que o automático atendia (comentário em `InboxLayout.tsx`) | cMoreiraSul (a confirmar pelo dono do produto) |
 | 2026-12-08 | D3: as quatro abas do texto substituem as atuais ou se somam | Somam: entram Em atendimento e Arquivadas; Fechadas vira Finalizadas | cMoreiraSul (a confirmar pelo dono do produto) |
-
-Q-1 a Q-6 ([`01-requisitos.md`](01-requisitos.md)): pendentes.
+| 2026-12-08 | Q-1: o que é "Em atendimento" | Quem tem dono, sem as finalizadas; o automático fica na aba própria. **Difere da tabela da #72** (`claimed`) | cMoreiraSul (a confirmar) |
+| 2026-12-08 | Q-2: botão de arquivar (acréscimo de escopo) | Entra, só em conversa finalizada | cMoreiraSul (a confirmar) |
+| 2026-12-08 | Q-3: quem edita o vocabulário (acréscimo de escopo) | `manager`+, em Configurações › Atendimento | cMoreiraSul (a confirmar) |
+| 2026-12-08 | Q-4: etiquetas da conversa na lista | Entram, junto das do contato | cMoreiraSul |
+| 2026-12-08 | Q-5: retorno do cliente com o automático no ar | Aba Automático atende o aceite (2) | cMoreiraSul (a confirmar) |
+| 2026-12-08 | Q-6: agente com visão restrita | Vê a aba Em atendimento | cMoreiraSul |
 
 ## Comentários de review
 | Data | Revisor | Comentário | Resolução |

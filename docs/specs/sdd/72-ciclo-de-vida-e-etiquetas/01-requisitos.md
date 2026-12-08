@@ -61,7 +61,8 @@ pela cor da etiqueta.
 - **Texto do botão** muda: specs de E2E que procuram "Fechar" precisam acompanhar.
 
 ## Perguntas em aberto
-Cada uma tem recomendação, já usada no texto acima. Decisão em [`05-revisao.md`](05-revisao.md).
+Nenhuma para começar o review. Q-1 a Q-6 foram decididas pela recomendação abaixo
+([`05-revisao.md`](05-revisao.md)); o revisor pode revertê-las.
 
 | ID | Pergunta | Recomendação |
 |---|---|---|

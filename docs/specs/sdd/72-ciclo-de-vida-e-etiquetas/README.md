@@ -1,6 +1,6 @@
 ---
 issue: 72
-status: rascunho
+status: em-review
 branch-spec: docs/72-ciclo-de-vida-e-etiquetas
 pr-spec: "-"
 branch-impl: "-"
@@ -10,7 +10,7 @@ pr-impl: "-"
 # Ciclo de vida do atendimento e etiquetas coloridas (PRD-06, spec A)
 
 **Issue:** [#72](https://github.com/itConesul/CRMPI/issues/72)
-**Estado:** `rascunho`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Medido em:** `369f093`
 
 ## Resumo
@@ -36,5 +36,5 @@ banco, e ele precisa respeitar o alcance do gerente por unidade (#272, ainda for
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] Perguntas Q-1 a Q-6 decididas
+- [x] Perguntas Q-1 a Q-6 decididas (a confirmar no review)
 - [ ] Revisor registrou a aprovação em `05-revisao.md`
