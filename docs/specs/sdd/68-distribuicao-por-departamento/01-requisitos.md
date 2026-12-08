@@ -55,6 +55,9 @@ Quem recebe uma conversa pela distribuição automática é do departamento dela
   nesse instante ainda recebe.
 
 ## Perguntas em aberto
+Nenhuma para começar o review. Q-1 e Q-2 foram decididas pela recomendação abaixo
+([`05-revisao.md`](05-revisao.md)); o revisor pode revertê-las.
+
 | ID | Pergunta | Recomendação |
 |---|---|---|
 | Q-1 | O repasse da IA atribui a uma pessoa mesmo com a distribuição em modo manual. Esta spec mantém isso? | Sim: só passa a respeitar o departamento. Mudar o modo é outra decisão |

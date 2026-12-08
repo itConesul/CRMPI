@@ -1,6 +1,6 @@
 ---
 issue: 68
-status: rascunho
+status: em-review
 branch-spec: docs/68-distribuicao-por-departamento
 pr-spec: "-"
 branch-impl: "-"
@@ -10,7 +10,7 @@ pr-impl: "-"
 # Distribuição por departamento (PRD-02, spec A)
 
 **Issue:** [#68](https://github.com/itConesul/CRMPI/issues/68)
-**Estado:** `rascunho`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Medido em:** `2edda8a`
 
 ## Resumo
@@ -36,5 +36,5 @@ departamento.
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] Perguntas Q-1 e Q-2 decididas
+- [x] Perguntas Q-1 e Q-2 decididas (a confirmar no review)
 - [ ] Revisor registrou a aprovação em `05-revisao.md`
