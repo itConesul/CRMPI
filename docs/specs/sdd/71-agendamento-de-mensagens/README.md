@@ -40,5 +40,5 @@ do merge dela. A numeração continua em RF-11 e CA-21 para os IDs não se repet
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
 - [x] Perguntas Q-1 a Q-4 decididas (a confirmar pelo dono do produto)
-- [ ] Proposta de schema comentada na #71 e aprovada pelo dono do produto
+- [x] Proposta de schema comentada na #71 e aprovada pelo dono do produto
 - [ ] Revisor registrou a aprovação em `05-revisao.md`

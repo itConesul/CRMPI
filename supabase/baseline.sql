@@ -13922,14 +13922,17 @@ update public.demanda_conversas t set conversation_id = cp.winner_conv
 -- `crm_lead_activities.conversation_id` (migration 0245) e `agent_inbox_items.conversation_id` (migration 0250). Sem reapontá-las
 -- aqui, o `delete from public.conversations` logo abaixo as anula em silêncio (pendência da T3.3 da #67, medida em Postgres real).
 --
--- Este bloco vem ANTES de as duas colunas existirem neste arquivo, então não pode citá-las direto: num install fresco o bloco
+-- `scheduled_messages.conversation_id` (migration 0267) entrou depois com `on delete cascade`: fora desta lista, o `delete`
+-- apagaria a mensagem agendada, sem desfecho e sem aviso.
+--
+-- Este bloco vem ANTES de as colunas existirem neste arquivo, então não pode citá-las direto: num install fresco o bloco
 -- rodaria sem elas e o `ON_ERROR_STOP=1` o derrubaria. Daí o `do` com `execute`, que só age quando a coluna existe. A migration
 -- `0198` em si NÃO foi editada (migration aplicada não se edita); só esta cópia dela, que é a que o update.sh reaplica.
 do $nono_reaponta$
 declare
   v_tabela text;
 begin
-  foreach v_tabela in array array['crm_lead_activities', 'agent_inbox_items'] loop
+  foreach v_tabela in array array['crm_lead_activities', 'agent_inbox_items', 'scheduled_messages'] loop
     if exists (
       select 1 from information_schema.columns
        where table_schema = 'public' and table_name = v_tabela and column_name = 'conversation_id'
