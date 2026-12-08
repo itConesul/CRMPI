@@ -221,8 +221,8 @@ const listTemplatesShape = {};
 export const crmListMessageTemplates: McpToolDefinition<typeof listTemplatesShape> = {
   name: "crm_list_message_templates",
   description:
-    "Lista as respostas prontas da organização: título, corpo com as marcações {{...}}, " +
-    "atalho e se é compartilhada ou pessoal. Use quando a empresa já tiver decidido como diz algo, em vez de escrever do zero.",
+    "Lista as respostas prontas compartilhadas da organização: título, corpo com as marcações {{...}} " +
+    "e atalho. Use quando a empresa já tiver decidido como diz algo, em vez de escrever do zero.",
   inputSchema: listTemplatesShape,
   category: "read",
   requiresRole: "agent",
