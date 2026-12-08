@@ -23,6 +23,8 @@ export interface PipelineRow {
   slug: string;
   description: string | null;
   is_default: boolean;
+  /** Departamento do funil (spec 263). `null` = funil sem departamento. */
+  department_id?: string | null;
   is_archived: boolean;
   position: number;
   vocabulary: Record<string, unknown> | null;
@@ -51,7 +53,7 @@ export async function listPipelinesHandler(
   let query = supabase
     .from("crm_pipelines")
     .select(
-      "id, organization_id, name, slug, description, is_default, is_archived, position, vocabulary, settings, created_at, updated_at",
+      "id, organization_id, name, slug, description, is_default, is_archived, position, vocabulary, settings, created_at, updated_at, department_id",
     )
     .eq("organization_id", ctx.organization_id)
     .order("position", { ascending: true });

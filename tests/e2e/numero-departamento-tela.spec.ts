@@ -28,6 +28,8 @@ let service: SupabaseClient;
 let canalId: string;
 const setores: Record<string, string> = {};
 const contatos: string[] = [];
+const FUNIL = `Funil Entrada E2E ${SUFIXO}`;
+let funilId = "";
 
 async function setorDoCanal(): Promise<string | null> {
   const { data, error } = await service.from("channel_sessions").select("department_id").eq("id", canalId).single();
@@ -78,6 +80,7 @@ test.describe("departamento do número", () => {
     await service.from("conversations").delete().eq("channel_session_id", canalId);
     for (const id of contatos) await service.from("contacts").delete().eq("id", id);
     await service.from("channel_sessions").delete().eq("id", canalId);
+    if (funilId) await service.from("crm_pipelines").delete().eq("id", funilId);
     for (const id of Object.values(setores)) await service.from("departments").delete().eq("id", id);
   });
 
@@ -85,7 +88,7 @@ test.describe("departamento do número", () => {
     await loginComoAdmin(page, creds);
     await page.goto("/app/connections");
     const cartao = page.locator("div").filter({ hasText: CANAL }).filter({ has: page.getByTestId("departamento-do-canal") }).last();
-    const seletor = cartao.getByTestId("departamento-do-canal").locator("select");
+    const seletor = cartao.getByTestId("departamento-do-canal").getByLabel("Departamento do número");
     await expect(seletor).toBeVisible({ timeout: 30_000 });
     await expect(seletor).toHaveValue("");
     expect((await novaConversa()).setor).toBeNull();
@@ -109,6 +112,36 @@ test.describe("departamento do número", () => {
     expect((existente as { department_id: string | null }).department_id).toBe(setores[SETOR_1]);
     expect((await novaConversa()).setor).toBe(setores[SETOR_2]);
 
+    // D9: o funil de entrada do número (só os funis do departamento do número são oferecidos)
+    const { data: f, error: eF } = await service
+      .from("crm_pipelines")
+      .insert({ organization_id: orgId, name: FUNIL, slug: `entrada-e2e-${SUFIXO}`, department_id: setores[SETOR_2], position: 99998 })
+      .select("id")
+      .single();
+    expect(eF).toBeNull();
+    funilId = (f as { id: string }).id;
+    await page.reload();
+    const entrada = page.getByTestId("funil-de-entrada-do-canal").locator("select");
+    await expect(entrada.locator("option", { hasText: FUNIL })).toHaveCount(1, { timeout: 30_000 });
+    await Promise.all([
+      page.waitForResponse((r) => /\/api\/v1\/channel-sessions\/[^/]+$/.test(r.url()) && r.request().method() === "PATCH" && r.ok()),
+      entrada.selectOption({ label: FUNIL }),
+    ]);
+    const { data: canal } = await service.from("channel_sessions").select("entry_pipeline_id").eq("id", canalId).single();
+    expect((canal as { entry_pipeline_id: string | null }).entry_pipeline_id).toBe(funilId);
+    await page.screenshot({ path: path.join(EVIDENCIA, "02-funil-de-entrada.png"), fullPage: true });
+
+    // o funil de entrada não se arquiva enquanto o número o usa (409)
+    const arquivar = await page.request.delete(`/api/v1/pipelines/${funilId}`);
+    expect(arquivar.status()).toBe(409);
+    expect((await arquivar.json()).error.code).toBe("pipeline_is_entry_of_channel");
+
+    // tirar o departamento do número com entrada configurada é recusado (a entrada deixaria de ser do departamento)...
+    // ...então primeiro volta ao padrão, e só depois "Sem departamento"
+    await Promise.all([
+      page.waitForResponse((r) => /\/api\/v1\/channel-sessions\/[^/]+$/.test(r.url()) && r.request().method() === "PATCH" && r.ok()),
+      entrada.selectOption({ label: "Funil padrão da organização" }),
+    ]);
     await Promise.all([
       page.waitForResponse((r) => /\/api\/v1\/channel-sessions\/[^/]+$/.test(r.url()) && r.request().method() === "PATCH" && r.ok()),
       seletor.selectOption({ label: "Sem departamento" }),

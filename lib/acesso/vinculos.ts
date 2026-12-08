@@ -225,6 +225,27 @@ export async function setPipelineDepartment(
     .select("department_id")
     .maybeSingle();
   if (error?.code === "23503") {
+    // A FK `channel_sessions_entry_pipeline_fk` também recusa trocar o departamento de um funil que é a ENTRADA de um número
+    // (o funil de entrada tem de ser do departamento do número). Dizer "Departamento não encontrado" aí manda a pessoa
+    // procurar o erro no lugar errado: responde 409 e diz QUAL número usa o funil, como no arquivamento (revisão do #274).
+    const { data: numeros } = await supabase
+      .from("channel_sessions")
+      .select("display_name, phone_number")
+      .eq("organization_id", ctx.organizationId)
+      .eq("entry_pipeline_id", pipelineId)
+      .is("archived_at", null);
+    const nomes = ((numeros ?? []) as Array<{ display_name: string | null; phone_number: string | null }>).map(
+      (n) => n.display_name ?? n.phone_number ?? "número",
+    );
+    if (nomes.length > 0) {
+      throw new ApiError(
+        409,
+        "pipeline_is_entry_of_channel",
+        { numeros: nomes },
+        ctx.requestId,
+        msg(ctx, "Este funil é a entrada de um número de WhatsApp. Troque o funil de entrada do número antes de mudar o departamento do funil."),
+      );
+    }
     throw new ApiError(422, "validation_failed", undefined, ctx.requestId, msg(ctx, "Departamento não encontrado."));
   }
   if (error) throw interno(ctx, error.message);

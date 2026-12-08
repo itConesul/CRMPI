@@ -46,6 +46,10 @@ export const ApiErrorCodes = {
   department_has_channels: "department_has_channels",
   department_has_pipelines: "department_has_pipelines",
 
+
+  // 409 — funil que é a ENTRADA de um número (spec 263, PR6): não se arquiva nem se apaga enquanto algum número o usar.
+  pipeline_is_entry_of_channel: "pipeline_is_entry_of_channel",
+
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //
   // A assinatura é `code: ApiErrorCode | (string & {})`, e o segundo ramo aceita
