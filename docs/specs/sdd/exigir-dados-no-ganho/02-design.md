@@ -23,8 +23,7 @@
    (`jsonb`). NÃO VERIFICADO (NV-1): se `required` é cobrado em algum lugar além da tela.
 5. **O negócio já tem `value_cents` (bigint)** e `owner_user_id`; **não tem `company_id`** — a empresa chega por `contacts.company_id` (spec 171,
    vínculo 1:1). O brief pede "Valor total" como campo `number` do funil: **duplica** `value_cents` (DIRC). Ver Q4.
-6. **A tabela de empresas** (`companies`, migrations 0247/0248, **não está no `baseline.sql` dump, só em migrations/apêndice** — NV-2: confirmar no
-   apêndice) tem `cnpj`, `email`, `postal_code, street, street_number, address_complement, district, city, state` e inscrições. **Não há "e-mail de cobrança"
+6. **A tabela de empresas** (`crm_companies`, migrations 0247/0248, **no `baseline.sql`** — `create table if not exists public.crm_companies`, conferido na revisão do #290; NV-2 resolvido) tem `cnpj`, `email`, `postal_code, street, street_number, address_complement, district, city, state` e inscrições. **Não há "e-mail de cobrança"
    separado**: só `email`. Ver Q5.
 7. **Contatos** têm `email`, `cpf_encrypted`/`cpf_hash`, endereço (0248). Com o P2 (#266) o CPF é cifrado no servidor (`lib/contacts/cpf.ts`);
    "tem CPF" = `cpf_encrypted is not null`, sem decifrar.
@@ -54,18 +53,38 @@ O que a função não alcança é quem escreve `stage_id` sem passar por ela (§
   - **As três portas.** Um trigger `BEFORE INSERT OR UPDATE OF stage_id, status` em `crm_leads` (nome que ordena **depois** de
     `trg_crm_lead_close_on_stage`, mas sem depender da ordem: confere as duas condições por si) recusa, com a chave da organização ligada, toda **transição
     para ganho**: (a) `stage_id` passa a uma etapa `is_won`; (b) `status` passa a `'won'` **sem** mudar a etapa (§1, 2b); (c) o **`INSERT`** já nasce em
-    etapa de ganho ou com `status='won'` (importação, criação). **Quando exige selo (regra exata, revisão do #290):** só na **entrada em ganho** — `new.status = 'won'` com `old.status <> 'won'` (ou `INSERT`),
+    etapa de ganho ou com `status='won'` (importação, criação; **recusa sempre**, ver abaixo). **Quando exige selo (regra exata, revisão do #290):** só na **entrada em ganho** — `new.status = 'won'` com `old.status <> 'won'` (ou `INSERT`),
     **ou** a etapa nova é `is_won` e a antiga não era. **Não exigem selo:** reabrir (`won → open`), perder (`→ lost`), editar um negócio **já ganho**
     (inclusive trocá-lo para outra etapa de ganho ou mexer em valor e campos) e mudar `status` sem virar ganho. Por isso negócio já ganho não é
     revalidado (RF-14) e as saídas de ganho nunca ficam presas pelo portão.
   - **O selo.** `lead_won_checks (organization_id, lead_id, estado_hash, checked_at, checked_by)`, gravado por `fn_lead_won_selar(lead, estado_hash_esperado)`
-    depois de a função pura devolver lista vazia. Vale ~60 s e é **consumido** pela transição (uso único).
-  - **Selo amarrado ao que foi validado (revisão do #290, ajuste 2).** `estado_hash` é o SHA-256 de uma forma canônica de: `value_cents`, `custom_fields`
-    inteiro do negócio, `contact_id` e o **estado do pagador** (se empresa: id e `cnpj`, `email`, `postal_code`, `street`, `street_number`, `district`, `city`, `state`;
-    se contato: id, "tem CPF" (`cpf_encrypted is not null`), `email` e o mesmo endereço). **Uma só definição, em SQL**: `fn_ganho_estado_hash(lead)`. O servidor
-    **lê** o hash antes de validar, valida com os dados que leu e chama `fn_lead_won_selar(lead, hash_lido)`; a função **recalcula** e recusa (`409
-    won_state_changed`) se o estado já mudou entre a leitura e o selo. A transição recalcula de novo e compara com o selo. Resultado: uma edição feita nos 60 s
-    **não passa com o selo antigo**, e a validação não vale para dados diferentes dos que foram validados.
+    **sobre um negócio que já existe**, depois de a função pura devolver lista vazia. Vale ~60 s e é **consumido** pela transição (uso único).
+    Nenhum papel de aplicação tem `INSERT`/`UPDATE` na tabela (sem política para `authenticated`; só as funções abaixo escrevem nela).
+  - **Selo amarrado ao que foi validado, e calculado sobre `NEW` (revisão do #290: o ajuste 2 original e o ponto 2 da segunda revisão).** `estado_hash` é o SHA-256 de uma forma
+    canônica de: `value_cents`, `custom_fields` inteiro do negócio, `contact_id` e o **estado do pagador** (se empresa: id e `cnpj`, `email`, `postal_code`, `street`,
+    `street_number`, `district`, `city`, `state`; se contato: id, "tem CPF" (`cpf_encrypted is not null`), `email` e o mesmo endereço). **Uma só definição, em SQL:**
+    `fn_ganho_estado_hash(p_lead crm_leads)`, que recebe a **LINHA** e não o id. ⚠️ Num trigger `BEFORE`, ler `crm_leads` pelo id devolve a linha **antiga**: um
+    `UPDATE` que muda `stage_id` **e** `value_cents`, `custom_fields` ou `contact_id` passaria com um selo válido para o estado antigo. Por isso:
+    - **a transição chama `fn_ganho_estado_hash(NEW)`** — as colunas do negócio saem de `NEW`; o pagador (outras tabelas) é lido por `NEW.contact_id`,
+      e, sendo `security definer` com `search_path` fixo, o resultado **não depende da RLS de quem escreve** (senão o mesmo estado teria hashes diferentes por papel);
+    - **o selo** guarda o hash do estado **no momento de selar** (a linha existente, lida por dentro de `fn_lead_won_selar`, que também recalcula e recusa
+      `409 won_state_changed` se o servidor selou um hash que já não vale);
+    - a transição compara `hash(NEW)` com o selo. Logo, **o `UPDATE` que ganha não pode mexer em nenhuma coluna coberta pelo hash**: só `stage_id`/`status`
+      (e o que o hash ignora: `position_in_stage`, `updated_at`, `closed_at`), exatamente o que `encerraDemanda` faz hoje.
+    Resultado: uma edição feita nos 60 s, **ou no próprio comando que ganha**, não passa com o selo antigo.
+  - **Fluxo comum (`POST /win` sem `dados`).** O servidor **lê** o hash do negócio existente (`fn_ganho_estado_hash_atual(lead_id)`, `service_role`), valida a regra com
+    os dados que leu, chama `fn_lead_won_selar(lead, hash_lido)` e então move a etapa; se o estado mudou entre a leitura e o selo, `409 won_state_changed`.
+  - **A porta (c), `INSERT` já ganho (revisão do #290, ponto 1) — decidido: opção (a), "insere aberto, sela, move".** `fn_lead_won_selar` pressupõe a linha
+    existente, e no `INSERT` ela ainda não existe; logo **não há selo possível para um `INSERT` já ganho**, e a porta (c) **recusa sempre** com a chave ligada
+    (`won_seal_required`, mesmo se houver selo de outro negócio). Quem cria negócio já ganho (importação, criação com `stage_id` de ganho, webhook de entrada) faz, no
+    servidor: (1) valida a regra com os valores **propostos** (a função pura aceita a sobreposição, §2.7) **antes** de gravar nada — com faltas, a linha **não é
+    criada** e a recusa é por linha; (2) insere o negócio **aberto**, na primeira etapa aberta do funil; (3) lê o hash, sela e **move** para a etapa de ganho, que
+    é a transição comum `open → won` das portas (a)/(b). Isso **não quebra o CA-2c**: o "aceita o mesmo com selo válido" passa a valer para as portas (a) e (b), e a
+    (c) tem o seu teste próprio ("recusa sempre"). Por que não a opção (b), selo próprio do `INSERT`: exigiria um segundo desenho de selo (hash sobre `NEW` num
+    `INSERT`, selo sem `lead_id`, outro prazo e outra chave de uso único) para cobrir um caso que a transição comum já cobre. **Custo declarado:** o negócio passa por
+    uma etapa aberta por instantes; `lead.created` sai com a etapa aberta e `lead.won` em seguida, e a timeline mostra os dois passos. Se o servidor cair entre (2)
+    e (3), sobra um negócio **aberto**, visível e completo, nunca um ganho sem selo. NV-7: conferir se algum gatilho de automação "entrou na etapa X" dispararia
+    na etapa intermediária.
   - **Isto não é o desenho B.** O hash é um resumo dos **dados**, não a regra: o que é "falta" continua só no TypeScript. O custo é que a **lista de colunas do
     hash** (SQL) precisa cobrir tudo o que a regra lê (TypeScript). Divergência só pode ser **fail-closed no lado errado** se a regra passar a ler algo que o hash
     ignora (a edição passaria despercebida); por isso há um **invariante** que compara as colunas do pagador usadas por `lib/crm/pagador.ts`
@@ -79,7 +98,7 @@ O que a função não alcança é quem escreve `stage_id` sem passar por ela (§
 - `settings.faturamento.exigir_dados_no_ganho` (boolean, padrão ausente = `false`). Mudança só por `PATCH /api/v1/settings/faturamento` (nome a
   fixar), `admin`, audit `faturamento.changed` com antes/depois. Guarda de banco para o `update.sh` não quebrar org existente (precedente:
   `fn_guard_isolamento_sob_unidades`).
-- **Semeadura ao ligar** (função `fn_semear_campos_de_faturamento(org)`, idempotente): para cada funil com etapa de ganho, acrescenta os 5 campos a
+- **Semeadura ao ligar** (função `fn_semear_campos_de_faturamento(org)`, idempotente): para cada funil com etapa de ganho, acrescenta os 4 campos a
   `pipeline.settings.fields` **se a `key` ainda não existe**; se existe, **não toca** e devolve a colisão. A resposta do `PATCH` traz `colisoes[]` e a
   tela as mostra. Funil novo com etapa de ganho recebe os campos na criação se a chave estiver ligada (o `POST /pipelines` chama a mesma função).
 - **Desligar** não remove campos (RF-7: nada é apagado) e a regra para de valer.
@@ -114,7 +133,26 @@ X). "Passado" usa a data de hoje **no fuso da organização**. A soma é compara
 Ao receber `won_requirements_missing`, a tela abre o diálogo com as faltas agrupadas (Negócio · Pagador). Cada grupo é editável ali mesmo (CPF pelo
 componente do P2, que cifra no servidor; endereço com busca de CEP se já existir no repo, NV-5). "Salvar e ganhar" chama **uma** rota
 (`POST /leads/{id}/win` com `dados`), que valida **com os valores propostos** (a função pura aceita a sobreposição), grava pagador e campos e move a etapa
-**numa transação** (RPC `fn_ganhar_com_dados`, `security invoker`, recebendo o CPF **já cifrado** pelo servidor). Falha em qualquer passo desfaz tudo (CA-9).
+**numa transação** (RPC `fn_ganhar_com_dados`, desenho abaixo). Falha em qualquer passo desfaz tudo (CA-9).
+
+**`fn_ganhar_com_dados` e o selo (revisão do #290, ponto 3).** O desenho anterior (`security invoker`) não fechava: o selo exige o hash do estado **já alterado**, que o
+servidor não consegue ler antes de a função gravar, e `fn_lead_won_selar` é só de `service_role`, então a função não podia selar por dentro e o "salvar e ganhar"
+seria sempre recusado. Redesenho:
+1. `fn_ganhar_com_dados(p_org, p_lead, p_actor, p_dados jsonb, p_hash_validado text)` é **`security definer`**, `search_path` fixo, **`execute` só para `service_role`**
+   (as **duas** revogações do CLAUDE.md §9: `from public, anon`, e `authenticated` também fica sem). Quem chega a ela é o servidor, **depois** de validar.
+2. Antes de chamar, o servidor valida com a sobreposição (função pura) e pede o hash **do estado proposto** por uma função de leitura
+   `fn_ganho_estado_hash_proposto(p_lead, p_dados)` (`service_role`, sem escrita: aplica a sobreposição em memória à linha e ao pagador e devolve o hash). Esse é o
+   `p_hash_validado`.
+3. Dentro, numa só transação: confere no corpo que o negócio é de `p_org` (**filtro de organização**) e que `p_actor` é membro de `p_org` com papel ≥ `agent`
+   (**filtro de papel**, defesa em profundidade: o servidor já passou por `requireRole`); trava a linha (`for update`); grava pagador, campos e `value_cents`
+   (CPF **já cifrado** pelo servidor); **recalcula** `fn_ganho_estado_hash` do estado que acabou de gravar e **compara com `p_hash_validado`** (diferente → `won_state_changed`
+   e tudo desfeito); insere o selo internamente e faz o `UPDATE … stage_id`, que a transição consome.
+**Por que isto não abre uma porta que pula o selo:** (i) a função **não desliga nem contorna** o trigger (nenhum `session_replication_role`, nenhuma bandeira de
+exceção): o selo que ela cria é consumido pela **mesma** transição das outras portas; (ii) ela só grava **o que foi validado**: o hash do estado que ela escreveu tem de ser
+igual ao hash que o servidor validou, então uma chamada não consegue gravar dado diferente do que a regra aprovou; (iii) não é alcançável pela REST nem pelo `anon`/`authenticated`
+(teste do `hardening-definer-varredura` e invariante próprio); (iv) o risco residual é o mesmo já aceito em §2.1: quem tem a `service_role` e chama a função com um hash
+que ele mesmo calculou ganha um negócio **sem passar pela regra em TypeScript**. O que a função **não** deixa é fazê-lo a partir de `authenticated`. Escolha entre as duas
+opções do revisor: a "calcula o selo por dentro" foi adotada **junto** com o `definer` restrito, porque sozinha ela exigiria que a função repetisse a regra (desenho B).
 Quem não tem permissão para editar o pagador vê a lista e "peça a <gerente>" (papel mínimo de editar contato/empresa, NV-6).
 
 ### 2.8 Webhook de saída (RF-15)
@@ -147,5 +185,5 @@ Configurações › Organização: interruptor, catálogo de empresas/serviços/
 Mapa vivo: peça nova `validar-ganho` com arestas para `encerramento`, `automation/engine`, `webhooks/in`, `mcp/tools/leads`, Central e `event_log`.
 
 ## 6. Schema (resumo; só após a aprovação)
-`lead_won_checks` com `estado_hash` (Q1=C), `fn_ganho_estado_hash`, `fn_lead_won_selar`, trigger de transição nas três portas, tipo `won_requirements_missing` em `agent_inbox_items`, guarda da chave, função de
+`lead_won_checks` com `estado_hash` (Q1=C), `fn_ganho_estado_hash(crm_leads)` (sobre `NEW`), `fn_ganho_estado_hash_proposto`, `fn_lead_won_selar`, `fn_ganhar_com_dados` (`security definer`, só `service_role`), trigger de transição nas três portas (a porta do `INSERT` recusa sempre), tipo `won_requirements_missing` em `agent_inbox_items`, guarda da chave, função de
 semeadura; tripla de migration; as **duas** revogações de `EXECUTE` nas funções novas; teste de isolamento entre organizações para `lead_won_checks`.
