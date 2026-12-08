@@ -1,13 +1,13 @@
 # 02 — Design
 
-**Verificado em:** `2edda8a` · **Comando:** `git rev-parse --short HEAD`
+**Verificado em:** `96beac3` · **Comando:** `git rev-parse --short HEAD`
 Lido no código.
 
 ## 1. O que existe hoje
 
 | Peça | Onde | Observação |
 |---|---|---|
-| Seleção de elegíveis | `lib/routing/eligibles.ts` (`loadEligibleAttendants`) | Filtra por responsáveis do número, papel, disponibilidade, expediente e capacidade; não recebe departamento |
+| Seleção de elegíveis | `lib/routing/eligibles.ts` (`loadEligibleAttendants`) | Filtra pelo departamento do **número** (#272), responsáveis do número, papel, disponibilidade, expediente e capacidade; não recebe o departamento da conversa |
 | Rodízio | `lib/routing/decide.ts` | Sem elegível, reagenda com espera da configuração |
 | Distribuidor | `lib/routing/worker.ts`, cron `routing-worker` | Lê a conversa sem `department_id`; abre o aviso ao esgotar `max_retries` |
 | Repasse da IA | `lib/mcp/tools/handoff.ts` (`crm_request_human_handoff`) | Usa a mesma seleção; **não consulta o modo** de distribuição |
@@ -25,10 +25,14 @@ extensão.
 O filtro entra na seleção, que é o ponto por onde passam o distribuidor e o repasse da IA.
 
 O escopo `conversation_channel` ganha `departmentId: string | null`, **obrigatório**: quem chama sem
-informar não compila. Dentro da seleção, só quando `departmentId` não é nulo:
-1. lê o interruptor (`carregarContexto`); desligado, segue como hoje;
-2. lê os membros do departamento, filtrando por organização;
-3. o conjunto permitido passa a ser a interseção com os responsáveis do número, se houver.
+informar não compila. A seleção passa a escolher **um** departamento antes de ler os membros:
+1. se `departmentId` não é nulo, lê o interruptor (`carregarContexto`); ligado, vale o da conversa;
+2. senão, vale o do número, como hoje;
+3. os membros do departamento escolhido são lidos uma vez, filtrando por organização, e cruzados com os
+   responsáveis do número, se houver.
+
+O departamento da conversa **substitui** o do número, não se soma a ele: somar deixaria elegível só quem é
+dos dois. Os testes que o #272 pôs em `eligibles.test.ts` continuam valendo sem edição.
 
 Falha de leitura lança erro. O distribuidor já reagenda quando a seleção lança.
 

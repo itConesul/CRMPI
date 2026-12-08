@@ -11,11 +11,14 @@ pr-impl: "-"
 
 **Issue:** [#68](https://github.com/itConesul/CRMPI/issues/68)
 **Estado:** `em-revisao`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
-**Medido em:** `2edda8a`
+**Medido em:** `96beac3`
 
 ## Resumo
 A distribuição automática passa a escolher o atendente **entre os membros do departamento da conversa**,
 quando o isolamento por departamento está ligado. **Sem mudança de schema.**
+
+A `develop` já restringe o rodízio ao departamento do **número** (#272). Falta o caso em que o departamento
+da conversa é outro: com o isolamento ligado, vale o da conversa.
 
 Ficam para a spec B: botão Online/Offline do operador, cores do tempo de espera e transferência para
 departamento.
@@ -37,4 +40,5 @@ departamento.
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
 - [x] Perguntas Q-1 e Q-2 decididas (a confirmar no review)
+- [ ] Q-3 decidida no review
 - [ ] Revisor registrou a aprovação em `05-revisao.md`
