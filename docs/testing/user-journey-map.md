@@ -2007,6 +2007,7 @@ e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento q
 | J22c.1 | O admin cria uma unidade, liga um setor a ela, é impedido de apagá-la com setor dentro, e a apaga depois de tirá-lo, pela tela (spec 263, PR1) | spec `unidades-tela`: **ainda não executada** |
 | J22c.2 | O manager vê a unidade e não vê criar, renomear nem apagar | spec `unidades-tela`: **ainda não executada** |
 | J22c.3 | O admin escolhe o departamento do número em Conexões; a conversa nova herda, a existente não muda e "Sem departamento" desliga (spec 263, PR2 / #135) | spec `numero-departamento-tela`: **ainda não executada** |
+| J22c.4 | O admin liga o funil a um departamento, marca quem acessa o funil e, pela Equipe, os funis do atendente e as unidades do gerente; o manager vê mas não grava (spec 263, PR3) | spec `acesso-por-funil-tela`: **ainda não executada** |
 | J22b.3 | O admin liga o isolamento depois de ver o que muda, e desliga; o manager não vê o interruptor | spec `departamentos-tela`: **ainda não executada** |
 
 **Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.

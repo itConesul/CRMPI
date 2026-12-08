@@ -73,6 +73,16 @@ beforeEach(() => {
       { organization_id: OUTRA_ORG, department_id: "d-2", user_id: ALVO },
       { organization_id: ORG, department_id: "d-1", user_id: OUTRO_USUARIO },
     ],
+    user_pipeline_access: [
+      { organization_id: ORG, pipeline_id: "p-1", user_id: ALVO },
+      { organization_id: OUTRA_ORG, pipeline_id: "p-2", user_id: ALVO },
+      { organization_id: ORG, pipeline_id: "p-1", user_id: OUTRO_USUARIO },
+    ],
+    manager_units: [
+      { organization_id: ORG, unit_id: "u-1", user_id: ALVO },
+      { organization_id: OUTRA_ORG, unit_id: "u-2", user_id: ALVO },
+      { organization_id: ORG, unit_id: "u-1", user_id: OUTRO_USUARIO },
+    ],
     push_subscriptions: [
       sub("s-alvo-1", ORG, ALVO),
       sub("s-alvo-2", ORG, ALVO),
@@ -105,6 +115,20 @@ describe("POST /api/v1/team/[user_id]/revoke — as inscrições de push", () =>
   it("o client de SESSÃO nunca toca push_subscriptions (com ele a policy apaga 0 linhas sem erro)", async () => {
     await revogar();
     expect(sessaoTocou).not.toContain("push_subscriptions");
+  });
+});
+
+describe("acesso por funil e gerente por unidade (spec 263)", () => {
+  it("revogar apaga os acessos de funil e de unidade do membro NESTA organização, e só os dele", async () => {
+    expect((await revogar()).status).toBe(200);
+    expect(admin.tabelas.user_pipeline_access).toEqual([
+      { organization_id: OUTRA_ORG, pipeline_id: "p-2", user_id: ALVO },
+      { organization_id: ORG, pipeline_id: "p-1", user_id: OUTRO_USUARIO },
+    ]);
+    expect(admin.tabelas.manager_units).toEqual([
+      { organization_id: OUTRA_ORG, unit_id: "u-2", user_id: ALVO },
+      { organization_id: ORG, unit_id: "u-1", user_id: OUTRO_USUARIO },
+    ]);
   });
 });
 

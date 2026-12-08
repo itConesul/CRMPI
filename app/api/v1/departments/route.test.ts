@@ -525,6 +525,15 @@ describe("DELETE /departments/[id]", () => {
     expect(auditadas).toHaveLength(0);
   });
 
+  it("funil ligado ao setor: a FK recusa e a resposta é 409 department_has_pipelines, não 500", async () => {
+    erroDoDelete = { code: "23503", message: 'violates foreign key constraint "crm_pipelines_department_fk"' };
+    const { DELETE } = await import("./[id]/route");
+    const r = await DELETE(req(`/api/v1/departments/${SETOR}`, { method: "DELETE" }), ctxId());
+    expect(r.status).toBe(409);
+    expect((await corpoDe(r)).error?.code).toBe("department_has_pipelines");
+    expect(auditadas).toHaveLength(0);
+  });
+
   it("23503 de OUTRA constraint (que não é a das conversas) não vira `department_not_empty`: 500", async () => {
     erroDoDelete = { code: "23503", message: 'violates foreign key constraint "alguma_outra_fk"' };
     conversasDepoisDoErro = 4;

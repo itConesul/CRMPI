@@ -290,6 +290,10 @@ export const AUDIT_ACTIONS = [
   "pipeline.stage_archived",
   "pipeline.created",
   "pipeline.updated",
+  "pipeline.department_changed",
+  "pipeline.access_changed",
+  "team.pipelines_changed",
+  "team.units_changed",
   "pipeline.archived",
   // Só existe para o funil que nunca recebeu negócio: com histórico, a operação
   // vira `pipeline.archived` e a linha continua no banco.

@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Unidades, setores e acesso por funil",
+    "subtitle": "Spec 263: a estrutura (PR1 a PR3) e o setor do número (PR2). Só GUARDA: nenhuma regra de visibilidade muda até o PR4b, atrás do interruptor de unidades. As peças de regra entram no mapa quando nascerem.",
+    "output": "unidades-e-acesso.html",
+    "quality_profile": "standard"
+  },
+  "lanes": [
+    {
+      "id": "humano",
+      "label": "Pessoa e telas"
+    },
+    {
+      "id": "servidor",
+      "label": "Servidor"
+    },
+    {
+      "id": "dados",
+      "label": "Dados"
+    }
+  ],
+  "mainPath": [
+    "admin",
+    "rotas",
+    "vinculos",
+    "acesso"
+  ],
+  "nodes": [
+    {
+      "id": "admin",
+      "lane": "humano",
+      "col": 0,
+      "type": "ui",
+      "label": "Admin organiza a empresa",
+      "sublabel": "Configurações › Atendimento (unidades, setores), Conexões (setor do número), Funis (setor e quem acessa) e Equipe (funis liberados, unidades do gerente)"
+    },
+    {
+      "id": "rotas",
+      "lane": "servidor",
+      "col": 1,
+      "type": "service",
+      "label": "Rotas de estrutura e de acesso",
+      "sublabel": "/units, /departments, PATCH /channel-sessions/{id}, PUT /pipelines/{id}/department|access, PUT /team/{id}/units|pipelines; admin escreve, manager lê; requireSupportWrite em cada escrita"
+    },
+    {
+      "id": "vinculos",
+      "lane": "servidor",
+      "col": 2,
+      "type": "service",
+      "label": "lib/acesso/vinculos",
+      "sublabel": "substitui a lista inteira, valida membro e organização ANTES de escrever, inclui primeiro e tira depois, audita só com efeito"
+    },
+    {
+      "id": "units",
+      "lane": "dados",
+      "col": 1,
+      "type": "database",
+      "label": "organization_units",
+      "sublabel": "a empresa do grupo; nome único por organização; departamento aponta para ela (FK composta, NO ACTION)"
+    },
+    {
+      "id": "depts",
+      "lane": "dados",
+      "col": 2,
+      "type": "database",
+      "label": "departments",
+      "sublabel": "setor; unit_id nulo = sem unidade; já existia (#67)"
+    },
+    {
+      "id": "pipes",
+      "lane": "dados",
+      "col": 3,
+      "type": "database",
+      "label": "crm_pipelines.department_id",
+      "sublabel": "funil ligado a um setor; nulo = funil antigo, falha aberta"
+    },
+    {
+      "id": "acesso",
+      "lane": "dados",
+      "col": 3,
+      "type": "database",
+      "label": "user_pipeline_access",
+      "sublabel": "N:N pessoa↔funil; só guarda até o PR4b"
+    },
+    {
+      "id": "gerente",
+      "lane": "dados",
+      "col": 3,
+      "type": "database",
+      "label": "manager_units",
+      "sublabel": "N:N gerente↔unidade; só guarda até o PR4b"
+    },
+    {
+      "id": "canal",
+      "lane": "dados",
+      "col": 4,
+      "type": "database",
+      "label": "channel_sessions.department_id",
+      "sublabel": "o número pertence a um setor (#135)"
+    },
+    {
+      "id": "upsert",
+      "lane": "dados",
+      "col": 5,
+      "type": "database",
+      "label": "fn_upsert_wa_conversation",
+      "sublabel": "a conversa nasce com o setor do número; a que já existe não muda"
+    },
+    {
+      "id": "conv",
+      "lane": "dados",
+      "col": 6,
+      "type": "database",
+      "label": "conversations.department_id",
+      "sublabel": "setor da conversa; quem decide a visibilidade (#67 T4b)"
+    },
+    {
+      "id": "audit",
+      "lane": "servidor",
+      "col": 3,
+      "type": "service",
+      "label": "api_audit_log",
+      "sublabel": "department/pipeline/team/channel *_changed, antes e depois"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "admin",
+      "to": "rotas",
+      "label": "escolhe setor, unidade e acesso pela tela"
+    },
+    {
+      "id": "e2",
+      "from": "rotas",
+      "to": "vinculos",
+      "label": "PUT de acesso e de setor do funil"
+    },
+    {
+      "id": "e3",
+      "from": "rotas",
+      "to": "units",
+      "label": "cria, renomeia e apaga unidade"
+    },
+    {
+      "id": "e4",
+      "from": "rotas",
+      "to": "canal",
+      "label": "PATCH do setor do número"
+    },
+    {
+      "id": "e5",
+      "from": "rotas",
+      "to": "audit",
+      "label": "toda mudança, com antes e depois"
+    },
+    {
+      "id": "e6",
+      "from": "vinculos",
+      "to": "acesso",
+      "label": "substitui a lista de pessoas↔funil"
+    },
+    {
+      "id": "e7",
+      "from": "vinculos",
+      "to": "gerente",
+      "label": "substitui a lista de gerente↔unidade"
+    },
+    {
+      "id": "e8",
+      "from": "vinculos",
+      "to": "pipes",
+      "label": "liga o funil ao setor"
+    },
+    {
+      "id": "e9",
+      "from": "vinculos",
+      "to": "audit",
+      "label": "só quando algo mudou"
+    },
+    {
+      "id": "e10",
+      "from": "units",
+      "to": "depts",
+      "label": "departments.unit_id (FK composta)"
+    },
+    {
+      "id": "e11",
+      "from": "pipes",
+      "to": "depts",
+      "label": "FK composta (department_id, organization_id)"
+    },
+    {
+      "id": "e12",
+      "from": "canal",
+      "to": "depts",
+      "label": "FK composta (department_id, organization_id)"
+    },
+    {
+      "id": "e13",
+      "from": "canal",
+      "to": "upsert",
+      "label": "o número informa o setor"
+    },
+    {
+      "id": "e14",
+      "from": "upsert",
+      "to": "conv",
+      "label": "grava department_id só na criação"
+    },
+    {
+      "id": "e15",
+      "from": "conv",
+      "to": "depts",
+      "label": "FK composta, NO ACTION"
+    },
+    {
+      "id": "e16",
+      "from": "acesso",
+      "to": "pipes",
+      "label": "FK composta, cascade"
+    },
+    {
+      "id": "e17",
+      "from": "gerente",
+      "to": "units",
+      "label": "FK composta, cascade"
+    },
+    {
+      "id": "e18",
+      "from": "depts",
+      "to": "units",
+      "label": "unit_id"
+    }
+  ],
+  "cards": []
+}

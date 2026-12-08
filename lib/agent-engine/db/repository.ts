@@ -71,6 +71,7 @@ export type InboxKind =
   // (migration 0249, #171 Q7) Um contato com empresa foi anonimizado: o gestor confere se os dados da empresa
   // (nome, telefone, e-mail, endereço, inscrições, observações) são da pessoa.
   | 'company_data_review'
+  | 'access_removed_with_cards'
   | 'other';
 
 export interface InboxItemRow {
