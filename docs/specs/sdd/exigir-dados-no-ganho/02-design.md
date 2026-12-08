@@ -62,7 +62,7 @@ O que a função não alcança é quem escreve `stage_id` sem passar por ela (§
   `pipeline.settings.fields` **se a `key` ainda não existe**; se existe, **não toca** e devolve a colisão. A resposta do `PATCH` traz `colisoes[]` e a
   tela as mostra. Funil novo com etapa de ganho recebe os campos na criação se a chave estiver ligada (o `POST /pipelines` chama a mesma função).
 - **Desligar** não remove campos (RF-7: nada é apagado) e a regra para de valer.
-- Chaves dos campos: `faturamento_empresa`, `faturamento_servico`, `faturamento_valor_total`, `faturamento_parcelas`, `faturamento_descricao` (fixas,
+- Chaves dos campos: `faturamento_empresa` (a empresa **emissora** do grupo, Q2), `faturamento_servico`, `faturamento_parcelas`, `faturamento_descricao`; o valor total é `crm_leads.value_cents` (Q3) (fixas,
   prefixo `faturamento_`, para a colisão ser previsível).
 
 ### 2.3 Configuração da organização (RF-8, RF-9)
@@ -79,7 +79,7 @@ O mapeamento fica numa constante única (`lib/crm/pagador.ts`), não repetida na
 ### 2.5 Parcelas (RF-9)
 Parse de `DD/MM/AAAA - valor - FORMA` por linha; valor em pt-BR (`1.500,00`), convertido para **centavos inteiros** (sem float). Faltas distintas:
 `parcelas_malformada` (linha N), `parcelas_soma_diferente` (soma × total), `parcelas_vencimento_passado` (linha N), `parcelas_forma_nao_aceita` (linha N, empresa
-X). "Passado" usa a data de hoje **no fuso da organização**. Soma contra o total: ver Q4.
+X). "Passado" usa a data de hoje **no fuso da organização**. A soma é comparada ao `value_cents` do negócio, em centavos inteiros (Q3/Q4).
 
 ### 2.6 Recusa, auditoria e Central
 - **Pessoa na tela / API com token de usuário:** `422 won_requirements_missing`, `details: { faltas: Falta[] }`.

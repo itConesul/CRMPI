@@ -8,7 +8,7 @@
 | RF-3 | Chave ligada: todo funil **com etapa de ganho** (inclusive criado depois) exige no ganho os campos de faturamento e os dados do pagador. Funil sem etapa de ganho não é afetado | 4 |
 | RF-4 | Pagador = **empresa** do negócio, se houver (CNPJ, e-mail de cobrança, endereço completo com CEP); senão o **contato** (CPF, e-mail, endereço completo com CEP) | resp. 4 |
 | RF-5 | CPF/CNPJ pelo fluxo do P2 (cifrado, mascarado, revelação auditada); **nunca em claro** em log, payload, webhook ou na lista de faltas | resp. 2 |
-| RF-6 | Campos de faturamento: Empresa (select), Serviço (select), Valor total (number), Parcelas (textarea), Descrição do fechamento (textarea), todos `required_on_won`, com os textos de exemplo do brief | 5 |
+| RF-6 | Campos de faturamento do funil: Empresa emissora (select), Serviço (select), Parcelas (textarea), Descrição do fechamento (textarea), todos `required_on_won`, com os textos de exemplo do brief. O **Valor total é `crm_leads.value_cents`** (sem campo duplicado): a chave ligada o exige preenchido e maior que zero, e o texto de exemplo do brief vira a ajuda do campo de valor do negócio (Q3) | 5 |
 | RF-7 | Ao ligar a chave, cada funil com etapa de ganho recebe os campos que não tem, **sem apagar nem alterar** os existentes; colisão de chave: não sobrescreve, registra e **avisa na tela**. Funil novo com etapa de ganho nasce com eles se a chave estiver ligada | 5 |
 | RF-8 | Opções de Empresa e Serviço vêm de configuração editável da organização, **nunca fixas no código** | 5 |
 | RF-9 | Parcelas: uma por linha `DD/MM/AAAA - valor - PIX\|BOLETO`; soma = valor total; nenhum vencimento no passado; forma aceita pela **empresa escolhida** (configuração, ex.: só BOLETO), nunca fixa no código | 3 |

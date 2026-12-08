@@ -1,6 +1,6 @@
 # 05 — Revisão e aprovação
 
-**Estado:** `em-revisao` — **aguardando aprovação do dono**. Nenhuma migration nem código antes disso.
+**Estado:** `em-revisao` — perguntas Q1–Q9 respondidas em 2026-12-08; **falta o dono registrar a aprovação da spec**. Nenhuma migration nem código antes disso.
 
 ## Pedido (dono do produto, 2026-12-08), resumido
 Chave por organização que, ligada, exige no ganho os campos de faturamento do negócio e os dados do pagador; função pura única chamada por todo caminho; recusa
@@ -34,12 +34,20 @@ existe. Só valem hoje a empresa 1:1 por `contacts.company_id` (spec 171) e o en
 | **Q8** | **Importação** e **bulk** com etapa de ganho: recusa **por linha**, as demais seguem (e o relatório lista as faltas)? | Sim | G3 |
 | **Q9** | A chave é só **desligável por admin**; desligar **não** remove os campos semeados (RF-7). Confirma? | Sim | G2 |
 
+## Respostas do dono (2026-12-08)
+| # | Resposta |
+|---|---|
+| Q1 | **C**: selo de verificação (a regra em TypeScript; o banco recusa ganhar sem selo do servidor) |
+| Q2 | Sim: "Empresa" do faturamento é a empresa **emissora** do grupo |
+| Q3 | Sim: `crm_leads.value_cents` é o valor total; **não** há campo `faturamento_valor_total` |
+| Q4 a Q9 | Como recomendado: centavos inteiros; `companies.email` como e-mail de cobrança; empresa **principal** paga se houver P4; item da Central a todos os gerentes sem responsável; recusa por linha em importação e `bulk`; desligar a chave não remove campos |
+
 ## NÃO VERIFICADO
 NV-1 se `required` é cobrado fora da tela · NV-2 `companies` no apêndice do baseline · NV-3 que ninguém lê `settings.billing` · NV-4 se automação e webhook de entrada hoje
 engolem a recusa · NV-5 busca de CEP existente no repo · NV-6 papel mínimo para editar contato/empresa · o que o #265 (gatilhos de ganho/perda) já faz no ganho
 (a spec não o leu: **ler antes do G3** para não duplicar o evento `lead.won`).
 
 ## Aprovação
-- [ ] Perguntas Q1 a Q9 respondidas
+- [x] Perguntas Q1 a Q9 respondidas (2026-12-08)
 - [ ] Spec aprovada pelo dono (registrar aqui: data e quem)
 - [ ] Issue aberta (a pasta usa o nome provisório; renomear com o número)

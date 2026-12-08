@@ -36,7 +36,7 @@ propõe um desenho para isso e faz dele a **Q1, que bloqueia**.
 - [x] Fora de escopo explícito
 - [x] Impacto em schema, RLS, API, MCP e `.changes/` declarado
 - [x] Living System Checklist respondido
-- [ ] Perguntas em aberto (Q1 a Q9) respondidas pelo dono
+- [x] Perguntas em aberto (Q1 a Q9) respondidas pelo dono (2026-12-08)
 - [ ] Aprovação registrada em `05-revisao.md`
 
 **Nenhum código é escrito antes da aprovação.**
