@@ -167,7 +167,7 @@ function HandoffForm({ config, onChange }: FormProps<HandoffConfig>) {
           <Select value={config.stage_id} onValueChange={(v) => onChange({ ...config, stage_id: v })} disabled={!config.pipeline_id || stagesLoading}>
             <SelectTrigger><SelectValue placeholder={config.pipeline_id ? t("Escolha a etapa") : t("Escolha o funil primeiro")} /></SelectTrigger>
             <SelectContent>
-              {stages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+              {stages.filter((s) => !s.is_won && !s.is_lost && !s.is_archived).map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
