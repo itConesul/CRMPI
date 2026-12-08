@@ -35,6 +35,9 @@ export interface CustomFieldDef {
   label: string;
   type: CustomFieldType;
   required?: boolean;
+  /** Exemplo dentro do campo vazio e ajuda abaixo dele (escritos pelo administrador do funil). */
+  placeholder?: string;
+  help?: string;
   options?: Array<{ value: string; label: string }>;
 }
 
@@ -65,6 +68,14 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
             {f.required && <span className="ml-1 text-error-fg">*</span>}
           </Label>
         );
+        // Exemplo e ajuda do campo (spec exigir-dados-no-ganho): texto do admin, não da interface.
+        const ajudaId = `${id}-ajuda`;
+        const descrito = f.help ? ajudaId : undefined;
+        const ajudaEl = f.help ? (
+          <p id={ajudaId} className="text-xs text-muted-foreground">
+            {f.help}
+          </p>
+        ) : null;
 
         switch (f.type) {
           case "textarea":
@@ -73,10 +84,13 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                 {labelEl}
                 <Textarea
                   id={id}
+                  placeholder={f.placeholder}
+                  aria-describedby={descrito}
                   value={typeof v === "string" ? v : ""}
                   onChange={(e) => set(f.key, e.target.value)}
                   disabled={disabled}
                 />
+                {ajudaEl}
               </div>
             );
           case "number":
@@ -86,12 +100,15 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                 <Input
                   id={id}
                   type="number"
+                  placeholder={f.placeholder}
+                  aria-describedby={descrito}
                   value={typeof v === "number" ? v : ""}
                   onChange={(e) =>
                     set(f.key, e.target.value === "" ? null : Number(e.target.value))
                   }
                   disabled={disabled}
                 />
+                {ajudaEl}
               </div>
             );
           case "date":
@@ -101,10 +118,12 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                 <Input
                   id={id}
                   type="date"
+                  aria-describedby={descrito}
                   value={typeof v === "string" ? v : ""}
                   onChange={(e) => set(f.key, e.target.value)}
                   disabled={disabled}
                 />
+                {ajudaEl}
               </div>
             );
           case "select":
@@ -116,8 +135,8 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                   onValueChange={(val) => set(f.key, val)}
                   disabled={disabled}
                 >
-                  <SelectTrigger id={id}>
-                    <SelectValue placeholder={t("Selecione…")} />
+                  <SelectTrigger id={id} aria-describedby={descrito}>
+                    <SelectValue placeholder={f.placeholder ?? t("Selecione…")} />
                   </SelectTrigger>
                   <SelectContent>
                     {f.options?.map((o) => (
@@ -127,6 +146,7 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                     ))}
                   </SelectContent>
                 </Select>
+                {ajudaEl}
               </div>
             );
           case "multiselect": {
@@ -177,10 +197,13 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                 <Input
                   id={id}
                   type="email"
+                  placeholder={f.placeholder}
+                  aria-describedby={descrito}
                   value={typeof v === "string" ? v : ""}
                   onChange={(e) => set(f.key, e.target.value)}
                   disabled={disabled}
                 />
+                {ajudaEl}
               </div>
             );
           case "phone":
@@ -205,10 +228,13 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                 <Input
                   id={id}
                   type="url"
+                  placeholder={f.placeholder}
+                  aria-describedby={descrito}
                   value={typeof v === "string" ? v : ""}
                   onChange={(e) => set(f.key, e.target.value)}
                   disabled={disabled}
                 />
+                {ajudaEl}
               </div>
             );
           case "text":
@@ -219,10 +245,13 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                 <Input
                   id={id}
                   type="text"
+                  placeholder={f.placeholder}
+                  aria-describedby={descrito}
                   value={typeof v === "string" ? v : ""}
                   onChange={(e) => set(f.key, e.target.value)}
                   disabled={disabled}
                 />
+                {ajudaEl}
               </div>
             );
         }

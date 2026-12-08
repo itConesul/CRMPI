@@ -151,6 +151,16 @@ export const customFieldSchema = z.object({
     "url",
   ]),
   required: z.boolean().optional(),
+  /**
+   * Exigido para o negócio ser GANHO quando a organização liga
+   * `settings.billing.exigir_dados_no_ganho` (spec exigir-dados-no-ganho). Diferente de
+   * `required`, que é só visual: este é cobrado pelo servidor, em todo caminho.
+   */
+  required_on_won: z.boolean().optional(),
+  /** Texto de exemplo exibido dentro do campo vazio. */
+  placeholder: z.string().max(200).optional(),
+  /** Explicação curta exibida abaixo do campo. */
+  help: z.string().max(500).optional(),
   options: z
     .array(z.object({ value: z.string().min(1), label: z.string().min(1) }))
     .optional(),

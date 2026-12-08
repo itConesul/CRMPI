@@ -6,7 +6,7 @@ O número de migration é o próximo livre **na hora de abrir**.
 
 | PR | Conteúdo | Schema |
 |---|---|---|
-| **G1 — Regra pura e campos** | `required_on_won`/`placeholder`/`help` no Zod e no editor de campos; `lib/crm/validar-ganho.ts`, `pagador.ts`, parcelas; testes unitários completos | não |
+| **G1 — Regra pura e campos** | `required_on_won`/`placeholder`/`help` no Zod; `placeholder` e `help` no editor e no formulário do negócio; `lib/crm/validar-ganho.ts`, `pagador.ts`, `parcelas.ts`, `faltas.ts`; testes unitários completos. **O controle "exigir ao ganhar" no editor de campos fica para o G3**, junto com a cobrança: antes disso ele não faria nada e enganaria quem o ligasse | não |
 | **G2 — Chave, catálogo e semeadura** | `settings.billing.*`, guarda, `fn_semear_campos_de_faturamento`, rotas `settings/billing-requirements`, tela em Configurações › Organização, aviso de colisão, `POST /pipelines` semeia | sim |
 | **G3 — Portão e caminhos** | `lead_won_checks`, `fn_lead_won_selar`, trigger de transição; todos os caminhos de RF-10 passam pela função; varredura "nenhum escapa"; `422` | sim |
 | **G4 — Recusa sem pessoa** | `lead.won_refused`, atividade na timeline, tipo `won_requirements_missing` na Central (4 lugares de TS + baseline), item idempotente | sim |
