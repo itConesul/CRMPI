@@ -6,7 +6,7 @@ Só começa depois que o estado do `README.md` for `aprovada`. Um PR por tarefa,
 |---|---|---|---|---|
 | T1 | Abas novas, "Finalizadas" e contador de Em atendimento | RF-01 a RF-03 | CA-01 a CA-04 | [ ] |
 | T2 | "Finalizar atendimento", "Arquivar" e atualização imediata dos contadores | RF-04 a RF-06, RNF-03 | CA-05 a CA-07, CA-15 | [ ] |
-| T3 | Conferir a prova do retorno do cliente (sem código de produto) | RF-07 | CA-08, CA-09 | [ ] |
+| T3 | Acrescentar ao invariante os casos de arquivada, dono e departamento (sem código de produto) | RF-07 | CA-08, CA-09 | [ ] |
 | T4 | Paleta, chave de cores, rota de gravação e seção em Configurações › Atendimento | RF-08, RF-09, RNF-01, RNF-02 | CA-10 a CA-12 | [ ] |
 | T5 | Cor no painel lateral e na lista | RF-10 | CA-13, CA-14 | [ ] |
 

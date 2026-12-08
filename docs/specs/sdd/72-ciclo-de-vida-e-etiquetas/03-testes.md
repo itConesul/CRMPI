@@ -10,7 +10,7 @@
 | RF-04 | CA-05 | unitário | - | T2 | - | pendente |
 | RF-05, RF-06 | CA-06 | E2E | - | T2 | - | pendente |
 | RF-06 | CA-07 | unitário | - | T2 | - | pendente |
-| RF-07 | CA-08 | integração | `tests/invariants/service-boundary.test.ts::antigo/igual/outbound não reabre…` (existe) | T3 | `pnpm test:db` | pendente |
+| RF-07 | CA-08 | integração | `tests/invariants/service-boundary.test.ts::antigo/igual/outbound não reabre…` (existe) + casos novos de arquivada, dono e departamento | T3 | `pnpm test:db` | pendente |
 | RF-07 | CA-09 | E2E | `tests/e2e/encerramento-atendimento.spec.ts` (existe) | T3 | - | pendente |
 | RF-08 | CA-10 | unitário | - | T4 | - | pendente |
 | RF-09, RNF-02 | CA-11 | unitário | - | T4 | - | pendente |
@@ -22,6 +22,16 @@
 **CA-08 e CA-09** vigiam comportamento que já existe: não há "vermelho antes". A prova de que o teste
 vigia é a sabotagem (retirar a reabertura num banco descartável e ver reprovar). Se um deles não cobrir
 o critério por inteiro, o caso que falta é acrescentado ali.
+
+### Medido antes da aprovação (2026-12-08, `369f093`)
+| Sabotagem | `service-boundary.test.ts` |
+|---|---|
+| `fn_service_inbound` nunca reabre | reprova |
+| só a arquivada deixa de reabrir | **passa** |
+| as duas travas que soltam o dono desligadas | **passa** |
+
+Com a reabertura desligada, `encerramento-atendimento.spec.ts` reprova. Uma sonda temporária confirmou
+que o produto reabre a arquivada e solta o dono; a falta é de teste. O departamento não foi exercitado.
 
 ## Prova pela tela
 CA-06, CA-14 e CA-15 em ambiente fresco, com os envs opcionais ausentes. Evidência em

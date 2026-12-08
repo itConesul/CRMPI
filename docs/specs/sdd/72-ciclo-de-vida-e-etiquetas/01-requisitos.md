@@ -27,7 +27,7 @@ pela cor da etiqueta.
 | RF-04 | Quem atende (`agent`+) pode **arquivar** uma conversa finalizada. | acréscimo da spec; Q-2 |
 | RF-05 | O botão de encerrar passa a se chamar **Finalizar atendimento**. | #72: "botão Finalizar Atendimento" |
 | RF-06 | Finalizar, reabrir e arquivar atualizam a lista e os contadores das abas sem esperar a atualização periódica. | #72: aceite (1), "na hora" |
-| RF-07 | Mensagem do cliente numa conversa finalizada ou arquivada devolve a conversa à fila ativa, sem perder o histórico, abrindo novo atendimento. **Já atendido**; a spec só o vigia. | #72: aceite (2) |
+| RF-07 | Mensagem do cliente numa conversa finalizada ou arquivada devolve a conversa à fila ativa, **sem dono e no mesmo departamento**, sem perder o histórico, abrindo novo atendimento. **Já atendido**; a spec só o vigia. | #72: aceite (2) |
 | RF-08 | Cada etiqueta do vocabulário da organização pode ter uma cor, escolhida numa paleta com contraste conferido. | #72: "etiquetas coloridas"; decisão da #72 |
 | RF-09 | `manager`+ administra o vocabulário (incluir, retirar, escolher a cor) em Configurações › Atendimento. | acréscimo da spec; Q-3 |
 | RF-10 | A cor aparece nas etiquetas da conversa: no painel lateral e na lista de conversas. | #72: "etiquetas coloridas por conversa"; Q-4 |
@@ -45,7 +45,7 @@ pela cor da etiqueta.
 | CA-05 | RF-04 | unitário | Dado uma conversa finalizada, quando `agent`+ confirma "Arquivar", então a tela envia `status=archived` com a revisão esperada. Em conversa não finalizada, e para `viewer`, o botão não aparece. |
 | CA-06 | RF-05, RF-06 | E2E | Dado uma conversa assumida, aberta na aba Em atendimento, quando o atendente clica em "Finalizar atendimento" e confirma, então ela sai da aba, aparece em Finalizadas e o contador de Em atendimento diminui em até 5 s. |
 | CA-07 | RF-06 | unitário | Quando finalizar, reabrir ou arquivar termina, então as consultas de lista e de contadores são invalidadas. |
-| CA-08 | RF-07 | integração | Dado uma conversa finalizada, quando chega mensagem nova do cliente, então ela reabre uma única vez; mensagem antiga ou de saída não reabre. |
+| CA-08 | RF-07 | integração | Dado uma conversa finalizada ou arquivada, com ou sem dono, quando chega mensagem nova do cliente, então ela reabre uma única vez, fica sem dono e mantém o departamento; mensagem antiga ou de saída não reabre. |
 | CA-09 | RF-07 | E2E | Dado uma conversa finalizada, quando o cliente escreve de novo e nenhum automático a assume, então ela aparece na aba Fila com um atendimento novo. |
 | CA-10 | RF-08 | unitário | Dado a paleta, quando se mede o contraste de cada cor com o texto usado, então todos são ≥ 4,5:1; cor fora da paleta é recusada pela rota. |
 | CA-11 | RF-09, RNF-02 | unitário | Quando `manager`+ salva o vocabulário e as cores, então as outras chaves de `settings` permanecem iguais e há uma entrada de auditoria; `agent` e `viewer` recebem 403. |

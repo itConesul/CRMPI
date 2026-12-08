@@ -16,7 +16,8 @@ Lido no código; nada foi executado.
 | Arquivar | `PATCH /api/v1/conversations/[id]` (`agent`+) | A API aceita `status=archived`; não há botão |
 | Contadores | `app/api/v1/conversations/counts/route.ts`, `useConversationCounts` | Atualizam a cada 30 s |
 | Retorno do cliente | `fn_service_inbound`, chamada pelo trigger `fn_demanda_abre_no_inbound` | Reabre `closed`, `resolved` e `archived`: `status=open`, sem dono, atendimento novo |
-| Prova do retorno | `tests/invariants/service-boundary.test.ts`, `tests/e2e/encerramento-atendimento.spec.ts` (está no CI) | Já existem |
+| Quem solta o dono | `fn_service_inbound` e o trigger `fn_service_stamp_status` | Duas travas. Nenhuma das duas altera `department_id` |
+| Prova do retorno | `tests/invariants/service-boundary.test.ts`, `tests/e2e/encerramento-atendimento.spec.ts` (está no CI) | Já existem; o de banco não cobre arquivada, dono nem departamento (ver [`03-testes.md`](03-testes.md)) |
 | Etiquetas da conversa | `conversations.tags`, `ConversationTagsEditor.tsx`, filtro em `InboxFilters.tsx` | Incluir, retirar e filtrar já funcionam |
 | Etiquetas na lista | `ConversationListItem.tsx` | Mostra as do **contato** |
 | Vocabulário | `organizations.settings.canonical_conversation_tags`, `GET /api/v1/conversation-tags` | Semeado pela migration 0033; **não há escritor no app** |
