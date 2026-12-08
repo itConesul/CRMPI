@@ -24,6 +24,7 @@ import type { FollowupFlowPointerRow } from "@/hooks/followup/useFollowupFlows";
 
 export type ActionItem =
   | { type: "create_or_move_lead"; config: { pipeline_id: string; stage_id: string } }
+  | { type: "handoff_to_pipeline"; config: HandoffConfig }
   | { type: "send_whatsapp_message"; config: { channel_session_id: string; template: string } }
   | {
       type: "send_ai_message";
@@ -34,10 +35,20 @@ export type ActionItem =
   | { type: "call_webhook"; config: { url: string; secret?: string; secret_enc?: string } }
   | { type: "start_message_flow"; config: { flow_pointer_id: string } };
 
+export interface HandoffConfig {
+  source_pipeline_id: string;
+  pipeline_id: string;
+  stage_id: string;
+  owner: "none" | "same" | "fixed";
+  owner_user_id?: string;
+}
+
 export function defaultActionConfig(type: ActionItem["type"]): ActionItem {
   switch (type) {
     case "create_or_move_lead":
       return { type, config: { pipeline_id: "", stage_id: "" } };
+    case "handoff_to_pipeline":
+      return { type, config: { source_pipeline_id: "", pipeline_id: "", stage_id: "", owner: "none" } };
     case "send_whatsapp_message":
       return { type, config: { channel_session_id: "", template: "" } };
     case "send_ai_message":
@@ -112,6 +123,83 @@ function CreateOrMoveLeadForm({
           </SelectContent>
         </Select>
       </div>
+    </div>
+  );
+}
+
+/**
+ * "Passar o negócio ganho para outro funil" (spec 263, PR7). Três perguntas, na ordem em que o operador pensa: de onde sai,
+ * para onde vai (funil e etapa) e quem fica com o card novo. O gatilho tem de ser "Quando um negócio for ganho" (o servidor
+ * recusa outro) e a regra que fecha ciclo é recusada ao salvar.
+ */
+function HandoffForm({ config, onChange }: FormProps<HandoffConfig>) {
+  const t = useT();
+  const { data: pipelinesRes, isLoading: pipelinesLoading } = usePipelines();
+  const { data: boardRes, isLoading: stagesLoading } = usePipelineStages(config.pipeline_id || null);
+  const { data: members } = useAssignableMembers(config.owner === "fixed");
+  const pipelines = pipelinesRes?.data ?? [];
+  const stages = boardRes?.data?.stages ?? [];
+  return (
+    <div className="space-y-2" data-testid="acao-handoff">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label>{t("Quando o negócio for ganho no funil")}</Label>
+          <Select value={config.source_pipeline_id} onValueChange={(v) => onChange({ ...config, source_pipeline_id: v })} disabled={pipelinesLoading}>
+            <SelectTrigger><SelectValue placeholder={t("Escolha o funil de origem")} /></SelectTrigger>
+            <SelectContent>
+              {pipelines.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label>{t("Criar um card novo no funil")}</Label>
+          <Select value={config.pipeline_id} onValueChange={(v) => onChange({ ...config, pipeline_id: v, stage_id: "" })} disabled={pipelinesLoading}>
+            <SelectTrigger><SelectValue placeholder={t("Escolha o funil de destino")} /></SelectTrigger>
+            <SelectContent>
+              {pipelines.filter((p) => p.id !== config.source_pipeline_id).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label>{t("Etapa")}</Label>
+          <Select value={config.stage_id} onValueChange={(v) => onChange({ ...config, stage_id: v })} disabled={!config.pipeline_id || stagesLoading}>
+            <SelectTrigger><SelectValue placeholder={config.pipeline_id ? t("Escolha a etapa") : t("Escolha o funil primeiro")} /></SelectTrigger>
+            <SelectContent>
+              {stages.filter((s) => !s.is_won && !s.is_lost && !s.is_archived).map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label>{t("Responsável pelo card novo")}</Label>
+          <Select
+            value={config.owner}
+            onValueChange={(v) => onChange({ ...config, owner: v as HandoffConfig["owner"], owner_user_id: v === "fixed" ? config.owner_user_id : undefined })}
+          >
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">{t("Ninguém (cai na fila do funil)")}</SelectItem>
+              <SelectItem value="same">{t("O mesmo do card ganho")}</SelectItem>
+              <SelectItem value="fixed">{t("Uma pessoa fixa")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {config.owner === "fixed" && (
+        <div className="space-y-1">
+          <Label>{t("Atendente")}</Label>
+          <Select value={config.owner_user_id ?? ""} onValueChange={(v) => onChange({ ...config, owner_user_id: v })}>
+            <SelectTrigger><SelectValue placeholder={t("Escolha o atendente")} /></SelectTrigger>
+            <SelectContent>
+              {(members ?? []).map((m) => <SelectItem key={m.user_id} value={m.user_id}>{m.full_name ?? m.user_id.slice(0, 8)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {t("O contato ganha um card novo mesmo que já tenha outro aberto no funil de destino. O card ganho continua ganho.")}
+      </p>
     </div>
   );
 }
@@ -437,6 +525,8 @@ export function ActionConfigForm({
           onChange={(config) => onChange({ type: action.type, config })}
         />
       );
+    case "handoff_to_pipeline":
+      return <HandoffForm config={action.config} onChange={(config) => onChange({ type: action.type, config })} />;
     case "send_whatsapp_message":
       return (
         <SendWhatsappForm

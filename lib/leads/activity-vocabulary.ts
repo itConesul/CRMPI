@@ -30,6 +30,9 @@ export type ActivityType =
   | "send_vetoed"
   | "handoff_triggered"
   | "handoff_resolved"
+  /** Passagem entre funis (spec 263, PR7): o card de ORIGEM ganhou e passou, e o card de DESTINO nasceu dele. */
+  | "handoff_out"
+  | "handoff_in"
   | "next_action_approved"
   | "next_action_dismissed"
   | "lead_edited"
@@ -179,6 +182,8 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   // continuidade lida como continuidade — e é justamente na volta que quem lê
   // precisa saber que o combinado com a pessoa foi repassado ao agente.
   handoff_resolved: "Voltou para o atendimento automático",
+  handoff_out: "Passou para outro funil",
+  handoff_in: "Chegou de outro funil",
   // A RECUSA é sinal, não ausência de sinal: "o humano viu e disse não" é o que
   // impede o agente de repropor o mesmo. Ignorar sem registro faz a IA insistir
   // no que já foi negado — por isso os dois lados geram atividade.

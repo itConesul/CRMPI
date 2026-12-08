@@ -68,6 +68,7 @@ export const KIND_LABEL = {
   // Diz o que ACONTECEU e o que fazer, sem repetir dado da pessoa anonimizada.
   company_data_review: "Confira os dados de uma empresa depois de uma anonimização",
   access_removed_with_cards: "Um atendente perdeu o acesso a um funil em que tinha negócios abertos",
+  handoff_without_owner: "Um negócio passou de funil e ficou sem responsável",
   other: "Aviso do assistente",
 } as const satisfies Record<InboxKind, string>;
 

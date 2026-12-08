@@ -24,6 +24,22 @@ export const conditionSchema = z.object({
 
 export const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("create_or_move_lead"), config: z.object({ pipeline_id: z.string().uuid(), stage_id: z.string().uuid() }) }),
+  z.object({
+    type: z.literal("handoff_to_pipeline"),
+    // Spec 263, PR7 (D10): o negócio GANHO em `source_pipeline_id` gera um card novo em `pipeline_id`/`stage_id`. A origem é
+    // declarada na ação (e não deduzida das condições) para o grafo de passagens ser explícito: é ele que recusa ciclo.
+    config: z
+      .object({
+        source_pipeline_id: z.string().uuid(),
+        pipeline_id: z.string().uuid(),
+        stage_id: z.string().uuid(),
+        /** Responsável do card novo (Q-11b): sem dono (padrão), o mesmo do card ganho, ou uma pessoa fixa. */
+        owner: z.enum(["none", "same", "fixed"]).default("none"),
+        owner_user_id: z.string().uuid().optional(),
+      })
+      .refine((c) => c.source_pipeline_id !== c.pipeline_id, { message: "A origem e o destino precisam ser funis diferentes." })
+      .refine((c) => c.owner !== "fixed" || !!c.owner_user_id, { message: "Escolha a pessoa responsável." }),
+  }),
   z.object({ type: z.literal("send_whatsapp_message"), config: z.object({ channel_session_id: z.string().uuid(), template: z.string().min(1).max(2000) }) }),
   z.object({ type: z.literal("add_tag"), config: z.object({ tags: z.array(z.string().min(1).max(60)).min(1).max(10) }) }),
   z.object({ type: z.literal("assign_owner"), config: z.object({ user_id: z.string().uuid() }) }),
