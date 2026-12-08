@@ -61,7 +61,7 @@ existe. Só valem hoje a empresa 1:1 por `contacts.company_id` (spec 171) e o en
 ## Segunda revisão do #290 por @cMoreiraSul (sobre `7f3451d`): corrigido (só documentação)
 | # | Ponto | Correção | Onde |
 |---|---|---|---|
-| 1 (bloqueia) | `fn_ganhar_com_dados` é `security definer`, a RLS não vale dentro dela, e organização + papel não bastam: um atendente poderia ganhar e alterar negócio de funil sem acesso | **Duas travas.** (a) a rota lê negócio e pagador com o **cliente de sessão** (RLS valendo): negócio invisível → `404`; sem permissão no pagador → `403`. (b) dentro da função, o `p_actor` é fixado por `set_config(..., true)` e avalia o **mesmo** predicado da política `crm_leads_update` (`fn_can_view_pipeline` 2 arg, `fn_can_view_lead` 3 arg, citados com a linha do `baseline.sql`). Achado: esses predicados leem `auth.uid()`, que a `service_role` não tem, daí o `set_config`; custo declarado como **NV-8** | `02-design.md` §2.7; CA-9; G5 |
+| 1 (bloqueia) | `fn_ganhar_com_dados` é `security definer`, a RLS não vale dentro dela, e organização + papel não bastam: um atendente poderia ganhar e alterar negócio de funil sem acesso | **Duas travas.** (a) a rota lê negócio e pagador com o **cliente de sessão** (RLS valendo): negócio invisível → `404`; sem permissão no pagador → `403`. (b) dentro da função, o `p_actor` é fixado por `set_config(..., true)` e avalia o **mesmo** predicado da política `crm_leads_update` (`fn_can_view_pipeline` 2 arg, `fn_can_view_lead` 3 arg, citados com a linha do `baseline.sql`). Achado: esses predicados leem `auth.uid()`, que a `service_role` não tem, daí o `set_config`; ordem, escopo e custo declarados no **NV-8** | `02-design.md` §2.7; CA-9; G5 |
 | 2 (menor) | O hash proposto deve ser pedido **antes** de ler os dados | Sequência reescrita (§2.7, passos 3 e 4) com a justificativa; caso novo no CA-2c ("ordem do hash") | `02-design.md` §2.7; CA-2c |
 
 **G3 e G5 conferidos contra o desenho novo:** o G3 ganha `fn_ganho_estado_hash(crm_leads)`, `fn_ganho_estado_hash_atual` e a porta do `INSERT` que recusa sempre; o G5 ganha o `security definer` com `fn_ganho_estado_hash_proposto`. A ordem G3 → G4 → G5 continua: o G5 só chama selo que o G3 já criou.
@@ -70,7 +70,7 @@ existe. Só valem hoje a empresa 1:1 por `contacts.company_id` (spec 171) e o en
 
 ## NÃO VERIFICADO
 NV-1 se `required` é cobrado fora da tela · NV-2 **resolvido** (`crm_companies` está no `baseline.sql`) · NV-3 **resolvido** (ninguém lê `settings.billing`; a chave vai para `settings.faturamento`) · NV-4 se automação e webhook de entrada hoje
-engolem a recusa · NV-5 busca de CEP existente no repo · NV-6 papel mínimo para editar contato/empresa · o que o #265 (gatilhos de ganho/perda) já faz no ganho
+engolem a recusa · NV-5 busca de CEP existente no repo · NV-6 papel mínimo para editar contato/empresa · NV-7 se algum gatilho de automação "entrou na etapa X" dispararia na etapa aberta intermediária da criação de negócio já ganho · NV-8 `set_config` local de `auth.uid()` dentro da função `definer`: roda só **depois** da conferência de identidade, sempre `is_local = true`, e a atribuição da mudança ao `p_actor` pelos gatilhos é o **comportamento desejado** (auditoria); falta só a prova (invariante do G5, `03-testes.md`); alternativa descartada: reescrever os predicados com o ator por parâmetro, que duplica a regra de acesso · o que o #265 (gatilhos de ganho/perda) já faz no ganho
 (a spec não o leu: **ler antes do G3** para não duplicar o evento `lead.won`).
 
 ## Aprovação

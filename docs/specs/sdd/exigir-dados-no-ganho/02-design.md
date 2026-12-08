@@ -153,15 +153,22 @@ próprias, um atendente poderia ganhar e alterar um negócio de funil a que não
    hash diferente de `p_hash_validado`, e a função recusa com `won_state_changed`.
 
 **Dentro de `fn_ganhar_com_dados(p_org, p_lead, p_actor, p_dados jsonb, p_hash_validado text)`, numa só transação:**
-- **Trava (b), segunda, no corpo.** `service_role` não tem `auth.uid()` e os predicados de visibilidade do repositório **leem `auth.uid()`** (`fn_can_view_pipeline(p_org, p_pipeline)`,
-  baseline.sql l.25313; `fn_can_view_lead(p_org, p_owner_user_id, p_pipeline)`, l.25341, que compõe a de 2 argumentos da l.5706; `fn_role_at_least`). Por isso a função
-  fixa o ator **localmente à transação** — `set_config('request.jwt.claim.sub', p_actor::text, true)` — e avalia **exatamente o predicado da política `crm_leads_update`**
-  (baseline l.25495): `fn_role_at_least(p_org,'agent') and fn_can_view_pipeline(p_org, pipeline_id) and (fn_role_at_least(p_org,'manager') or fn_can_view_lead(p_org, owner_user_id, pipeline_id))`.
-  Para o pagador, `fn_can_view_contact(p_org, contact_id)` (l.25621) e o mesmo papel mínimo da rota. **Sem acesso → recusa** (`not_found`, sem revelar). Usar os **mesmos**
-  predicados e não uma cópia com o ator por parâmetro evita duas regras de acesso que divergem (DIRC). Custo declarado e **NV-8**: o `set_config` local muda o que
-  `auth.uid()` devolve até o fim da transação (o que também atribui ao ator os gatilhos que a transação dispara); precisa de teste de que não vaza para a conexão seguinte.
-- Antes disso, as conferências de identidade: o negócio pertence a `p_org` (`crm_leads.organization_id = p_org`, senão `not_found`) e `p_actor` é membro de `p_org` com papel ≥ `agent`.
-  Elas não substituem o `requireRole` da rota: `p_org` e `p_actor` são **parâmetros** e só valem porque a rota os resolveu da sessão.
+- **1º, identidade (antes de qualquer `set_config`).** O negócio pertence a `p_org` (`crm_leads.organization_id = p_org`, senão `not_found`) e `p_actor` é membro de `p_org`
+  (vínculo ativo, `revoked_at is null`) com papel ≥ `agent`. Elas não substituem o `requireRole` da rota: `p_org` e `p_actor` são **parâmetros** e só valem porque a rota os resolveu da sessão.
+- **2º, só DEPOIS da identidade confirmada: fixar o ator.** ⚠️ **Como `auth.uid()` resolve o usuário** (lido, não suposto: `auth.uid()` não está no `baseline.sql` — vem do Supabase —, e o
+  `scripts/test-db.sh` l.276–283 traz a **cópia fiel** dele, conferida em 2026-08-11 contra `supabase/postgres:17.6.1.106`): `coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
+  (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid` — **os dois, nesta ordem**: `claim.sub` vence; `claims->>'sub'` só vale se o primeiro for vazio.
+  Logo `set_config('request.jwt.claim.sub', p_actor::text, true)` **sempre prevalece**, venha o JWT da `service_role` com `claims` ou sem. Regras, sem exceção:
+  - **nunca antes** da conferência de identidade (um `p_actor` não confirmado jamais chega a ser o `auth.uid()` de nada);
+  - **sempre `is_local = true`**: o valor morre com a transação (um `false` o deixaria na conexão do pool e o próximo comando herdaria o ator);
+  - só `claim.sub` é fixado: `request.jwt.claims` e o papel do banco (`service_role`) ficam como vieram.
+- **3º, Trava (b), segunda, no corpo.** Com o ator fixado, a função avalia **exatamente o predicado da política `crm_leads_update`** (baseline l.25495), cujas peças leem `auth.uid()`:
+  `fn_role_at_least(p_org,'agent') and fn_can_view_pipeline(p_org, pipeline_id)` (l.25313) `and (fn_role_at_least(p_org,'manager') or fn_can_view_lead(p_org, owner_user_id, pipeline_id))` (l.25341, que compõe a de 2 argumentos da l.5706).
+  Para o pagador, `fn_can_view_contact(p_org, contact_id)` (l.25621) e o mesmo papel mínimo da rota. **Sem acesso → recusa** (`not_found`, sem revelar). Usar os **mesmos** predicados e não uma
+  cópia com o ator por parâmetro evita duas regras de acesso que divergem (DIRC).
+- **NV-8 — o que muda com o ator fixado.** Até o fim da transação, `auth.uid()` devolve `p_actor`. **Isto é o comportamento desejado, não um efeito colateral:** os gatilhos que a
+  transação dispara (atividade na timeline, `event_log`, auditoria de linha) passam a **atribuir a mudança ao `p_actor`** — a pessoa que clicou "Salvar e ganhar" — em vez de a um ator nulo.
+  O que precisa de prova (invariante abaixo): que dentro da função `auth.uid() = p_actor` e que, depois de a transação acabar, o valor **não vaza** para a conexão seguinte.
 - Trava a linha (`for update`); grava pagador, campos e `value_cents` (CPF **já cifrado** pelo servidor); **recalcula** `fn_ganho_estado_hash` do estado que acabou de gravar e
   **compara com `p_hash_validado`** (diferente → `won_state_changed`, tudo desfeito); insere o selo internamente e faz o `UPDATE … stage_id`, que a transição consome.
 **Por que isto não abre uma porta que pula o selo:** (i) a função **não desliga nem contorna** o trigger (nenhum `session_replication_role`, nenhuma bandeira de

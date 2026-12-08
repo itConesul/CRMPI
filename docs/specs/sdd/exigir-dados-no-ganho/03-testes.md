@@ -21,6 +21,13 @@ Regra: teste que falha primeiro, depois o código. Schema se prova com `pnpm tes
 | CA-10 | negócio já ganho não é revalidado nem reaberto ao ligar a chave | `tests/invariants/ganho-nao-revalida-legado.test.ts` |
 | CA-11 | `manager` recebe 403 ao ligar; `admin` liga e o audit tem antes/depois | `app/api/v1/settings/faturamento/route.test.ts` |
 
+**Invariante do ator fixado (G5, NV-8)** — `tests/invariants/ganho-com-dados-ator-local.test.ts`, com a mesma cópia de `auth.uid()` do `scripts/test-db.sh`:
+(i) dentro de `fn_ganhar_com_dados`, `auth.uid() = p_actor` (a função expõe o valor visto num teste de fumaça ou o teste lê o `created_by`/ator gravado pelos gatilhos);
+(ii) o `set_config` só acontece **depois** da conferência de identidade: com `p_actor` que não é membro de `p_org` (ou sem papel ≥ `agent`) a função recusa e `auth.uid()` **não** foi alterado;
+(iii) depois do fim da transação (`commit` e também `rollback` por `won_state_changed`), `current_setting('request.jwt.claim.sub', true)` volta ao valor anterior (nulo ou vazio) e `auth.uid()` na **mesma conexão** em seguida **não** é `p_actor`;
+(iv) funciona com o JWT da `service_role` trazendo `request.jwt.claims` **com** e **sem** `sub` (o `claim.sub` prevalece nos dois);
+(v) os gatilhos de atividade e de `event_log` disparados pela transação gravam o `p_actor` como autor.
+
 **Isolamento entre organizações** (obrigatório): 2 organizações; `lead_won_checks` e o catálogo de uma não aparecem nem servem a outra; selo da org A não libera
 negócio da org B (`tests/invariants/ganho-isolamento.test.ts`). `anon` sem `execute` em nenhuma função nova; `hardening-definer-varredura` verde.
 
