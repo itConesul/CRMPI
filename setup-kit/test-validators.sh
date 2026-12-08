@@ -178,6 +178,7 @@ db_ok() {  # db_ok <descrição> <pass|reject> <NEXT_PUBLIC_SUPABASE_URL> <strin
   printf '#!/usr/bin/env bash\ntouch "%s/tocou-no-banco"\nprintf 1\n' "$dir" > "$dir/bin/docker"
   chmod +x "$dir/bin/docker"
   out="$(env PATH="$dir/bin:$PATH" NEXT_PUBLIC_SUPABASE_URL="$sburl" bash -c '
+      . ./_common.sh
       INSTALL_SH_LIB=1 . ./install.sh
       set +e
       v_db_url "$1"' _ "$conn" 2>&1)"; rc=$?
@@ -234,6 +235,22 @@ unset _sufixo
 # dado certo que este PR veio tirar.
 db_ok "próprio com barra final segue sem comparar projeto" pass \
   "https://db-crm.exemplo.com.br/" "postgresql://crmuser:senha@db-crm.exemplo.com.br:5432/postgres"
+# ── Senha que o psql aceita e o worker recusa (#261) ─────────────────────────
+# O '#' e o '?' passam pelo psql do instalador e derrubam o worker, que lê a
+# mesma string como URL. O dublê de docker ACEITA a conexão, então a recusa só
+# pode vir da conferência de formato.
+_base="@aws-1-sa-east-1.pooler.supabase.com:5432/postgres"
+for _senha in 'ab#cd' 'ab?cd' 'ab/cd'; do
+  db_ok "#261: recusa senha '${_senha}' sem codificar" reject \
+    "" "postgresql://postgres.abcdefghijklmnop:${_senha}${_base}" "senha do banco tem"
+done
+for _senha in 'ab!cd' 'ab:cd' 'ab%23cd%3Fef%2F'; do
+  db_ok "#261: aceita senha '${_senha}'" pass \
+    "" "postgresql://postgres.abcdefghijklmnop:${_senha}${_base}"
+done
+db_ok "#261: parâmetro depois do banco não é senha" pass \
+  "" "postgresql://postgres.abcdefghijklmnop:senha${_base}?sslmode=require"
+unset _base _senha
 # Quem responde a connection string ANTES da URL (ou pula a URL) não tem com o
 # que comparar — e não pode ser barrado por isso.
 db_ok "sem URL respondida ainda: não há o que comparar"   pass \

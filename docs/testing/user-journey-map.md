@@ -2137,3 +2137,14 @@ Spec `tests/e2e/respostas-rapidas-teclado.spec.ts` (PRD-05, #71).
 
 **Limites:** a conversa, o contato e a resposta rápida são criados direto no banco. As setas, o Esc e o bloqueio de
 variável sem valor são cobertos por teste unitário, não por esta spec.
+
+## J27 — Fora das 24 horas, reabrir a conversa por um modelo aprovado `[P1]` (2026-12-07)
+
+Spec `tests/e2e/janela-fechada-so-modelo.spec.ts` (PRD-05, #71).
+
+| Caso | O que prova | Estado |
+|---|---|---|
+| J27.1 | Conversa de canal oficial parada há 25 h: o campo está travado, o texto enviado direto ao servidor leva 422 sem gravar nada, e o modelo preenchido na tela é aceito | PASSOU local (build de produção) |
+
+**Limites:** canal, conversa e modelo são criados direto no banco. Sem conta na Meta, a entrega ao cliente não é
+provada. O aviso na Central para envio automático barrado é coberto por teste unitário, não por esta spec.
