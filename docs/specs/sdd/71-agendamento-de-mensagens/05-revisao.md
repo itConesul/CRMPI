@@ -10,7 +10,7 @@
 | 2026-12-07 | Q-4, completada após o review: o autor deixa de ver a conversa | Não enviar e avisar | cMoreiraSul |
 
 ## Aprovação do schema (#71)
-- [ ] **Aprovado por:** ______ em ______ — link do comentário na issue
+- [x] **Aprovado por:** Sciuba (dono do produto) em 2026-12-08, com Q-1 a Q-4 como estão — [comentário na #71](https://github.com/itConesul/CRMPI/issues/71#issuecomment-7521973139)
 
 ## Comentários de review
 | Data | Revisor | Comentário | Resolução |
