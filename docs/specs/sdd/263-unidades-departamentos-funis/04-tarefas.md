@@ -130,4 +130,4 @@ O item 5 ficou fora da constante porque está inteiro como feito (#272 e #274).
 6. Avisos na Central: `pipeline_moved_department` (8.4, e com ele o CA-11; `access_removed_with_cards` já está feito), `entry_funnel_invalid` (6.3) e `handoff_failed` (7.5).
 7. A lista de contatos explicar o 409 `cpf_in_use` na tela.
 8. Medição de desempenho com 200 mil contatos (4.7).
-9. O rodízio de atendimento ignora o departamento do número (apontado na revisão do #268): conversa pode ser atribuída a quem não é do setor.
+9. ~~O rodízio de atendimento ignora o departamento do número (apontado na revisão do #268): conversa pode ser atribuída a quem não é do setor.~~ **Resolvido no #272** (commit `74b8416ba`): número com departamento só distribui a membros do setor.
