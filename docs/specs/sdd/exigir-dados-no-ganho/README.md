@@ -2,7 +2,7 @@
 
 **Issue:** ainda não aberta (a pasta ganha o número do PR/issue quando existir; renomear então).
 **Origem:** pedido do dono do produto em 2026-12-08 (brief e respostas na íntegra em [`05-revisao.md`](05-revisao.md)).
-**Estado:** `aprovada` (2026-12-08)
+**Estado:** `aprovada` (2026-12-08); **revisão 2 do dono incorporada em 2026-12-09** (contrato com o `agents_law`, só documentação)
 **Autor:** Sciuba (com Claude)
 **Medido em:** `5bb85de7d` (develop). Leitura de código, `baseline.sql` e migrations. **Nada foi executado.**
 
@@ -19,6 +19,8 @@ deixa `agent`+ escrever direto pela REST. Uma função TypeScript chamada "em to
 propõe um desenho para isso e faz dele a **Q1, que bloqueia**.
 
 🔒 Toca o banco (G2 em diante).
+
+**Revisão 2 (2026-12-09):** o consumidor do webhook `lead.won` é o `agents_law` (Gringotts, emite OS e boletos no Omie). Entram: busca autenticada do documento do pagador (`GET /api/v1/leads/{id}/faturamento`, escopo `faturamento:read`), serviço por **id** (chave de integração), catálogo de serviços **por empresa** e parcelas estruturadas no webhook. Detalhe em [`05-revisao.md`](05-revisao.md).
 
 ## Documentos
 | Arquivo | Conteúdo |

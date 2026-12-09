@@ -58,7 +58,7 @@ O que a função não alcança é quem escreve `stage_id` sem passar por ela (§
     (inclusive trocá-lo para outra etapa de ganho ou mexer em valor e campos) e mudar `status` sem virar ganho. Por isso negócio já ganho não é
     revalidado (RF-14) e as saídas de ganho nunca ficam presas pelo portão.
   - **O selo.** `lead_won_checks (organization_id, lead_id, estado_hash, checked_at, checked_by)`, gravado por `fn_lead_won_selar(lead, estado_hash_esperado)`
-    **sobre um negócio que já existe**, depois de a função pura devolver lista vazia. Vale ~60 s e é **consumido** pela transição (uso único).
+    **sobre um negócio que já existe**, depois de a função pura devolver lista vazia. Vale ~60 s e é **consumido** pela transição (uso único). O selo consumido **não é apagado**: guarda `consumido_em`, e é por ele que a busca do documento (§2.9) prova que o negócio ganho passou pelo portão.
     Nenhum papel de aplicação tem `INSERT`/`UPDATE` na tabela (sem política para `authenticated`; só as funções abaixo escrevem nela).
   - **Selo amarrado ao que foi validado, e calculado sobre `NEW` (revisão do #290: o ajuste 2 original e o ponto 2 da segunda revisão).** `estado_hash` é o SHA-256 de uma forma
     canônica de: `value_cents`, `custom_fields` inteiro do negócio, `contact_id` e o **estado do pagador** (se empresa: id e `cnpj`, `email`, `postal_code`, `street`,
@@ -102,13 +102,29 @@ O que a função não alcança é quem escreve `stage_id` sem passar por ela (§
   `pipeline.settings.fields` **se a `key` ainda não existe**; se existe, **não toca** e devolve a colisão. A resposta do `PATCH` traz `colisoes[]` e a
   tela as mostra. Funil novo com etapa de ganho recebe os campos na criação se a chave estiver ligada (o `POST /pipelines` chama a mesma função).
 - **Desligar** não remove campos (RF-7: nada é apagado) e a regra para de valer.
-- Chaves dos campos: `faturamento_empresa` (a empresa **emissora** do grupo, Q2), `faturamento_servico`, `faturamento_parcelas`, `faturamento_descricao`; o valor total é `crm_leads.value_cents` (Q3) (fixas,
+- Chaves dos campos: `faturamento_empresa` (a empresa **emissora** do grupo, Q2; guarda o **id**), `faturamento_servico` (guarda o **id** do serviço, §2.3), `faturamento_parcelas`, `faturamento_descricao`; o valor total é `crm_leads.value_cents` (Q3) (fixas,
   prefixo `faturamento_`, para a colisão ser previsível).
 
-### 2.3 Configuração da organização (RF-8, RF-9)
-`settings.faturamento.catalogo = { empresas: [{ id, nome, formas: ["PIX","BOLETO"] }], servicos: [{ id, nome }] }`, editável em Configurações › Organização. Zod
-central em `lib/schemas/settings.ts`. As `formas` aceitas por empresa moram aqui. Lista vazia de `empresas`/`servicos` com a chave ligada: o diálogo
-avisa "peça ao administrador para cadastrar" (nunca bloqueia a org inteira sem explicar).
+### 2.3 Configuração da organização (RF-8, RF-9, RF-17, RF-18)
+**Revisão 2 do dono (2026-12-09):** o catálogo é **por empresa**, e o serviço tem **id** (chave de integração).
+```json
+{ "settings": { "faturamento": { "catalogo": { "empresas": [
+  { "id": "emp_montanes", "nome": "Montanes", "formas": ["BOLETO"],
+    "servicos": [ { "id": "SRV00022", "nome": "Registro de marca" } ] },
+  { "id": "emp_exemplo",  "nome": "Exemplo Serviços", "formas": ["PIX", "BOLETO"],
+    "servicos": [ { "id": "SRV00031", "nome": "Consultoria mensal" } ] }
+] } } } }
+```
+Editável em Configurações › Organização; Zod central em `lib/schemas/settings.ts`. Regras do catálogo (o Zod as impõe ao salvar):
+- **`empresa.id`** e **`servico.id`** são **texto livre do admin, únicos em todo o catálogo da organização** (uma empresa não repete id de outra; um serviço não repete id de outro,
+  nem entre empresas). Na Cone Sul o `servico.id` é o **código do Omie** (ex.: `SRV00022`); nas demais organizações é o que o admin escolher. Decisão de desenho: um serviço **pertence a uma só empresa**
+  (é o que permite a tela filtrar); a unicidade global evita que `empresa_emissora_id` + `servico_id` fiquem ambíguos para o consumidor.
+- **O `id` é a chave de integração e não é editável depois de criado** (a tela só deixa renomear o `nome`; mudar o `id` é arquivar o serviço e criar outro). Renomear o `nome` **nunca** altera o que o webhook envia (CA-14).
+- As **`formas`** aceitas continuam **por empresa** (RF-9). Lista vazia de `empresas` (ou empresa sem `servicos`) com a chave ligada: o diálogo avisa "peça ao administrador para cadastrar" (nunca bloqueia a org inteira sem explicar).
+- **O campo `faturamento_servico` guarda o `id`**, não o nome. A tela do negócio mostra o `nome`, mas o valor gravado em `custom_fields.faturamento_servico` é o `id`. O `faturamento_empresa` já guarda o `id` da empresa (Q2).
+- **A tela filtra os serviços pela empresa escolhida:** escolher a empresa restringe as opções do serviço àquela empresa; trocar a empresa **limpa** o serviço escolhido se ele não pertencer à nova. As opções do select vêm do catálogo em tempo de exibição (não de `options` estático do `CustomFieldDef`).
+- **Regra no servidor** (`validar-ganho`, RF-18): serviço preenchido que **não existe nos serviços da empresa escolhida** gera a falta **`servico_fora_da_empresa`** (campo `faturamento_servico`, onde: `negocio`), seja porque pertence a outra empresa, porque foi arquivado ou porque o id não existe. A tela filtrar não basta: a API, a IA e o webhook de entrada podem gravar o valor direto.
+- A entrada de `validar-ganho` passa a receber o catálogo **aninhado** (`empresas[].servicos`); a lista plana `servicos` do desenho anterior sai.
 
 ### 2.4 Pagador
 `resolverPagador(lead)`: se `contacts.company_id` do contato do negócio existe → **empresa**; senão → **contato**. Faltas por tipo:
@@ -191,12 +207,99 @@ que ele mesmo calculou ganha um negócio **sem passar pela regra em TypeScript**
 opções do revisor: a "calcula o selo por dentro" foi adotada **junto** com o `definer` restrito, porque sozinha ela exigiria que a função repetisse a regra (desenho B).
 Quem não tem permissão para editar o pagador vê a lista e "peça a <gerente>" (contato: alcance de `fn_can_view_contact`; empresa: papel ≥ `agent`; NV-6).
 
-### 2.8 Webhook de saída (RF-15)
-O evento `lead.won` ganha, quando a chave está ligada, o bloco `faturamento`: campos do negócio, `{lead_id, contact_id, company_id, owner_user_id}`,
-`pagador: "empresa"|"contato"`, mais (revisão do #290, ajuste 4): **`event_id`** (a mesma identidade do evento em `event_log`, estável entre reenvios, para o
-`agents_law` descartar repetição) e a **empresa emissora pelo `id` do catálogo** (`faturamento.empresa_emissora_id`), **nunca pelo nome** (o nome é editável e
-muda; o id é a chave de integração). **Sem CPF/CNPJ.** Contrato em `docs/integrations/webhook-ganho-agents-law.md` (novo), que documenta a semântica de
-`event_id` (entrega ao-menos-uma-vez, consumidor idempotente) e que `empresa_emissora_id` é o `id` do catálogo; teste que reprova qualquer 11 ou 14 dígitos no payload.
+### 2.8 Webhook de saída (RF-15) e contrato previsto
+O consumidor é o **`agents_law` (Gringotts)**, que emite OS e boletos no Omie. O evento `lead.won` ganha, quando a chave está ligada, o bloco `faturamento` dentro de `data`. O
+envelope e os cabeçalhos são os que o webhook de saída já tem (`lib/automation/actions/call-webhook.ts`: corpo `{ event, occurred_at, data }`, cabeçalhos `X-Deskcomm-Event` e
+`X-Deskcomm-Signature`, HMAC SHA-256 hex do corpo). O bloco novo leva:
+
+| Campo | Conteúdo |
+|---|---|
+| `event_id` (em `data`) | a mesma identidade do evento em `event_log`, **estável entre reenvios** (entrega ao-menos-uma-vez; o consumidor descarta repetição) |
+| `faturamento.lead_id`, `contact_id`, `company_id` (ou `null`), `owner_user_id` | ids |
+| `faturamento.pagador` | `"empresa"` ou `"contato"` |
+| `faturamento.empresa_emissora_id` | o `id` da empresa no catálogo, **nunca o nome** (o nome é editável) |
+| `faturamento.servico_id` | o `id` do serviço no catálogo (na Cone Sul, o código do Omie), **nunca o nome** (rev. 2, RF-17) |
+| `faturamento.valor_total_cents`, `currency` | `crm_leads.value_cents` e `"BRL"` |
+| `faturamento.parcelas` | **estruturadas** (rev. 2, ajuste 4): `[{ vencimento: "AAAA-MM-DD", valor_cents: int, forma: "PIX"\|"BOLETO" }]`, já parseadas pelo servidor; a soma é igual a `valor_total_cents`. O texto digitado fica só na tela |
+| `faturamento.descricao` | a "descrição do fechamento" |
+
+**Sem CPF/CNPJ**: o documento do pagador **não** vai no webhook. Quem precisa dele (o `agents_law`, para emitir) o busca por `GET /api/v1/leads/{id}/faturamento` (§2.9), com token de escopo próprio e revelação auditada.
+Nota de medição: a projeção existente do `call_webhook` já envia `lead.custom_fields` inteiro, onde o texto digitado das parcelas e o **id** do serviço continuam presentes; o consumidor deve ler
+`faturamento.parcelas` e `faturamento.servico_id`, não o `custom_fields`.
+
+**Contrato previsto** (o arquivo `docs/integrations/webhook-ganho-agents-law.md` **nasce no G6** e documenta isto, a semântica de `event_id` e a de `empresa_emissora_id`/`servico_id`).
+Exemplo **fictício e completo** (nomes, ids, e-mail e valores inventados; nada de cliente real):
+
+```json
+{
+  "event": "lead.won",
+  "occurred_at": "2027-01-10T14:32:05.120Z",
+  "data": {
+    "event_id": "6f1c2b9e-3a7d-4e58-9c0b-2d4f8a1e7b35",
+    "lead": {
+      "id": "0b8d5c1e-7a42-4f63-8e19-5c3a9d2f6b70",
+      "title": "Registro de marca - Padaria Exemplo",
+      "status": "won",
+      "pipeline_id": "a3e7f4d2-19c8-4b05-8d6a-7e2b1c9f0a44",
+      "stage_id": "c9d1e5f7-2b38-4a60-9e14-8f7a3b6c2d05",
+      "value_cents": 150000,
+      "currency": "BRL",
+      "tags": [],
+      "custom_fields": { "faturamento_empresa": "emp_montanes", "faturamento_servico": "SRV00022" },
+      "source": "whatsapp",
+      "created_at": "2027-01-04T10:05:11.000Z"
+    },
+    "contact": {
+      "id": "d4a6b8c0-5e72-4f91-a3b8-1c0d9e7f2a63",
+      "name": "Maria Exemplo",
+      "email": "maria@padaria-exemplo.example",
+      "phone_number": "5511999990000"
+    },
+    "faturamento": {
+      "lead_id": "0b8d5c1e-7a42-4f63-8e19-5c3a9d2f6b70",
+      "contact_id": "d4a6b8c0-5e72-4f91-a3b8-1c0d9e7f2a63",
+      "company_id": "e2f4a6b8-9c10-4d37-8b5e-3a1c7d9f0e82",
+      "owner_user_id": "f7b9c1d3-6e48-4a25-9d70-4b2e8a0c5f16",
+      "pagador": "empresa",
+      "empresa_emissora_id": "emp_montanes",
+      "servico_id": "SRV00022",
+      "valor_total_cents": 150000,
+      "currency": "BRL",
+      "parcelas": [
+        { "vencimento": "2027-02-10", "valor_cents": 75000, "forma": "BOLETO" },
+        { "vencimento": "2027-03-10", "valor_cents": 75000, "forma": "BOLETO" }
+      ],
+      "descricao": "Registro da marca Padaria Exemplo, classe 30, com acompanhamento até a concessão."
+    }
+  }
+}
+```
+Cabeçalhos: `Content-Type: application/json`, `X-Deskcomm-Event: lead.won`, `X-Deskcomm-Signature: <hmac sha256 hex do corpo>`. Teste que reprova qualquer sequência de 11 ou 14 dígitos no payload (CA-7) e outro que prova que `servico_id` é o id e não o nome (CA-14). **NV-9:** conferir, antes do G6, se o `lead.won` já sai pelo `call_webhook` (automação) ou por outro emissor; o contrato acima assume o envelope do `call_webhook`.
+
+### 2.9 Busca do documento do pagador (RF-16, revisão 2 do dono, bloqueante)
+O webhook não leva CPF/CNPJ (RF-15). Para emitir, o `agents_law` precisa do documento; o desenho dá a ele **uma busca autenticada e auditada**, e não um campo no payload.
+
+**`GET /api/v1/leads/{id}/faturamento`** (nome a fixar). Resposta de sucesso (dados fictícios):
+```json
+{ "data": { "lead_id": "0b8d5c1e-7a42-4f63-8e19-5c3a9d2f6b70", "pagador": {
+    "tipo": "empresa", "id": "e2f4a6b8-9c10-4d37-8b5e-3a1c7d9f0e82", "nome": "Padaria Exemplo Ltda",
+    "documento": { "tipo": "cnpj", "numero": "12345678000195" },
+    "email": "financeiro@padaria-exemplo.example",
+    "endereco": { "postal_code": "01000000", "street": "Rua das Palmeiras", "street_number": "100",
+                  "address_complement": null, "district": "Centro", "city": "São Paulo", "state": "SP" } } } }
+```
+(o `numero` do exemplo é um número de teste público inventado; numa resposta real é o documento do pagador).
+
+- **Autenticação, e o que o repo tem hoje (medido):** as rotas `/api/v1/*` de usuário são **só de sessão** (`requireRole` resolve o papel por cookie); o bearer `tok_...` (tabela `api_tokens`, coluna `scopes jsonb`) só é consumido hoje pelo
+  **MCP** (`lib/mcp/auth.ts`). **Logo esta rota exige um caminho novo de autenticação por token em REST**: um helper (ex.: `requireTokenScope("faturamento:read")`) que reutiliza a verificação do hash do `api_tokens`, recusa token
+  revogado ou expirado e resolve a `organization_id` **do token** (nunca do path nem do body). O CLAUDE.md já promete "auth dual", mas a REST hoje cumpre só a metade cookie. **NV-10 (medido):** o token é criado por `POST /api/v1/settings/api-tokens` (`app/api/v1/settings/api-tokens/route.ts`, via `fn_criar_api_token`), e o schema aceita `scopes: z.array(z.string()).min(1)`, **texto livre, sem lista fechada**; logo o `faturamento:read` já pode ser concedido hoje, e o G6 deve **fechar a lista** (enum) para o escopo não depender de grafia. **NV-11:** o token também carrega `department_scope`; a rota precisa respeitar o alcance de departamento do token (um token restrito a departamentos não pode revelar o pagador de negócio de fora deles). Conferir `lib/mcp/alcance-do-token.ts` e reutilizar a mesma régua.
+- **Escopo próprio.** Só o escopo `faturamento:read`; ele **não** dá nenhuma outra leitura nem escrita, e um token de usuário comum (sessão) **não** passa nesta rota. Sem cookie.
+- **Só para negócio ganho com selo válido.** Responde apenas se `status = 'won'` **e** houver o selo **consumido** da transição (§6: o selo consumido **não é apagado**, guarda `consumido_em`). Negócio aberto, perdido, ou ganho **sem** selo (ganho antes da chave, RF-14,
+  ou com a chave desligada) → recusa (`409 won_not_sealed`, sem dados). Negócio de outra organização → `404` (não revela). Isto liga a busca ao portão do G3: o documento só sai de um negócio que passou pela regra.
+- **Revelação pelo fluxo do P2.** O CPF é decifrado por `lib/contacts/cpf.ts` (o mesmo caminho da revelação do P2); o CNPJ de empresa é coluna comum e sai direto. A regra de papel do P2 (`manager`+ **e** motivo escrito, `lib/contacts/cpf-papeis.ts`) é **de pessoa**; para máquina quem autoriza é o escopo do token, e o "motivo" é fixo (`integracao_faturamento`). Decisão declarada: **não** se reaproveita `POST /contacts/{id}/cpf/reveal` (é de sessão e de gerente).
+- **Auditoria da revelação.** Cada resposta de sucesso grava `lead.faturamento_revealed` em `api_audit_log` (ação nova em `lib/audit/actions.ts`): `actor` = o **token** (tipo `token`, id do `api_tokens`), `organization_id` do token, `resource` = o negócio, `metadata`: `{ lead_id, pagador: "empresa"|"contato", documento_tipo: "cpf"|"cnpj", request_id }`. **Nunca o número.** Falha de gravação do audit gera alerta Sentry e **não** bloqueia a resposta (regra do repo); a tentativa recusada também audita (`lead.faturamento_reveal_denied`, sem dados).
+- **Rate limit** (Upstash, sliding window, **por token**) com `X-RateLimit-*` e `Retry-After` em 429, e **`X-Request-Id`** em toda resposta, como as demais rotas. Limite proposto: 60 por minuto por token (a fixar no G6). `Cache-Control: no-store` no sucesso.
+- **Provas (G6):** teste de **isolamento entre 2 organizações** (token da A não alcança negócio da B, nem por id adivinhado); teste que **reprova 11 ou 14 dígitos em log e audit** durante uma chamada de sucesso (só o corpo da resposta os tem); teste de escopo (sem escopo, expirado e revogado); teste do 409 para negócio aberto/ganho sem selo; e **spec de e2e** que chama a rota com um token real num Supabase local.
 
 ## 3. API / MCP
 | Rota | Mudança |
@@ -204,10 +307,11 @@ muda; o id é a chave de integração). **Sem CPF/CNPJ.** Contrato em `docs/inte
 | `POST /leads/{id}/win`, `PATCH /leads/{id}` (stage), `POST /leads/{id}/move`, `/leads/bulk`, `/pipelines/{id}/board`, `/leads/import`, `webhooks/in/{token}` | passam pela função e devolvem `won_requirements_missing`; `bulk` e `import` devolvem **por linha** |
 | MCP `crm_win_lead`/`crm_move_lead` e a capacidade de encerramento da IA | idem; ferramenta recusada devolve a lista de faltas ao agente |
 | `PATCH /settings/faturamento` (novo) | liga/desliga + semeadura, `admin` |
-| `GET/PUT /settings/faturamento/catalogo` (novo) | empresas/serviços/formas, `admin` |
+| `GET/PUT /settings/faturamento/catalogo` (novo) | catálogo **por empresa**: `empresas[]` com `formas` e `servicos[]` (ids únicos), `admin` |
+| `GET /leads/{id}/faturamento` (novo, §2.9) | documento e dados do pagador; **só bearer de escopo `faturamento:read`**; só negócio ganho com selo; audita `lead.faturamento_revealed` |
 
 ## 4. Telas
-Configurações › Organização: interruptor, catálogo de empresas/serviços/formas, aviso de colisões. Editor de campo do funil: `required_on_won`, `placeholder`,
+Configurações › Organização: interruptor, catálogo de empresas (cada uma com suas formas e seus serviços, cada serviço com seu id), aviso de colisões. Editor de campo do funil: `required_on_won`, `placeholder`,
 `help`. Quadro/ficha: o diálogo do §2.7. Central: texto do novo tipo, com destino no negócio.
 
 ## 5. Sistema Vivo (checklist)
@@ -216,10 +320,10 @@ Configurações › Organização: interruptor, catálogo de empresas/serviços/
 3. **Log visível:** `lead.won_refused` em audit **e** atividade na timeline do negócio (o que faltou), não só em `api_audit_log`.
 4. **Nenhuma demanda sem próximo passo:** o item da Central é o próximo passo de quem foi barrado.
 5. **Informação com propósito:** a lista de faltas diz campo e onde corrigir, nunca o valor.
-6. **Configuração com superfície:** chave, catálogo e formas têm tela (§4).
+6. **Configuração com superfície:** chave, catálogo (empresas, serviços e formas) têm tela (§4). O token de escopo `faturamento:read` é criado pela tela de tokens existente (NV-10, medido).
 7. **Todo laço se fecha:** o item fecha sozinho quando o negócio ganha; a medição de quantos ganhos foram barrados fica no audit.
 Mapa vivo: peça nova `validar-ganho` com arestas para `encerramento`, `automation/engine`, `webhooks/in`, `mcp/tools/leads`, Central e `event_log`.
 
 ## 6. Schema (resumo; só após a aprovação)
 `lead_won_checks` com `estado_hash` (Q1=C), `fn_ganho_estado_hash(crm_leads)` (sobre `NEW`), `fn_ganho_estado_hash_proposto`, `fn_lead_won_selar`, `fn_ganhar_com_dados` (`security definer`, só `service_role`), trigger de transição nas três portas (a porta do `INSERT` recusa sempre), tipo `won_requirements_missing` em `agent_inbox_items`, guarda da chave, função de
-semeadura; tripla de migration; as **duas** revogações de `EXECUTE` nas funções novas; teste de isolamento entre organizações para `lead_won_checks`.
+semeadura; **o selo consumido não é apagado** (guarda `consumido_em`, porque a busca do §2.9 prova "ganho com selo" por ele); tripla de migration; as **duas** revogações de `EXECUTE` nas funções novas; teste de isolamento entre organizações para `lead_won_checks`.

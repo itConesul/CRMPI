@@ -18,3 +18,15 @@ Ordem: G1 → G2 → G3 → G4 → G5 → G6. G3 é o PR de risco (toca o gatilh
 ## Definition of Done de cada PR
 `typecheck`, `lint`, `pnpm test:unit` (sem caminho), `pnpm test:db` local, RLS provada, audit emitido, Zod em todo input, sem `console.log`, doc atualizada, migration
 tripla, prova pela tela, Living System respondido, fragmento em `.changes/`.
+
+## Revisão 2 do dono (2026-12-09): o que cada PR ganha
+Quatro ajustes de contrato (`05-revisao.md`). **Esta seção só acrescenta**; as linhas da tabela acima ficam como estão (o #291 altera a do G1, e editar linhas vizinhas geraria conflito no merge).
+
+| PR | Ganha |
+|---|---|
+| **G1 (#291, já aberto)** | Catálogo **aninhado** na entrada de `validar-ganho` (`empresas[].servicos`, sai a lista plana `servicos`); falta nova **`servico_fora_da_empresa`** em `lib/crm/faltas.ts` e a regra que a gera; teste de que o `id` do serviço é o valor validado (não o nome); o tipo `Parcela` já tem `data` ISO e `centavos`, o G6 só os renomeia na saída (`vencimento`, `valor_cents`). **Onde entra: num commit adicional no #291 ou num PR "G1b" logo depois, decisão do dono** (o #291 já está aprovado; novo commit pede nova aprovação) |
+| **G2 — Chave, catálogo e semeadura** | Zod do catálogo **por empresa**: ids de empresa e de serviço **únicos no catálogo**, `id` de serviço não editável depois de criado, `formas` por empresa; `PUT /settings/faturamento/catalogo` com esse formato; a tela de catálogo cadastra serviços **dentro** da empresa; o select de serviço no negócio **filtra pela empresa** e limpa a escolha ao trocar a empresa; `faturamento_servico` guarda o id |
+| **G3 — Portão e caminhos** | O selo **consumido não é apagado**: guarda `consumido_em` (a busca do documento prova "ganho com selo" por ele); teste de que o consumo marca e não remove |
+| **G6 — Webhook e fechamento** | `faturamento.servico_id` e `faturamento.parcelas` estruturadas no payload; **`GET /api/v1/leads/{id}/faturamento`** (§2.9): helper de autenticação **por bearer token em REST** (hoje só o MCP o aceita), escopo `faturamento:read` com lista de escopos **fechada** (enum), alcance de departamento do token (NV-11), audit `lead.faturamento_revealed` / `lead.faturamento_reveal_denied` (ações em `lib/audit/actions.ts`), rate limit por token; testes CA-13, CA-13e, CA-14, CA-16 e o isolamento entre 2 organizações; o contrato `docs/integrations/webhook-ganho-agents-law.md` **com o payload de exemplo** do `02-design.md` §2.8 |
+
+**Para depois (fora destes PRs):** importar o catálogo de serviços de uma fonte externa (ex.: `listar_servicos` do `agents_law`). Não muda o contrato do webhook.
