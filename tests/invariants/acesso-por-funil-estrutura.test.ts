@@ -78,12 +78,12 @@ describe("0261 · a estrutura chega ao baseline", () => {
     }
   });
 
-  it("a coluna do funil nasce nula e as policies de crm_pipelines seguem as mesmas", () => {
+  it("a coluna do funil nasce nula e crm_pipelines tem uma policy por comando (a FOR ALL de gerente saiu na 0262)", () => {
     expect(sql(`select is_nullable from information_schema.columns where table_name = 'crm_pipelines' and column_name = 'department_id'`)).toBe("YES");
     expect(sql(`select count(*) from public.crm_pipelines where department_id is not null and id in ('${PIPE_A}', '${PIPE_B}')`)).toBe("0");
     expect(
       sql(`select string_agg(policyname, ',' order by policyname) from pg_policies where tablename = 'crm_pipelines' and permissive = 'PERMISSIVE'`),
-    ).toBe("crm_pipelines_manager_write,crm_pipelines_select");
+    ).toBe("crm_pipelines_delete,crm_pipelines_insert,crm_pipelines_select,crm_pipelines_update");
   });
 });
 

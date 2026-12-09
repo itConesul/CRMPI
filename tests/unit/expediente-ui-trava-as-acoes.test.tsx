@@ -32,6 +32,7 @@ vi.mock("@/hooks/inbox/useClaimConversation", () => ({ useClaimConversation: () 
 vi.mock("@/hooks/inbox/useCloseConversation", () => ({
   useCloseConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useReopenConversation: () => ({ mutate: vi.fn(), isPending: false }),
+  useArchiveConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useReleaseConversation", () => ({ useReleaseConversation: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({ useResumeAiAttendance: () => ({ mutate: vi.fn(), isPending: false }) }));
@@ -133,7 +134,7 @@ describe("ConversationHeader fora do expediente", () => {
     const transferir = screen.getByRole("button", { name: /^transferir$/i });
     expect(transferir).toBeDisabled();
     expect(transferir).toHaveAttribute("title", expect.stringMatching(/fora do expediente/i));
-    expect(screen.getByRole("button", { name: /^fechar$/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^finalizar atendimento$/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /lembrar/i })).toBeDisabled();
     // A leitura/navegação não é barrada.
     expect(screen.getByRole("link", { name: /ver contato/i })).toBeInTheDocument();

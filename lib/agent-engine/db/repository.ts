@@ -72,6 +72,7 @@ export type InboxKind =
   // (nome, telefone, e-mail, endereço, inscrições, observações) são da pessoa.
   | 'company_data_review'
   | 'access_removed_with_cards'
+  | 'handoff_without_owner'
   | 'other';
 
 export interface InboxItemRow {

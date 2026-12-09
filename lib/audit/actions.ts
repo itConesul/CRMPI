@@ -193,6 +193,7 @@ export const AUDIT_ACTIONS = [
   "channel.connected",
   "channel.ai_access_updated",
   "channel.department_updated",
+  "channel.entry_funnel_updated",
   "channel.reconnected",
   // Duas ações distintas de propósito: `deleted` apagou a linha (canal virgem),
   // `archived` só a escondeu porque conversas/mensagens ainda a referenciam.
@@ -402,6 +403,8 @@ export const AUDIT_ACTIONS = [
   "department.conversations_reassigned",
   // O admin ligou ou desligou o isolamento por setor (`settings.department_isolation.enabled`, T5d): antes e depois no metadata.
   "department_isolation.changed",
+  "unit_access.changed",
+  "unit_access.grant_all",
   "department.members_changed",
 
   // A poda do histórico (issue #261). UMA linha por rodada que de fato

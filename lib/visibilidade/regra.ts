@@ -40,7 +40,23 @@ export type ModoDeVisibilidade = "all" | "own_and_unassigned" | "own";
  * (`api_tokens.department_scope` e `api_token_departments`), nunca dos `scopes` — que são texto livre de quem cria o token.
  */
 export type AtorDeVisibilidade =
-  | { tipo: "usuario"; userId: string; organizationId: string; papel: Role | null; setores: readonly string[] }
+  | {
+      tipo: "usuario";
+      userId: string;
+      organizationId: string;
+      papel: Role | null;
+      setores: readonly string[];
+      /**
+       * Spec 263 (unidades). SÓ vale com `ctx.unidadesLigado`; desligado, nada disto é lido.
+       *  - `setoresDoGerente`: os departamentos que o GERENTE alcança (os de unidade dele e os sem unidade). Ausente com o
+       *    interruptor ligado = lista vazia: falha FECHADA (só a conversa sem setor).
+       *  - `funis`: os funis que a pessoa vê (gerente: os dos departamentos que alcança, mais o funil sem departamento;
+       *    atendente e viewer: os de `user_pipeline_access`). Ausente com o interruptor ligado = nenhum funil.
+       *  `admin` não depende de nenhum dos dois.
+       */
+      setoresDoGerente?: readonly string[];
+      funis?: readonly string[];
+    }
   | { tipo: "sistema"; motivo: string }
   | { tipo: "token"; tokenId: string; organizationId: string; alcance: AlcanceDoToken };
 
@@ -51,6 +67,11 @@ export interface ContextoDaOrganizacao {
   modo: ModoDeVisibilidade;
   /** `organizations.settings.department_isolation.enabled`. Ausente = desligado (Q-3 da T3.4). */
   setorLigado: boolean;
+  /**
+   * `organizations.settings.unit_access.enabled` (spec 263). Ausente = desligado: a regra é a de antes. Só o booleano
+   * `true` liga. É opcional para os chamadores e testes anteriores a ele, que continuam valendo sem mudança.
+   */
+  unidadesLigado?: boolean;
 }
 
 export interface ConversaParaDecidir {
@@ -60,6 +81,8 @@ export interface ConversaParaDecidir {
 
 export interface LeadParaDecidir {
   ownerUserId: string | null;
+  /** Funil do card (spec 263). Obrigatório para a decisão quando `unidadesLigado`; ausente nega para quem depende de funil. */
+  pipelineId?: string | null;
 }
 
 /**
@@ -115,6 +138,11 @@ export function regraEfetiva(
 
   const { papel } = ator;
   if (papel === null) return { tipo: "nada" };
+  if (papel === "manager" && ctx.unidadesLigado === true && dimensao === "conversa") {
+    // Gerente com o interruptor de unidades ligado: só a conversa sem setor ou de departamento que ele alcança. A lista
+    // ausente vale vazia (só o sem setor): nunca "tudo" por falta de dado.
+    return { tipo: "filtrada", donoId: null, modo: "tudo", setores: ator.setoresDoGerente ?? [] };
+  }
   if (papel === "manager" || papel === "admin") return { tipo: "tudo" };
 
   const restringePorSetor = dimensao === "conversa" && ctx.setorLigado;
@@ -154,5 +182,26 @@ export function podeVerConversa(ator: AtorDeVisibilidade, ctx: ContextoDaOrganiz
  * "lead E conversa" da atividade conversacional (F6-2) é da T3.5/T4b, depois da T3.3.
  */
 export function podeVerLead(ator: AtorDeVisibilidade, ctx: ContextoDaOrganizacao, l: LeadParaDecidir): boolean {
+  // Spec 263: com o interruptor de unidades ligado, o card só é visível se o FUNIL for (e depois vale a regra de hoje).
+  if (!funilPermite(ator, ctx, l.pipelineId ?? null)) return false;
   return aplica(regraEfetiva(ator, ctx, "lead"), l.ownerUserId, null);
+}
+
+/**
+ * Espelho de `fn_can_view_pipeline` (spec 263). `ator.funis` já chega resolvido por `carregar.ts` (a regra de gerente por
+ * unidade e a de acesso por pessoa moram no carregamento), então aqui a decisão é só de pertencimento. Desligado, `true`.
+ * `admin` e `sistema` não dependem de lista. `token` não tem pessoa nem unidade: segue a regra de hoje.
+ */
+export function podeVerFunil(ator: AtorDeVisibilidade, ctx: ContextoDaOrganizacao, pipelineId: string | null): boolean {
+  return funilPermite(ator, ctx, pipelineId);
+}
+
+function funilPermite(ator: AtorDeVisibilidade, ctx: ContextoDaOrganizacao, pipelineId: string | null): boolean {
+  exigeMotivo(ator);
+  if (ctx.unidadesLigado !== true) return true;
+  if (ator.tipo !== "usuario") return true;
+  if (ator.papel === null) return false;
+  if (ator.papel === "admin") return true;
+  if (pipelineId === null) return false;
+  return (ator.funis ?? []).includes(pipelineId);
 }

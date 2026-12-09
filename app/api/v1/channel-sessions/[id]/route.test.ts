@@ -303,6 +303,10 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(db.escritas[0]?.patch?.archived_at).toEqual(expect.any(String));
     // arquivar solta o número do setor, senão a FK passa a barrar a exclusão do setor sem saída
     expect(db.escritas[0]?.patch).toHaveProperty("department_id", null);
+    // E solta o funil de entrada junto: o CHECK `channel_sessions_entry_needs_department` recusa funil de entrada sem
+    // departamento, então arquivar só o departamento daria 23514 (revisão do #274, item 2).
+    expect(db.escritas[0]?.patch).toHaveProperty("entry_pipeline_id", null);
+    expect(db.escritas[0]?.patch).toHaveProperty("entry_stage_id", null);
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "channel.archived" }));
   });
 

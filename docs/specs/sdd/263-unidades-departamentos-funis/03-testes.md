@@ -51,3 +51,16 @@ Ambiente fresco estilo VPS (`docs/testing/user-journey-map.md`), envs opcionais 
 - [ ] `pnpm test:db` (todo PR de schema/RLS)
 - [ ] `pnpm test:shell` (PR de schema: o kit self-host aplica o baseline)
 - [ ] `pnpm release:conferir` (fragmento em `.changes/`)
+
+## Prova de que a chave desligada não muda nada (CA-10) — medida
+`tests/invariants/visibilidade-chave-desligada-igual-a-antes.test.ts`. Para 5 papéis (viewer, agent do departamento, agent dono dos
+cards, manager, admin) × 3 `visibility_mode` × isolamento por departamento (desligado/ligado) × `unit_access` (ausente/`false`), o
+conjunto de ids de contatos, cards, conversas, funis e etapas que a RLS entrega é comparado com o que a `develop` entregava antes
+da 0262. A referência é FIXADA no próprio teste (esquema `legacy_ref`: cópia da `fn_can_view_lead` de 2 argumentos e da
+`fn_can_view_conversation` da 0257, sobre uma cópia crua das linhas), e não lida das funções sob teste.
+
+- Resultado: 14 testes verdes (12 cenários + controle de que a referência não é vazia + controle negativo de que, com a chave LIGADA, o
+  harness enxerga a diferença).
+- **Sabotagem:** em `fn_can_view_pipeline` troquei `when not public.fn_unit_access_on(p_org) then true` por `when false then true`
+  (a regra nova passa a valer com a chave desligada). Resultado: **12 dos 14 falham** (`viewer · cards: expected [] to deeply equal [4 ids]`);
+  só os dois controles passam. Revertido em seguida.

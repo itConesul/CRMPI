@@ -2008,6 +2008,8 @@ e do **agent** (a página exige `manager`; ambos caem em `/403`, comportamento q
 | J22c.2 | O manager vê a unidade e não vê criar, renomear nem apagar | spec `unidades-tela`: **ainda não executada** |
 | J22c.3 | O admin escolhe o departamento do número em Conexões; a conversa nova herda, a existente não muda e "Sem departamento" desliga (spec 263, PR2 / #135) | spec `numero-departamento-tela`: **ainda não executada** |
 | J22c.4 | O admin liga o funil a um departamento, marca quem acessa o funil e, pela Equipe, os funis do atendente e as unidades do gerente; o manager vê mas não grava (spec 263, PR3) | spec `acesso-por-funil-tela`: **ainda não executada** |
+| J23.1 | O admin vê a pré-visualização, libera todos os funis aos atendentes atuais e liga/desliga o acesso por unidade (que exige o isolamento por departamento), pela tela de Atendimento (spec 263, PR8) | spec `acesso-por-unidade-assistente`: **ainda não executada** |
+| J23.2 | O gerente da unidade A não vê card, conversa nem contato da unidade B; o atendente só vê os funis liberados (spec 263, PR4/PR5) | provado no banco por invariante (`visibilidade-por-unidade`, `contato-por-alcance`); **sem prova pela tela** ainda |
 | J22b.3 | O admin liga o isolamento depois de ver o que muda, e desliga; o manager não vê o interruptor | spec `departamentos-tela`: **ainda não executada** |
 
 **Não provado pela tela:** o manager salvar as pessoas de um setor, mover conversas entre setores e a tela em espanhol.
@@ -2149,3 +2151,18 @@ Spec `tests/e2e/janela-fechada-so-modelo.spec.ts` (PRD-05, #71).
 
 **Limites:** canal, conversa e modelo são criados direto no banco. Sem conta na Meta, a entrega ao cliente não é
 provada. O aviso na Central para envio automático barrado é coberto por teste unitário, não por esta spec.
+
+## J28 — Finalizar o atendimento, achar nas abas e arquivar `[P1]` (2026-12-08)
+
+Spec `tests/e2e/encerramento-atendimento.spec.ts`, caso CA-06/CA-15 (PRD-06, #72).
+
+| Caso | O que prova | Estado |
+|---|---|---|
+| J28.1 | A conversa assumida é finalizada, o contador de "Em atendimento" zera em até 5 s e ela aparece em Finalizadas; arquivada, aparece em Arquivadas | PASSOU local (build de produção) |
+| J28.2 | Em 1280×720 e 390×844 as sete abas são clicáveis e a página não rola para o lado | PASSOU local (build de produção) |
+
+**Limites:** contato, canal e conversa são criados direto no banco.
+
+**Achado, não corrigido:** a barra de abas mede 433 px de conteúdo. Em 1280×720 ela tem 247 px, e Finalizadas,
+Arquivadas e Automático não aparecem inteiras; em 390×844 tem 317 px, e ficam de fora Arquivadas e Automático. Não
+há sinal de que existem mais abas.
