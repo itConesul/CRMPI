@@ -92,9 +92,10 @@ Três lacunas e um ajuste menor no **contrato**, achados na revisão da spec. S�
 | NV-9 | **Fechado.** O `lead.won` sai pelo envelope do `call_webhook`: trigger `fn_emit_event_on_lead_change` → `fn_log_event` → `event_log` → `lib/automation/engine.ts` → ação `call_webhook`. Conferido no código: o `data` real **não** leva `event_id` nem `faturamento` (o G6 os acrescenta), leva `lead_id` e `value_cents` no topo (o exemplo foi corrigido), e **não** leva `pipeline`/`stage` (hidratados, não projetados) | `02` §2.8; `04` G6 |
 | Q10 | **Aceito.** O ganho sem selo não passa pela busca; o caminho é humano: um `manager`+ revela o documento pelo P2, com motivo escrito | `02` §2.9; `01` RF-16 |
 | Q11 | **Confirmado:** id único em todo o catálogo da organização. Porquê: afrouxar para "único por empresa" depois é seguro; apertar exigiria deduplicar dados de clientes | `02` §2.3 |
-| Selo consumido | Expurgado pelo cron `data-retention` (função nova, prazo padrão 90 dias, piso 30 no corpo; selo nunca consumido, 1 dia) | `02` §6; `04` G3 |
+| Selo consumido | Expurgado pelo cron `data-retention` (função nova, prazo padrão 90 dias, piso 30 no corpo). **O selo nunca consumido: 7 dias** (padrão; knob; piso de 1 dia no corpo), ajustado em 2026-12-09 do 1 dia inicial, para dar folga a uma queda do consumidor ou a uma regra de `call_webhook` desligada num fim de semana | `02` §6; `04` G3 |
 | Bearer em REST | A §2.9 passa a exigir o que a doutrina manda: `Authorization` (nunca query), hash SHA-256, escopo do enum fechado, audit de cada consulta, rate limit com `X-RateLimit-*` e `Retry-After` | `02` §2.9; `03` CA-13b |
-| Q12 | **Ainda sem resposta** (G1 absorve num commit no #291 ou num PR "G1b") | `04` |
+| Q12 | **G1b, em PR separado depois do merge do #291.** O #291 (já aprovado) não recebe commit novo; o catálogo aninhado, a falta `servico_fora_da_empresa` e o teste do id do serviço entram no G1b | `04` |
+| G6 | O guia de ativação do contrato diz que (a) é preciso criar a regra `lead.won` → `call_webhook` e (b) a deduplicação é pelo `X-Deskcomm-Event-Id`, nunca pelo `occurred_at` | `02` §2.8; `04` G6; `03` CA-12 |
 
 **Contrato previsto com payload de exemplo completo e fictício:** `02-design.md` §2.8 (o arquivo `docs/integrations/webhook-ganho-agents-law.md` nasce no G6).
 
@@ -105,7 +106,7 @@ Três lacunas e um ajuste menor no **contrato**, achados na revisão da spec. S�
 |---|---|---|---|
 | **Q10** (**aceito em 2026-12-09**, ver acima) | A busca do RF-16 responde **só** para negócio ganho **com selo**. Negócio ganho **antes** de a chave ligar (legado, RF-14) ou com a chave **desligada** não tem selo, logo o `agents_law` **não consegue** o documento dele. Aceita (faturamento só do que passou pela regra) ou o legado também deve ser faturável? | Aceitar: é a leitura literal do pedido e o legado é "não revalidado" por decisão | G6 |
 | **Q11** (**confirmado em 2026-12-09**) | O `id` de serviço é único em **todo** o catálogo da organização, ou só dentro da empresa? | Em todo o catálogo | G2 |
-| **Q12** | O G1 (#291), já aprovado, absorve o catálogo aninhado e a falta nova num **commit adicional** (nova aprovação) ou num **PR "G1b"** depois do merge? | G1b, para não invalidar a aprovação | G1 |
+| **Q12** (**decidido em 2026-12-09: G1b**) | O G1 (#291), já aprovado, absorve o catálogo aninhado e a falta nova num **commit adicional** (nova aprovação) ou num **PR "G1b"** depois do merge? | G1b, para não invalidar a aprovação | G1 |
 
 ## NÃO VERIFICADO
 NV-1 se `required` é cobrado fora da tela · NV-2 **resolvido** (`crm_companies` está no `baseline.sql`) · NV-3 **resolvido** (ninguém lê `settings.billing`; a chave vai para `settings.faturamento`) · NV-4 se automação e webhook de entrada hoje
