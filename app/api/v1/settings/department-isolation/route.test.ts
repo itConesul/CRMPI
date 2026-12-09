@@ -158,6 +158,23 @@ describe("PATCH", () => {
     expect(leituras[0]?.cliente).toBe("admin");
   });
 
+  it("DESLIGAR com o acesso por unidade LIGADO → 409 e nada gravado (a unidade vem um degrau acima do setor)", async () => {
+    settingsAtuais = { department_isolation: { enabled: true }, unit_access: { enabled: true } };
+    const { PATCH } = await import("./route");
+    const r = await PATCH(patch({ enabled: false }));
+    expect(r.status).toBe(409);
+    expect((await corpoDe(r)).error?.code).toBe("unit_access_requires_department_isolation");
+    expect(gravacoes).toHaveLength(0);
+    expect(auditadas).toHaveLength(0);
+  });
+
+  it("com o acesso por unidade LIGADO, LIGAR o isolamento (já ligado) segue sem erro e sem gravar", async () => {
+    settingsAtuais = { department_isolation: { enabled: true }, unit_access: { enabled: true } };
+    const { PATCH } = await import("./route");
+    expect((await PATCH(patch({ enabled: true }))).status).toBe(200);
+    expect(gravacoes).toHaveLength(0);
+  });
+
   it("DESLIGA: grava `enabled: false`", async () => {
     settingsAtuais = { department_isolation: { enabled: true } };
     const { PATCH } = await import("./route");

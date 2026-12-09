@@ -18,3 +18,7 @@ export type PipelineAccessInput = z.output<typeof pipelineAccessSchema>;
 export type UserPipelinesInput = z.output<typeof userPipelinesSchema>;
 export type ManagerUnitsInput = z.output<typeof managerUnitsSchema>;
 export type PipelineDepartmentInput = z.output<typeof pipelineDepartmentSchema>;
+
+/** `PATCH /settings/unit-access` (spec 263, PR8): `enabled` é booleano de verdade, nunca 'true' nem 1 (o servidor só liga com `true`). */
+export const unitAccessSchema = z.object({ enabled: z.boolean() }).strict();
+export type UnitAccessInput = z.output<typeof unitAccessSchema>;
