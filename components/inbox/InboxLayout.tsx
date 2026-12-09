@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { estadoDaJanela, formatarDecorrido } from "@/lib/channels/janela";
 import { JanelaFechadaAviso } from "@/components/inbox/JanelaFechadaAviso";
+import { MensagensAgendadasBanner } from "@/components/inbox/MensagensAgendadasBanner";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useCloseConversation } from "@/hooks/inbox/useCloseConversation";
 import { useMarkAsRead } from "@/hooks/inbox/useMarkAsRead";
@@ -484,6 +485,7 @@ export function InboxLayout({ initialSelectedId = null }: InboxLayoutProps = {})
                 motivo={motivoDaJanela}
               />
             )}
+            <MensagensAgendadasBanner conversationId={selectedConversation.id} />
             <Composer
               ref={composerRef}
               conversationId={selectedConversation.id}
