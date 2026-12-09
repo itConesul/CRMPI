@@ -117,7 +117,7 @@ O que a função não alcança é quem escreve `stage_id` sem passar por ela (§
 ```
 Editável em Configurações › Organização; Zod central em `lib/schemas/settings.ts`. Regras do catálogo (o Zod as impõe ao salvar):
 - **`empresa.id`** e **`servico.id`** são **texto livre do admin, únicos em todo o catálogo da organização** (uma empresa não repete id de outra; um serviço não repete id de outro,
-  nem entre empresas). Na Cone Sul o `servico.id` é o **código do Omie** (ex.: `SRV00022`); nas demais organizações é o que o admin escolher. Decisão de desenho: um serviço **pertence a uma só empresa**
+  nem entre empresas). **Por que único em todo o catálogo (Q11, confirmado pelo dono em 2026-12-09):** afrouxar depois para "único por empresa" é **seguro** (nenhum dado já gravado viola a regra mais frouxa); apertar depois, de "por empresa" para "global", exigiria **deduplicar dados de clientes** (ids repetidos entre empresas já gravados em `custom_fields` e já enviados ao consumidor). Na dúvida, começa-se pelo lado que só se solta. Na Cone Sul o `servico.id` é o **código do Omie** (ex.: `SRV00022`); nas demais organizações é o que o admin escolher. Decisão de desenho: um serviço **pertence a uma só empresa**
   (é o que permite a tela filtrar); a unicidade global evita que `empresa_emissora_id` + `servico_id` fiquem ambíguos para o consumidor.
 - **O `id` é a chave de integração e não é editável depois de criado** (a tela só deixa renomear o `nome`; mudar o `id` é arquivar o serviço e criar outro). Renomear o `nome` **nunca** altera o que o webhook envia (CA-14).
 - As **`formas`** aceitas continuam **por empresa** (RF-9). Lista vazia de `empresas` (ou empresa sem `servicos`) com a chave ligada: o diálogo avisa "peça ao administrador para cadastrar" (nunca bloqueia a org inteira sem explicar).
@@ -208,13 +208,13 @@ opções do revisor: a "calcula o selo por dentro" foi adotada **junto** com o `
 Quem não tem permissão para editar o pagador vê a lista e "peça a <gerente>" (contato: alcance de `fn_can_view_contact`; empresa: papel ≥ `agent`; NV-6).
 
 ### 2.8 Webhook de saída (RF-15) e contrato previsto
-O consumidor é o **`agents_law` (Gringotts)**, que emite OS e boletos no Omie. O evento `lead.won` ganha, quando a chave está ligada, o bloco `faturamento` dentro de `data`. O
+O consumidor é o **`agents_law` (Gringotts)**, que emite OS e boletos no Omie. **O caminho do `lead.won` (NV-9, fechado e conferido no código):** o trigger `fn_emit_event_on_lead_change` em `crm_leads` chama `fn_log_event(org, 'lead.won', {lead_id, value_cents})` → linha em `event_log` → `lib/automation/engine.ts` (`buildContext` hidrata `lead`, `contact`, `pipeline` e `stage`) → ação `call_webhook` (`lib/automation/actions/call-webhook.ts`). O evento `lead.won` ganha, quando a chave está ligada, o bloco `faturamento` dentro de `data`. O
 envelope e os cabeçalhos são os que o webhook de saída já tem (`lib/automation/actions/call-webhook.ts`: corpo `{ event, occurred_at, data }`, cabeçalhos `X-Deskcomm-Event` e
 `X-Deskcomm-Signature`, HMAC SHA-256 hex do corpo). O bloco novo leva:
 
 | Campo | Conteúdo |
 |---|---|
-| `event_id` (em `data`) | a mesma identidade do evento em `event_log`, **estável entre reenvios** (entrega ao-menos-uma-vez; o consumidor descarta repetição) |
+| `event_id` (em `data`, **novo no G6**) | o `id` da linha em `event_log` (`ctx.event.id`), **estável entre reenvios** (entrega ao-menos-uma-vez; o consumidor descarta repetição). O `occurred_at` do envelope **não** serve de chave: é o instante do envio (`new Date()` na ação) e muda a cada reexecução |
 | `faturamento.lead_id`, `contact_id`, `company_id` (ou `null`), `owner_user_id` | ids |
 | `faturamento.pagador` | `"empresa"` ou `"contato"` |
 | `faturamento.empresa_emissora_id` | o `id` da empresa no catálogo, **nunca o nome** (o nome é editável) |
@@ -224,8 +224,13 @@ envelope e os cabeçalhos são os que o webhook de saída já tem (`lib/automati
 | `faturamento.descricao` | a "descrição do fechamento" |
 
 **Sem CPF/CNPJ**: o documento do pagador **não** vai no webhook. Quem precisa dele (o `agents_law`, para emitir) o busca por `GET /api/v1/leads/{id}/faturamento` (§2.9), com token de escopo próprio e revelação auditada.
-Nota de medição: a projeção existente do `call_webhook` já envia `lead.custom_fields` inteiro, onde o texto digitado das parcelas e o **id** do serviço continuam presentes; o consumidor deve ler
-`faturamento.parcelas` e `faturamento.servico_id`, não o `custom_fields`.
+**O que o `data` de hoje leva, e o que o G6 muda (medido em `fe13dbd3f`, `call-webhook.ts` linhas 20-31 e 80-92):** o `data` do `call_webhook` é `{ ...event.payload, lead, contact }`, onde `event.payload` é `{ lead_id, value_cents }` (o que o trigger grava), `lead` é a projeção `id, title, status, pipeline_id, stage_id, value_cents, currency, tags, custom_fields, source, created_at` e `contact` é `id, name, display_name, email, phone_number, tags, created_at`. O exemplo abaixo mostra exatamente isso, mais o que é **novo**. Diferenças em relação ao que a §2.8 prometia, e que o **G6** passa a fazer:
+1. **`event_id` não existe hoje** (nem no corpo, nem em cabeçalho; só o `engine.ts` o usa em log). O G6 o inclui em `data.event_id` e também no cabeçalho `X-Deskcomm-Event-Id`, com o `id` da linha de `event_log`.
+2. **O bloco `faturamento` não existe.** O G6 o acrescenta **só quando** o evento é `lead.won` e a chave da organização está ligada, montado por um serializador novo (`lib/webhooks/ganho-faturamento.ts`) chamado de dentro do `call_webhook`; para qualquer outro evento, ou com a chave desligada, o corpo fica **idêntico ao de hoje** (CA-1).
+3. **`pipeline` e `stage` não saem**: o `buildContext` os hidrata para `lead.won`, mas a ação não os projeta. Fora do contrato do `agents_law` (que identifica por `empresa_emissora_id`); registrado para ninguém supor que saem.
+4. O `data` já tem `lead_id` e `value_cents` no topo (do payload do evento); o bloco novo repete `lead_id` por conveniência do consumidor.
+5. **Só dispara onde há regra:** o `lead.won` só chega ao `agents_law` se a organização tiver uma regra de automação com a ação `call_webhook` para ele. O G6 documenta como configurá-la, mas **não** cria a regra sozinho.
+Nota: o `lead.custom_fields` projetado inclui o texto digitado das parcelas e o **id** do serviço; o consumidor deve ler `faturamento.parcelas` e `faturamento.servico_id`, não o `custom_fields`.
 
 **Contrato previsto** (o arquivo `docs/integrations/webhook-ganho-agents-law.md` **nasce no G6** e documenta isto, a semântica de `event_id` e a de `empresa_emissora_id`/`servico_id`).
 Exemplo **fictício e completo** (nomes, ids, e-mail e valores inventados; nada de cliente real):
@@ -236,6 +241,8 @@ Exemplo **fictício e completo** (nomes, ids, e-mail e valores inventados; nada 
   "occurred_at": "2027-01-10T14:32:05.120Z",
   "data": {
     "event_id": "6f1c2b9e-3a7d-4e58-9c0b-2d4f8a1e7b35",
+    "lead_id": "0b8d5c1e-7a42-4f63-8e19-5c3a9d2f6b70",
+    "value_cents": 150000,
     "lead": {
       "id": "0b8d5c1e-7a42-4f63-8e19-5c3a9d2f6b70",
       "title": "Registro de marca - Padaria Exemplo",
@@ -252,8 +259,11 @@ Exemplo **fictício e completo** (nomes, ids, e-mail e valores inventados; nada 
     "contact": {
       "id": "d4a6b8c0-5e72-4f91-a3b8-1c0d9e7f2a63",
       "name": "Maria Exemplo",
+      "display_name": "Maria",
       "email": "maria@padaria-exemplo.example",
-      "phone_number": "5511999990000"
+      "phone_number": "5511999990000",
+      "tags": [],
+      "created_at": "2026-12-20T09:00:00.000Z"
     },
     "faturamento": {
       "lead_id": "0b8d5c1e-7a42-4f63-8e19-5c3a9d2f6b70",
@@ -274,7 +284,7 @@ Exemplo **fictício e completo** (nomes, ids, e-mail e valores inventados; nada 
   }
 }
 ```
-Cabeçalhos: `Content-Type: application/json`, `X-Deskcomm-Event: lead.won`, `X-Deskcomm-Signature: <hmac sha256 hex do corpo>`. Teste que reprova qualquer sequência de 11 ou 14 dígitos no payload (CA-7) e outro que prova que `servico_id` é o id e não o nome (CA-14). **NV-9:** conferir, antes do G6, se o `lead.won` já sai pelo `call_webhook` (automação) ou por outro emissor; o contrato acima assume o envelope do `call_webhook`.
+Cabeçalhos: `Content-Type: application/json`, `X-Deskcomm-Event: lead.won`, `X-Deskcomm-Signature: <hmac sha256 hex do corpo>`. Teste que reprova qualquer sequência de 11 ou 14 dígitos no payload (CA-7) e outro que prova que `servico_id` é o id e não o nome (CA-14). **NV-9 fechado** (cadeia e diferenças acima): o `lead.won` sai pelo envelope do `call_webhook`.
 
 ### 2.9 Busca do documento do pagador (RF-16, revisão 2 do dono, bloqueante)
 O webhook não leva CPF/CNPJ (RF-15). Para emitir, o `agents_law` precisa do documento; o desenho dá a ele **uma busca autenticada e auditada**, e não um campo no payload.
@@ -293,9 +303,10 @@ O webhook não leva CPF/CNPJ (RF-15). Para emitir, o `agents_law` precisa do doc
 - **Autenticação, e o que o repo tem hoje (medido):** as rotas `/api/v1/*` de usuário são **só de sessão** (`requireRole` resolve o papel por cookie); o bearer `tok_...` (tabela `api_tokens`, coluna `scopes jsonb`) só é consumido hoje pelo
   **MCP** (`lib/mcp/auth.ts`). **Logo esta rota exige um caminho novo de autenticação por token em REST**: um helper (ex.: `requireTokenScope("faturamento:read")`) que reutiliza a verificação do hash do `api_tokens`, recusa token
   revogado ou expirado e resolve a `organization_id` **do token** (nunca do path nem do body). O CLAUDE.md já promete "auth dual", mas a REST hoje cumpre só a metade cookie. **NV-10 (medido):** o token é criado por `POST /api/v1/settings/api-tokens` (`app/api/v1/settings/api-tokens/route.ts`, via `fn_criar_api_token`), e o schema aceita `scopes: z.array(z.string()).min(1)`, **texto livre, sem lista fechada**; logo o `faturamento:read` já pode ser concedido hoje, e o G6 deve **fechar a lista** (enum) para o escopo não depender de grafia. **NV-11:** o token também carrega `department_scope`; a rota precisa respeitar o alcance de departamento do token (um token restrito a departamentos não pode revelar o pagador de negócio de fora deles). Conferir `lib/mcp/alcance-do-token.ts` e reutilizar a mesma régua.
+- **O que a doutrina do repo exige desta rota (CLAUDE.md, "API REST" e "Auth & RBAC"), sem exceção:** (i) o token vem **só** no cabeçalho `Authorization: Bearer tok_...`; **nunca em query string** (uma chamada com o token na query é recusada e **não** é processada: ele vazaria em log da hospedagem); (ii) o servidor compara o **hash SHA-256** do que chegou com `api_tokens.token_hash` (o texto do token nunca é gravado nem logado; comparação em tempo constante); (iii) o escopo exigido é `faturamento:read`, **do enum fechado do G6** (um escopo de grafia diferente não vale); (iv) **cada consulta** é auditada, a que revela (`lead.faturamento_revealed`) e a recusada (`lead.faturamento_reveal_denied`: sem escopo, selo ausente, negócio de outra organização), sem dado sensível; (v) **rate limit** com `X-RateLimit-*` em toda resposta e `Retry-After` no 429; (vi) `X-Request-Id` em toda resposta, correlacionado com o audit.
 - **Escopo próprio.** Só o escopo `faturamento:read`; ele **não** dá nenhuma outra leitura nem escrita, e um token de usuário comum (sessão) **não** passa nesta rota. Sem cookie.
 - **Só para negócio ganho com selo válido.** Responde apenas se `status = 'won'` **e** houver o selo **consumido** da transição (§6: o selo consumido **não é apagado**, guarda `consumido_em`). Negócio aberto, perdido, ou ganho **sem** selo (ganho antes da chave, RF-14,
-  ou com a chave desligada) → recusa (`409 won_not_sealed`, sem dados). Negócio de outra organização → `404` (não revela). Isto liga a busca ao portão do G3: o documento só sai de um negócio que passou pela regra.
+  com a chave desligada, ou com o selo já expurgado) → recusa (`409 won_not_sealed`, sem dados). **Decisão do dono (Q10, 2026-12-09): aceito.** O `agents_law` não fatura o que não passou pela regra. **O caminho para o ganho sem selo é humano:** um **`manager`+** abre o contato e **revela o CPF pelo P2** (`POST /contacts/{id}/cpf/reveal`, com **motivo escrito**, auditado como `contact.cpf_revealed`); o CNPJ de empresa já aparece a quem lê a empresa. O faturamento desse negócio é feito à mão, fora da busca. Negócio de outra organização → `404` (não revela). Isto liga a busca ao portão do G3: o documento só sai de um negócio que passou pela regra.
 - **Revelação pelo fluxo do P2.** O CPF é decifrado por `lib/contacts/cpf.ts` (o mesmo caminho da revelação do P2); o CNPJ de empresa é coluna comum e sai direto. A regra de papel do P2 (`manager`+ **e** motivo escrito, `lib/contacts/cpf-papeis.ts`) é **de pessoa**; para máquina quem autoriza é o escopo do token, e o "motivo" é fixo (`integracao_faturamento`). Decisão declarada: **não** se reaproveita `POST /contacts/{id}/cpf/reveal` (é de sessão e de gerente).
 - **Auditoria da revelação.** Cada resposta de sucesso grava `lead.faturamento_revealed` em `api_audit_log` (ação nova em `lib/audit/actions.ts`): `actor` = o **token** (tipo `token`, id do `api_tokens`), `organization_id` do token, `resource` = o negócio, `metadata`: `{ lead_id, pagador: "empresa"|"contato", documento_tipo: "cpf"|"cnpj", request_id }`. **Nunca o número.** Falha de gravação do audit gera alerta Sentry e **não** bloqueia a resposta (regra do repo); a tentativa recusada também audita (`lead.faturamento_reveal_denied`, sem dados).
 - **Rate limit** (Upstash, sliding window, **por token**) com `X-RateLimit-*` e `Retry-After` em 429, e **`X-Request-Id`** em toda resposta, como as demais rotas. Limite proposto: 60 por minuto por token (a fixar no G6). `Cache-Control: no-store` no sucesso.
@@ -326,4 +337,4 @@ Mapa vivo: peça nova `validar-ganho` com arestas para `encerramento`, `automati
 
 ## 6. Schema (resumo; só após a aprovação)
 `lead_won_checks` com `estado_hash` (Q1=C), `fn_ganho_estado_hash(crm_leads)` (sobre `NEW`), `fn_ganho_estado_hash_proposto`, `fn_lead_won_selar`, `fn_ganhar_com_dados` (`security definer`, só `service_role`), trigger de transição nas três portas (a porta do `INSERT` recusa sempre), tipo `won_requirements_missing` em `agent_inbox_items`, guarda da chave, função de
-semeadura; **o selo consumido não é apagado** (guarda `consumido_em`, porque a busca do §2.9 prova "ganho com selo" por ele); tripla de migration; as **duas** revogações de `EXECUTE` nas funções novas; teste de isolamento entre organizações para `lead_won_checks`.
+semeadura; **o selo consumido não é apagado na transição** (guarda `consumido_em`, porque a busca do §2.9 prova "ganho com selo" por ele) **e é expurgado depois**: função `fn_expurgar_selos_de_ganho` (`security definer`, só `service_role`, as duas revogações), chamada em lotes pelo cron **`app/api/v1/cron/data-retention`** já existente (diário, mesmo molde de `fn_expurgar_nonces_de_oauth`), apagando (a) o selo **consumido** há mais de **90 dias** (padrão; **piso de 30 dias dentro do corpo**, não em quem chama) e (b) o selo **nunca consumido** com mais de **1 dia** (a validade é de ~60 s). O prazo é knob em `lib/retencao/politica.ts` (`RETENCAO_SELO_GANHO_DIAS_PADRAO`/`_PISO`). A rodada que nada apagou **não audita**; a que apagou grava a contagem (guarda de `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`). **Consequência declarada:** passados os 90 dias, a busca do §2.9 responde `409 won_not_sealed` para aquele negócio, e vale o caminho humano do Q10; tripla de migration; as **duas** revogações de `EXECUTE` nas funções novas; teste de isolamento entre organizações para `lead_won_checks`.
