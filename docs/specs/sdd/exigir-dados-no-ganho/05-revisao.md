@@ -1,6 +1,6 @@
 # 05 — Revisão e aprovação
 
-**Estado:** `aprovada` (2026-12-08). Implementação em andamento, começando pelo G1.
+**Estado:** `aprovada` (2026-12-08); **revisão 2 do dono incorporada em 2026-12-09** (contrato com o `agents_law`, só documentação; ver abaixo). Implementação em andamento, começando pelo G1.
 
 ## Pedido (dono do produto, 2026-12-08), resumido
 Chave por organização que, ligada, exige no ganho os campos de faturamento do negócio e os dados do pagador; função pura única chamada por todo caminho; recusa
@@ -76,10 +76,43 @@ existe. Só valem hoje a empresa 1:1 por `contacts.company_id` (spec 171) e o en
 | 3 | O invariante do `auth.uid()` foi conferido em pg17; o piso é pg15 | Caso e2e pela rota real ("salvar e ganhar") num Supabase local pg15 | `03-testes.md` |
 | 4 | Citações "baseline linha N" | Trocadas por nome de policy, função ou trigger; as linhas citadas já estavam defasadas contra o `develop` (o apêndice do baseline cresce) | `02-design.md` |
 
+## Revisão 2 do dono (2026-12-09): o consumidor do webhook é o `agents_law` (Gringotts), que emite OS e boletos no Omie
+Três lacunas e um ajuste menor no **contrato**, achados na revisão da spec. Só documentação; **nenhum código e nenhuma migration**. O #291 (G1) **não** foi tocado: o que ele precisa absorver está em `04-tarefas.md`.
+
+| # | Pedido | Incorporado | Onde |
+|---|---|---|---|
+| 1 (bloqueante) | **Documento do pagador.** O webhook segue **sem CPF/CNPJ** (RF-15 mantido). Busca autenticada `GET /api/v1/leads/{id}/faturamento`, só com bearer server-to-server de escopo `faturamento:read`; devolve o pagador com o documento revelado pelo fluxo do P2; revelação auditada (`lead.faturamento_revealed`, ator = token, sem o valor); só para negócio ganho com selo válido; rate limit e `X-Request-Id`; isolamento entre 2 organizações; teste que reprova 11/14 dígitos em log/audit. Entra no G6 | RF-16, CA-13 e CA-13e; §2.9. **Dois achados de medição que a revisão não tinha:** (a) as rotas REST de usuário **só aceitam sessão**; o bearer `tok_...` só é consumido pelo MCP, pelas rotas de cron e pelas internas, então a rota exige um **caminho novo de autenticação por token em REST** (o CLAUDE.md promete "auth dual", a REST cumpre só a metade cookie); (b) a revelação do P2 é de **pessoa** (`manager`+ com motivo escrito), então para máquina quem autoriza é o escopo do token, com motivo fixo, e a rota do P2 **não** é reaproveitada. "Selo válido" no tempo da busca só se prova se o **selo consumido não for apagado** (`consumido_em`), ajuste no G3 | `01` RF-16/CA-13, `02` §2.9 e §6, `03`, `04` |
+| 2 | **Serviço por id.** O `id` no catálogo é a chave de integração (Cone Sul: código do Omie, ex.: `SRV00022`; demais organizações: texto livre do admin, único). `faturamento_servico` guarda o id; o webhook leva `faturamento.servico_id`, nunca o nome; renomear o serviço não muda o id | RF-17, CA-14; §2.3 e §2.8. O id não é editável depois de criado (mudar o id é criar outro serviço) | `01`, `02`, `03` |
+| 3 | **Serviços por empresa.** `settings.faturamento.catalogo = { empresas: [{ id, nome, formas, servicos: [{ id, nome }] }] }`; a tela filtra serviços pela empresa; `validar-ganho` recusa serviço que não pertence à empresa (`servico_fora_da_empresa`). Afeta G1/G2 | RF-18, CA-15; §2.3. **Decisão minha, a confirmar:** ids únicos em **todo** o catálogo (um serviço pertence a uma só empresa), para `empresa_emissora_id` + `servico_id` não ficarem ambíguos. O G1 já está implementado com o catálogo **plano**; precisa absorver (`04-tarefas.md`) | `01`, `02`, `03`, `04` |
+| 4 (menor) | **Parcelas estruturadas** no webhook: `faturamento.parcelas = [{ vencimento: "AAAA-MM-DD", valor_cents: int, forma: "PIX"\|"BOLETO" }]`, parseadas pelo servidor; o texto fica só na tela | RF-15 ajustado, CA-16; §2.8. O `Parcela` do G1 já tem `data` ISO e `centavos`: só se renomeia na saída | `01`, `02`, `03` |
+
+**Respostas do dono (2026-12-09), incorporadas:**
+| # | Resposta | Onde |
+|---|---|---|
+| NV-9 | **Fechado.** O `lead.won` sai pelo envelope do `call_webhook`: trigger `fn_emit_event_on_lead_change` → `fn_log_event` → `event_log` → `lib/automation/engine.ts` → ação `call_webhook`. Conferido no código: o `data` real **não** leva `event_id` nem `faturamento` (o G6 os acrescenta), leva `lead_id` e `value_cents` no topo (o exemplo foi corrigido), e **não** leva `pipeline`/`stage` (hidratados, não projetados) | `02` §2.8; `04` G6 |
+| Q10 | **Aceito.** O ganho sem selo não passa pela busca; o caminho é humano: um `manager`+ revela o documento pelo P2, com motivo escrito | `02` §2.9; `01` RF-16 |
+| Q11 | **Confirmado:** id único em todo o catálogo da organização. Porquê: afrouxar para "único por empresa" depois é seguro; apertar exigiria deduplicar dados de clientes | `02` §2.3 |
+| Selo consumido | Expurgado pelo cron `data-retention` (função nova, prazo padrão 90 dias, piso 30 no corpo). **O selo nunca consumido: 7 dias** (padrão; knob; piso de 1 dia no corpo), ajustado em 2026-12-09 do 1 dia inicial, para dar folga a uma queda do consumidor ou a uma regra de `call_webhook` desligada num fim de semana | `02` §6; `04` G3 |
+| Bearer em REST | A §2.9 passa a exigir o que a doutrina manda: `Authorization` (nunca query), hash SHA-256, escopo do enum fechado, audit de cada consulta, rate limit com `X-RateLimit-*` e `Retry-After` | `02` §2.9; `03` CA-13b |
+| Q12 | **G1b, em PR separado depois do merge do #291.** O #291 (já aprovado) não recebe commit novo; o catálogo aninhado, a falta `servico_fora_da_empresa` e o teste do id do serviço entram no G1b | `04` |
+| G6 | O guia de ativação do contrato diz que (a) é preciso criar a regra `lead.won` → `call_webhook` e (b) a deduplicação é pelo `X-Deskcomm-Event-Id`, nunca pelo `occurred_at` | `02` §2.8; `04` G6; `03` CA-12 |
+
+**Contrato previsto com payload de exemplo completo e fictício:** `02-design.md` §2.8 (o arquivo `docs/integrations/webhook-ganho-agents-law.md` nasce no G6).
+
+**Para depois (fora de escopo):** importar o catálogo de serviços de uma fonte externa (`listar_servicos` do `agents_law`). Registrado em `01-requisitos.md` e `04-tarefas.md`.
+
+**Perguntas novas ao dono (não inventei resposta):**
+| # | Pergunta | Recomendação | Bloqueia |
+|---|---|---|---|
+| **Q10** (**aceito em 2026-12-09**, ver acima) | A busca do RF-16 responde **só** para negócio ganho **com selo**. Negócio ganho **antes** de a chave ligar (legado, RF-14) ou com a chave **desligada** não tem selo, logo o `agents_law` **não consegue** o documento dele. Aceita (faturamento só do que passou pela regra) ou o legado também deve ser faturável? | Aceitar: é a leitura literal do pedido e o legado é "não revalidado" por decisão | G6 |
+| **Q11** (**confirmado em 2026-12-09**) | O `id` de serviço é único em **todo** o catálogo da organização, ou só dentro da empresa? | Em todo o catálogo | G2 |
+| **Q12** (**decidido em 2026-12-09: G1b**) | O G1 (#291), já aprovado, absorve o catálogo aninhado e a falta nova num **commit adicional** (nova aprovação) ou num **PR "G1b"** depois do merge? | G1b, para não invalidar a aprovação | G1 |
+
 ## NÃO VERIFICADO
 NV-1 se `required` é cobrado fora da tela · NV-2 **resolvido** (`crm_companies` está no `baseline.sql`) · NV-3 **resolvido** (ninguém lê `settings.billing`; a chave vai para `settings.faturamento`) · NV-4 se automação e webhook de entrada hoje
 engolem a recusa · NV-5 busca de CEP existente no repo · NV-6 **resolvido** (empresa: `fn_role_at_least(...,'agent')` da `crm_companies_update`; contato: `fn_can_view_contact` da `tenant_isolation_contacts_update`, papel mínimo da rota) · NV-7 se algum gatilho de automação "entrou na etapa X" dispararia na etapa aberta intermediária da criação de negócio já ganho · NV-8 `set_config` local de `auth.uid()` dentro da função `definer`: roda só **depois** da conferência de identidade, sempre `is_local = true`, e a atribuição da mudança ao `p_actor` pelos gatilhos é o **comportamento desejado** (auditoria); falta só a prova (invariante do G5, `03-testes.md`); alternativa descartada: reescrever os predicados com o ator por parâmetro, que duplica a regra de acesso · o que o #265 (gatilhos de ganho/perda) já faz no ganho
 (a spec não o leu: **ler antes do G3** para não duplicar o evento `lead.won`).
+**Acrescentados na revisão 2 (2026-12-09):** NV-9 **fechado** (o `lead.won` sai pelo `call_webhook`; diferenças no `02` §2.8) · NV-10 **medido**: token criado por `POST /api/v1/settings/api-tokens`, `scopes` é texto livre sem lista fechada; o G6 fecha o enum · NV-11 se o `department_scope` do token deve limitar a busca do RF-16 (ler `lib/mcp/alcance-do-token.ts`)
 
 ## Aprovação
 - [x] Perguntas Q1 a Q9 respondidas (2026-12-08)
