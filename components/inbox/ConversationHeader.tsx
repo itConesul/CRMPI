@@ -10,7 +10,12 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useExpedienteBarra } from "@/hooks/expediente/useExpediente";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useReleaseConversation } from "@/hooks/inbox/useReleaseConversation";
-import { useCloseConversation, useReopenConversation } from "@/hooks/inbox/useCloseConversation";
+import {
+  useArchiveConversation,
+  useCloseConversation,
+  useReopenConversation,
+} from "@/hooks/inbox/useCloseConversation";
+import { roleAtLeast } from "@/lib/auth/types";
 import { useResumeAiAttendance } from "@/hooks/inbox/useResumeAiAttendance";
 import { usePauseAiAttendance } from "@/hooks/inbox/usePauseAiAttendance";
 import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
@@ -60,6 +65,7 @@ export function ConversationHeader({ conversation }: Props) {
   const release = useReleaseConversation();
   const close = useCloseConversation();
   const reopen = useReopenConversation();
+  const archive = useArchiveConversation();
   // PRD-01 (#67): fora do expediente o `agent` LÊ, mas as ações abaixo são recusadas pelo servidor
   // (403 OUT_OF_WORK_HOURS). Ficam desabilitadas com o motivo à vista, em vez de falhar depois do clique.
   const { barrado: foraDoExpediente } = useExpedienteBarra();
@@ -102,6 +108,8 @@ export function ConversationHeader({ conversation }: Props) {
   });
 
   const encerrada = status === "closed" || status === "archived" || status === "resolved";
+  // Arquivar é só para o que já acabou, e de `agent` para cima (o mesmo corte do PATCH).
+  const podeArquivar = (status === "closed" || status === "resolved") && roleAtLeast(activeOrg?.role, "agent");
   /**
    * A VOLTA aparece sempre que há algo a devolver — inclusive em conversa
    * ENCERRADA. Antes ela era condicionada a `status !== "closed"`, e o resultado
@@ -334,13 +342,22 @@ export function ConversationHeader({ conversation }: Props) {
               }
             }}
           >
-            {t("Fechar")}
+            {t("Finalizar atendimento")}
           </Button>
         )}
         {encerrada && <Button size="sm" variant="outline" disabled={reopen.isPending || foraDoExpediente}
           title={motivoExpediente}
           onClick={() => reopen.mutate({ conversation_id: conversation.id, expected_revision: conversation.service_revision })}>
           {t("Reabrir")}
+        </Button>}
+        {podeArquivar && <Button size="sm" variant="outline" disabled={archive.isPending || foraDoExpediente}
+          title={motivoExpediente}
+          onClick={() => {
+            if (confirm(t("Arquivar esta conversa?"))) {
+              archive.mutate({ conversation_id: conversation.id, expected_revision: conversation.service_revision });
+            }
+          }}>
+          {t("Arquivar")}
         </Button>}
         {/* `xl:hidden` porque a partir de 1280px o painel lateral de CRM entra
             na tela — e ele já tem um "Ver contato", para o MESMO contato, a um

@@ -47,6 +47,18 @@ describe("POST /api/v1/pipelines", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
+  it("RLS recusa o insert (gerente com o acesso por unidade ligado, Q-7) → 403, não 500", async () => {
+    authOk();
+    makeDb({
+      pipelines: umFunil(),
+      writeError: (_n, table) =>
+        table === "crm_pipelines" ? { code: "42501", message: "new row violates row-level security policy" } : null,
+    });
+    const { POST } = await import("./route");
+    const res = await POST(reqPost({ name: "Clínica" }));
+    expect(res.status).toBe(403);
+  });
+
   it("nome já usado → 422 com a mensagem da regra, e NENHUMA escrita", async () => {
     authOk();
     const db = makeDb({ pipelines: umFunil() });

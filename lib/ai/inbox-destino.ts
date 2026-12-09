@@ -60,6 +60,7 @@ export const POLITICAS_DE_AVISO = {
   conhecimento_nao_indexado: { refs: ["ai_knowledge_source"], orientacao: "Peça ao gestor para conferir o material e o motivo da falha na base de conhecimento." },
   company_data_review: { refs: ["company"], orientacao: "Peça ao gestor para conferir se o nome, o telefone, o e-mail, o endereço, as inscrições e as observações da empresa são da pessoa anonimizada." },
   access_removed_with_cards: { refs: ["pipeline"], orientacao: "Reatribua os negócios abertos desse atendente no funil ou devolva o acesso a ele." },
+  handoff_without_owner: { refs: ["pipeline"], orientacao: "Atribua um responsável com acesso ao funil de destino, ou libere o acesso à pessoa." },
   other: { refs: ["lead", "channel_session", "appointment", "ai_agent"], orientacao: "Confira a situação descrita neste aviso com a pessoa responsável." },
 } satisfies Record<InboxKind, Politica>;
 

@@ -30,7 +30,8 @@ describe("tabToFilter — o que cada aba significa", () => {
   });
 
   it("Fechadas continua mostrando as fechadas — senão não sobra onde vê-las", () => {
-    expect(tabToFilter("closed")).toEqual({ status: "closed" });
+    // #72 (RF-02): a aba virou "Finalizadas" e soma `resolved`.
+    expect(tabToFilter("closed")).toEqual({ status: ["closed", "resolved"] });
   });
 
   it("a Fila pergunta QUEM MANDA, não o status — e o valor mudou por medição", () => {

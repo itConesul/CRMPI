@@ -36,6 +36,10 @@ let falhaNosSetores = false;
 let falhaNosPapeis = false;
 let semChave = false;
 let falhaNaAtribuicao = false;
+let unidadeLigada = false;
+let unidadesDoDestino: string[] = [];
+const UNIDADE_A = "cccccccc-0000-4000-8000-000000000001";
+const UNIDADE_B = "dddddddd-0000-4000-8000-000000000002";
 
 const ORDEM = ["viewer", "agent", "manager", "admin"];
 
@@ -80,13 +84,15 @@ function clienteFalso(cliente: "sessao" | "admin") {
         }
         if (tabela === "organizations") {
           if (falhaNoContexto) return { data: null, error: { message: "falhou" } };
-          return { data: { settings: { department_isolation: { enabled: setorLigado } } }, error: null };
+          return { data: { settings: { department_isolation: { enabled: setorLigado }, unit_access: { enabled: unidadeLigada } } }, error: null };
         }
         if (tabela === "user_organizations") {
           if (falhaNosPapeis) return { data: null, error: { message: "falhou" } };
           if (unica) return { data: papelDoDestino ? { role: papelDoDestino } : null, error: null };
           return { data: papelDoDestino ? [{ user_id: DESTINO, role: papelDoDestino }] : [], error: null };
         }
+        if (tabela === "manager_units") return { data: unidadesDoDestino.map((u) => ({ user_id: DESTINO, unit_id: u })), error: null };
+        if (tabela === "departments") return { data: [{ id: SETOR_A, unit_id: UNIDADE_A }], error: null };
         if (tabela === "department_members") {
           if (falhaNosSetores) return { data: null, error: { message: "falhou" } };
           return { data: setoresDoDestino.map((d) => ({ user_id: DESTINO, department_id: d })), error: null };
@@ -144,6 +150,8 @@ beforeEach(() => {
   falhaNosPapeis = false;
   semChave = false;
   falhaNaAtribuicao = false;
+  unidadeLigada = false;
+  unidadesDoDestino = [];
 });
 
 describe("agent, interruptor ligado, conversa COM setor", () => {
@@ -349,5 +357,40 @@ describe("o que já era regra antes e não pode regredir", () => {
     suporteBloqueia = true;
     expect((await POST(transferir(), ctx())).status).toBe(403);
     expect(atribuiu()).toBe(false);
+  });
+});
+
+describe("acesso por unidade ligado: destino gerente sem alcance da unidade da conversa (spec 263)", () => {
+  it("gerente de OUTRA unidade: recusa 422 e NÃO atribui (a conversa sumiria para ele)", async () => {
+    papel = "manager";
+    papelDoDestino = "manager";
+    unidadeLigada = true;
+    unidadesDoDestino = [UNIDADE_B];
+    const { POST } = await import("./route");
+    const r = await POST(transferir(), ctx());
+    expect(r.status).toBe(422);
+    expect(atribuiu()).toBe(false);
+  });
+
+  it("gerente da MESMA unidade: transfere", async () => {
+    papel = "manager";
+    papelDoDestino = "manager";
+    unidadeLigada = true;
+    unidadesDoDestino = [UNIDADE_A];
+    const { POST } = await import("./route");
+    const r = await POST(transferir(), ctx());
+    expect(r.status).toBe(200);
+    expect(atribuiu()).toBe(true);
+  });
+
+  it("com o interruptor DESLIGADO o gerente recebe de qualquer unidade, como antes", async () => {
+    papel = "manager";
+    papelDoDestino = "manager";
+    unidadeLigada = false;
+    unidadesDoDestino = [UNIDADE_B];
+    const { POST } = await import("./route");
+    const r = await POST(transferir(), ctx());
+    expect(r.status).toBe(200);
+    expect(atribuiu()).toBe(true);
   });
 });

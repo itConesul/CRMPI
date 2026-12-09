@@ -118,8 +118,8 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   let regra: RegraEfetiva;
   try {
     const supabase = await createClient();
-    const ator = await carregarAtor(supabase, { organizationId: org.orgId, userId: user.id, papel: org.role });
     const ctx = await carregarContexto(supabase, org.orgId);
+    const ator = await carregarAtor(supabase, { organizationId: org.orgId, userId: user.id, papel: org.role, contexto: ctx });
     regra = regraEfetiva(ator, ctx, "conversa");
   } catch (error) {
     createLogger().error("reply: a visibilidade não carregou", { err: error instanceof Error ? error.message : String(error) });

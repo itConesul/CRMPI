@@ -162,7 +162,7 @@ test.describe("expediente na tela do atendente", () => {
     await expect(assumir).toBeDisabled();
     await expect(assumir).toHaveAttribute("title", /fora do expediente/i);
     await expect(page.getByRole("button", { name: /^transferir$/i })).toBeDisabled();
-    await expect(page.getByRole("button", { name: /^fechar$/i })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /^finalizar atendimento$/i })).toBeDisabled();
     await expect(page.getByRole("button", { name: /lembrar/i })).toBeDisabled();
 
     // ESCRITA: o campo de resposta sai, e o motivo entra no lugar.

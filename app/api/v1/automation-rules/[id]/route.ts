@@ -1,3 +1,4 @@
+import { validarPassagens } from "@/lib/automation/handoff-regras";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH  /api/v1/automation-rules/[id] — atualiza campos (inclui is_active — switch da UI).
@@ -50,12 +51,23 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const supabase = await createClient();
   const { data: existing, error: fetchErr } = await supabase
     .from("automation_rules")
-    .select("id")
+    .select("id, trigger_event, actions")
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
   if (!existing) return fail("not_found", t("Regra não encontrada."), 404, { requestId });
+
+  // Passagem entre funis (spec 263, PR7): vale para o estado FINAL da regra (o que vem no pedido, senão o que já está gravado).
+  if (parsed.data.actions !== undefined || parsed.data.trigger_event !== undefined) {
+    const efetivas = (parsed.data.actions ?? (Array.isArray(existing.actions) ? existing.actions : [])) as Array<{ type: string; config?: unknown }>;
+    try {
+      const erro = await validarPassagens(supabase, activeOrg.orgId, id, parsed.data.trigger_event ?? existing.trigger_event, efetivas);
+      if (erro) return fail(erro.code, t(erro.message), erro.status, { requestId, ...(erro.details ? { details: erro.details } : {}) });
+    } catch (err) {
+      return fail("internal_error", (err as Error).message, 500, { requestId });
+    }
+  }
 
   // Secrets de call_webhook nunca ficam em claro no jsonb (migration 0041);
   // secret_enc existente (round-trip do editor) passa intacto.

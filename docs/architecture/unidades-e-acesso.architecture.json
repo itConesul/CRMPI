@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Unidades, setores e acesso por funil",
-    "subtitle": "Spec 263: a estrutura (PR1 a PR3) e o setor do número (PR2). Só GUARDA: nenhuma regra de visibilidade muda até o PR4b, atrás do interruptor de unidades. As peças de regra entram no mapa quando nascerem.",
+    "subtitle": "Spec 263: estrutura (PR1-PR3), setor e entrada do número (PR2, PR6), regra de visibilidade atrás do interruptor (PR4, PR5) e passagem do negócio ganho entre funis (PR7). Nada muda para ninguém até o assistente de ativação (PR8) ligar o interruptor.",
     "output": "unidades-e-acesso.html",
     "quality_profile": "standard"
   },
@@ -123,6 +123,126 @@
       "type": "service",
       "label": "api_audit_log",
       "sublabel": "department/pipeline/team/channel *_changed, antes e depois"
+    },
+    {
+      "id": "flag",
+      "lane": "dados",
+      "col": 1,
+      "type": "database",
+      "label": "organizations.settings.unit_access",
+      "sublabel": "interruptor: só o booleano true liga; ausente = desligado e tudo responde como antes"
+    },
+    {
+      "id": "fnpipe",
+      "lane": "dados",
+      "col": 2,
+      "type": "database",
+      "label": "fn_can_view_pipeline",
+      "sublabel": "gerente por unidade (dado antigo falha aberto); atendente e viewer por user_pipeline_access"
+    },
+    {
+      "id": "fnlead",
+      "lane": "dados",
+      "col": 3,
+      "type": "database",
+      "label": "fn_can_view_lead (3 args)",
+      "sublabel": "funil visível E a regra de hoje; a de 2 args fica até o PR4c"
+    },
+    {
+      "id": "fnconv",
+      "lane": "dados",
+      "col": 4,
+      "type": "database",
+      "label": "fn_can_view_conversation",
+      "sublabel": "ganha o degrau do gerente por unidade"
+    },
+    {
+      "id": "fncontact",
+      "lane": "dados",
+      "col": 5,
+      "type": "database",
+      "label": "fn_can_view_contact",
+      "sublabel": "vínculo visível por card ou conversa; órfão: gerente, admin e quem criou"
+    },
+    {
+      "id": "existe",
+      "lane": "dados",
+      "col": 5,
+      "type": "database",
+      "label": "fn_contact_exists_by_document",
+      "sublabel": "só exists, sem id nem nome"
+    },
+    {
+      "id": "espelho",
+      "lane": "servidor",
+      "col": 3,
+      "type": "service",
+      "label": "lib/visibilidade (espelho TS)",
+      "sublabel": "podeVerFunil, alcance carregado em lote, falha fechada; todo chamador passa o contexto"
+    },
+    {
+      "id": "nascimento",
+      "lane": "servidor",
+      "col": 4,
+      "type": "service",
+      "label": "funilDeEntrada",
+      "sublabel": "número → padrão da organização; entrada inválida cai no padrão e avisa"
+    },
+    {
+      "id": "handoffs",
+      "lane": "dados",
+      "col": 6,
+      "type": "database",
+      "label": "crm_lead_handoffs",
+      "sublabel": "vínculo A↔B e idempotência (regra, card de origem); escrita só service_role"
+    },
+    {
+      "id": "fnhandoff",
+      "lane": "dados",
+      "col": 7,
+      "type": "database",
+      "label": "fn_handoff_lead",
+      "sublabel": "transação única; cria o card em B mesmo com card aberto; corta a cadeia em 5 saltos"
+    },
+    {
+      "id": "acaohandoff",
+      "lane": "servidor",
+      "col": 5,
+      "type": "service",
+      "label": "ação handoff_to_pipeline",
+      "sublabel": "só no lead.won e só para o funil de origem declarado"
+    },
+    {
+      "id": "validacao",
+      "lane": "servidor",
+      "col": 2,
+      "type": "service",
+      "label": "validarPassagens",
+      "sublabel": "ao salvar a regra: gatilho ganho, alcance de quem configura, sem ciclo"
+    },
+    {
+      "id": "motor",
+      "lane": "servidor",
+      "col": 6,
+      "type": "service",
+      "label": "motor de automação",
+      "sublabel": "consome lead.won do event_log; disjuntor de rajada por negócio"
+    },
+    {
+      "id": "assistente",
+      "lane": "servidor",
+      "col": 2,
+      "type": "service",
+      "label": "Assistente de ativação",
+      "sublabel": "GET/PATCH /settings/unit-access e grant-all (admin); prévia em modo leitura; ligar exige o isolamento por setor"
+    },
+    {
+      "id": "previa",
+      "lane": "dados",
+      "col": 2,
+      "type": "database",
+      "label": "fn_unit_access_preview / grant_all",
+      "sublabel": "só service_role; conta o que mudaria; concede todos os funis aos atendentes atuais (idempotente)"
     }
   ],
   "edges": [
@@ -233,6 +353,180 @@
       "from": "depts",
       "to": "units",
       "label": "unit_id"
+    },
+    {
+      "id": "e19",
+      "from": "flag",
+      "to": "fnpipe",
+      "label": "lê o interruptor"
+    },
+    {
+      "id": "e20",
+      "from": "flag",
+      "to": "fncontact",
+      "label": "lê o interruptor"
+    },
+    {
+      "id": "e21",
+      "from": "flag",
+      "to": "fnconv",
+      "label": "lê o interruptor"
+    },
+    {
+      "id": "e22",
+      "from": "fnpipe",
+      "to": "acesso",
+      "label": "user_pipeline_access"
+    },
+    {
+      "id": "e23",
+      "from": "fnpipe",
+      "to": "gerente",
+      "label": "manager_units"
+    },
+    {
+      "id": "e24",
+      "from": "fnpipe",
+      "to": "pipes",
+      "label": "department_id → unit_id"
+    },
+    {
+      "id": "e25",
+      "from": "fnlead",
+      "to": "fnpipe",
+      "label": "funil visível"
+    },
+    {
+      "id": "e26",
+      "from": "fnconv",
+      "to": "depts",
+      "label": "unit_id do departamento"
+    },
+    {
+      "id": "e27",
+      "from": "fnconv",
+      "to": "gerente",
+      "label": "manager_units"
+    },
+    {
+      "id": "e28",
+      "from": "fncontact",
+      "to": "fnlead",
+      "label": "card visível"
+    },
+    {
+      "id": "e29",
+      "from": "fncontact",
+      "to": "fnconv",
+      "label": "conversa visível"
+    },
+    {
+      "id": "e30",
+      "from": "existe",
+      "to": "fncontact",
+      "label": "porta do 'já existe'"
+    },
+    {
+      "id": "e31",
+      "from": "espelho",
+      "to": "fnpipe",
+      "label": "mesma regra, em TS (invariante prova que concordam)"
+    },
+    {
+      "id": "e32",
+      "from": "espelho",
+      "to": "gerente",
+      "label": "carrega o alcance em lote"
+    },
+    {
+      "id": "e33",
+      "from": "nascimento",
+      "to": "canal",
+      "label": "entry_pipeline_id / entry_stage_id"
+    },
+    {
+      "id": "e34",
+      "from": "nascimento",
+      "to": "pipes",
+      "label": "funil de entrada do número"
+    },
+    {
+      "id": "e35",
+      "from": "acaohandoff",
+      "to": "fnhandoff",
+      "label": "RPC"
+    },
+    {
+      "id": "e36",
+      "from": "fnhandoff",
+      "to": "handoffs",
+      "label": "grava o vínculo"
+    },
+    {
+      "id": "e37",
+      "from": "fnhandoff",
+      "to": "pipes",
+      "label": "card novo no funil de destino"
+    },
+    {
+      "id": "e38",
+      "from": "motor",
+      "to": "acaohandoff",
+      "label": "executa a ação"
+    },
+    {
+      "id": "e39",
+      "from": "validacao",
+      "to": "motor",
+      "label": "regra que o motor vai rodar"
+    },
+    {
+      "id": "e40",
+      "from": "validacao",
+      "to": "pipes",
+      "label": "confere o alcance de quem configura"
+    },
+    {
+      "id": "e41",
+      "from": "handoffs",
+      "to": "fnlead",
+      "label": "leitura por quem vê origem ou destino"
+    },
+    {
+      "id": "e42",
+      "from": "acaohandoff",
+      "to": "audit",
+      "label": "registra o resultado da regra"
+    },
+    {
+      "id": "e43",
+      "from": "admin",
+      "to": "assistente",
+      "label": "liga e desliga pela tela de Atendimento"
+    },
+    {
+      "id": "e44",
+      "from": "assistente",
+      "to": "flag",
+      "label": "grava settings.unit_access.enabled"
+    },
+    {
+      "id": "e45",
+      "from": "assistente",
+      "to": "previa",
+      "label": "RPC"
+    },
+    {
+      "id": "e46",
+      "from": "previa",
+      "to": "acesso",
+      "label": "concede / conta user_pipeline_access"
+    },
+    {
+      "id": "e47",
+      "from": "assistente",
+      "to": "audit",
+      "label": "unit_access.changed e unit_access.grant_all"
     }
   ],
   "cards": []

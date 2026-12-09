@@ -14,6 +14,7 @@ vi.mock("@/hooks/inbox/useClaimConversation", () => ({ useClaimConversation: mut
 vi.mock("@/hooks/inbox/useCloseConversation", () => ({
   useCloseConversation: mutacao,
   useReopenConversation: mutacao,
+  useArchiveConversation: mutacao,
 }));
 vi.mock("@/hooks/inbox/useReleaseConversation", () => ({ useReleaseConversation: mutacao }));
 vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({ useResumeAiAttendance: mutacao }));

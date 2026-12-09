@@ -49,6 +49,12 @@ const PARES: Array<{
   simbolo: string;
 }> = [
   {
+    tabela: "scheduled_messages",
+    coluna: "status",
+    arquivo: "lib/messaging/agendada-status.ts",
+    simbolo: "ScheduledMessageStatus",
+  },
+  {
     tabela: "crm_lead_activities",
     coluna: "actor_kind",
     // lib/leads/activity-emitter.ts → ActivityActorKind

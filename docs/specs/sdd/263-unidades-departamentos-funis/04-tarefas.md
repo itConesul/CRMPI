@@ -64,45 +64,70 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 ### PR4a/b/c — Regra de visibilidade
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 4.1 | **Inventário** (como `06-inventario-t0.md` da T3.6): toda tabela com `contact_id`/`lead_id`/`conversation_id`, toda rota com client admin, todo canal Realtime, toda fonte de notificação | RNF-1 | [ ] |
-| 4.2 | `lib/visibilidade`: `AtorDeVisibilidade` ganha funis e unidades; `podeVerFunil/Lead/Contato`; testes de tabela papel × objeto da §4 | RF-3 a RF-7 | [ ] |
+| 4.1 | **Inventário** (como `06-inventario-t0.md` da T3.6): toda tabela com `contact_id`/`lead_id`/`conversation_id`, toda rota com client admin, todo canal Realtime, toda fonte de notificação | RNF-1 | [x] (PR4a: `06-inventario-4a.md`; 61 pontos medidos) |
+| 4.2 | `lib/visibilidade`: `AtorDeVisibilidade` ganha funis e unidades; `podeVerFunil/Lead/Contato`; testes de tabela papel × objeto da §4 | RF-3 a RF-7 | [x] (PR4a: `regra.ts`/`carregar.ts`, `podeVerFunil`; `podeVerContato` fica no PR5) |
 | 4.3 | Aplicar nas rotas e ferramentas MCP do inventário; varredura de AST reprova rota sem ator | RNF-1 | [ ] |
-| 4.4 | Migration (PR4b): funções da §3.2, políticas da §3.3, interruptor; `revoke` das duas origens | RF-3 a RF-6, RF-14 | [ ] |
-| 4.5 | Invariantes `duas-unidades-nao-se-veem` e `acesso-por-funil` (com ramo negativo) | CA-1, CA-2, CA-3 | [ ] |
-| 4.6 | `unit-access-desligado-igual-a-hoje`: varredura de combinações; baseline install e update sobre banco antigo | CA-10 | [ ] |
+| 4.4 | Migration (PR4b): funções da §3.2, políticas da §3.3, interruptor; `revoke` das duas origens | RF-3 a RF-6, RF-14 | [x] (PR4b: migration 0262) |
+| 4.5 | Invariantes `duas-unidades-nao-se-veem` e `acesso-por-funil` (com ramo negativo) | CA-1, CA-2, CA-3 | [x] (PR4b: `visibilidade-por-unidade.test.ts` cobre CA-1/2/3, Q-2/3/4/5/8) |
+| 4.6 | `unit-access-desligado-igual-a-hoje`: varredura de combinações; baseline install e update sobre banco antigo | CA-10 | [x] (PR4b: bloco "DESLIGADO" do mesmo arquivo e a suíte existente sem edição) |
 | 4.7 | Medição de desempenho; resultado em `03-testes.md` | RNF-2 | [ ] |
 | 4.8 | (PR4c) descartar a sobrecarga antiga | RNF-3 | [ ] |
 
 ### PR5 — Contatos
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 5.1 | Verificar `contacts.created_by_*` (para Q-6) e índices existentes | Q-6 | [ ] |
-| 5.2 | Migration: `fn_can_view_contact`, `fn_contact_exists_by_document`, políticas de `contacts` e filhos, índices | RF-7, RF-8 | [ ] |
-| 5.3 | Handler de contato: filtro por ator; tradução do `23505` para `409 contact_exists_out_of_scope`; MCP | RF-8 | [ ] |
-| 5.4 | Invariante e teste de contrato do CA-4 e CA-5 | CA-4, CA-5 | [ ] |
+| 5.1 | Verificar `contacts.created_by_*` (para Q-6) e índices existentes | Q-6 | [x] (PR5: `contacts.created_by_user_id` já existe; `idx_crm_leads_org_contact` já existia, faltava `idx_conversations_org_contact`) |
+| 5.2 | Migration: `fn_can_view_contact`, `fn_contact_exists_by_document`, políticas de `contacts` e filhos, índices | RF-7, RF-8 | [x] (PR5: migration 0263 para `contacts`; os filhos por `contact_id` seguem as políticas de card e conversa que já têm. Tabelas filhas com política só por organização ficam no inventário) |
+| 5.3 | Handler de contato: filtro por ator; tradução do `23505` para `409 contact_exists_out_of_scope`; MCP | RF-8 | [x] REST (PR5: 409 no cadastro e na busca por CPF). **MCP pendente**: a busca de contato do token não passa pela RLS |
+| 5.4 | Invariante e teste de contrato do CA-4 e CA-5 | CA-4, CA-5 | [x] (PR5: `contato-por-alcance.test.ts` e `contatos-cpf-fora-do-alcance.test.ts`) |
 
 ### PR6 — Entrada do número e do agente
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 6.1 | Migration: colunas e FKs compostas; teste que a FK recusa funil de outro departamento | RF-10 | [ ] |
-| 6.2 | `nascimento-do-lead`: resolução número → `is_default` → aviso; teste do CA-7 | RF-10, RF-11 | [ ] |
-| 6.3 | 409 ao arquivar funil de entrada; aviso `entry_funnel_invalid` | RF-17 | [ ] |
-| 6.4 | Tela de canais (funil e etapa de entrada) e aviso na publicação do agente | RF-16 | [ ] |
+| 6.1 | Migration: colunas e FKs compostas; teste que a FK recusa funil de outro departamento | RF-10 | [x] (PR6: migration 0264 + `entrada-do-numero.test.ts`) |
+| 6.2 | `nascimento-do-lead`: resolução número → `is_default` → aviso; teste do CA-7 | RF-10, RF-11 | [x] (PR6: `funilDeEntrada` com a entrada do número; `funil-de-entrada.test.ts`) |
+| 6.3 | 409 ao arquivar funil de entrada; aviso `entry_funnel_invalid` | RF-17 | [x] 409 `pipeline_is_entry_of_channel` (PR6). **Pendente**: o item `entry_funnel_invalid` na Central (hoje só `logger.warn` e o lead cai no padrão) |
+| 6.4 | Tela de canais (funil e etapa de entrada) e aviso na publicação do agente | RF-16 | [x] seletor de funil na tela de Conexões (PR6; a etapa é a primeira aberta, escolha de etapa só pela API). **Pendente**: aviso na publicação do agente |
 
 ### PR7 — Passagem A→B
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 7.1 | Migration: `crm_lead_handoffs`, `fn_handoff_lead` (transação única), `revoke` | RF-12 | [ ] |
-| 7.2 | Ação `handoff_to_pipeline` + testes de idempotência e de `skip/link/create` | RF-12, RF-13 | [ ] |
-| 7.3 | Validação de ciclo ao salvar; corte de 5 saltos | RF-13 | [ ] |
-| 7.4 | Autorização de quem configura (alcance de A e B) | RNF-1 | [ ] |
-| 7.5 | Assistente na tela de regras; atividades; aviso `handoff_failed` | RF-16, RF-17 | [ ] |
+| 7.1 | Migration: `crm_lead_handoffs`, `fn_handoff_lead` (transação única), `revoke` | RF-12 | [x] (PR7: migration 0265, `passagem-entre-funis.test.ts`) |
+| 7.2 | Ação `handoff_to_pipeline` + testes de idempotência e de `skip/link/create` | RF-12, RF-13 | [x] (PR7: ação `handoff_to_pipeline`; Q-11a: sempre cria, sem `skip`; dono `none/same/fixed`) |
+| 7.3 | Validação de ciclo ao salvar; corte de 5 saltos | RF-13 | [x] (PR7: `handoff-ciclo.ts` e `validarPassagens` ao salvar; corte de 5 saltos no banco) |
+| 7.4 | Autorização de quem configura (alcance de A e B) | RNF-1 | [x] (PR7: quem configura precisa ver os dois funis, sob a RLS) |
+| 7.5 | Assistente na tela de regras; atividades; aviso `handoff_failed` | RF-16, RF-17 | [x] parcial (PR7: formulário na tela de regras e atividade nos dois cards). **Pendente**: aviso `handoff_failed` na Central (hoje o motivo vai ao registro da regra, aba Atividade) |
 
 ### PR8 — Assistente de ativação
 | # | Tarefa | Cobre | Feito |
 |---|---|---|---|
-| 8.1 | Pré-visualização em modo sombra (aplica a regra nova sem ligar) | RF-14 | [ ] |
-| 8.2 | Atalho explícito "liberar todos os funis atuais aos atendentes atuais" | RF-15 | [ ] |
-| 8.3 | `PATCH /organization/unit-access` (exige `department_isolation`), audit | RF-14 | [ ] |
-| 8.4 | Avisos `access_removed_with_cards`, `pipeline_moved_department` | RF-17 | [ ] |
-| 8.5 | Mapa vivo, jornada J23, specs e2e, runbook; `pnpm test:shell` | todos | [ ] |
+| 8.1 | Pré-visualização em modo sombra (aplica a regra nova sem ligar) | RF-14 | [x] (PR8: `fn_unit_access_preview` conta em modo leitura o que mudaria. Desvio: contagens por grupo, não uma simulação linha a linha da regra por pessoa) |
+| 8.2 | Atalho explícito "liberar todos os funis atuais aos atendentes atuais" | RF-15 | [x] (PR8: `fn_unit_access_grant_all` + botão explícito) |
+| 8.3 | `PATCH /organization/unit-access` (exige `department_isolation`), audit | RF-14 | [x] (PR8: `GET/PATCH /api/v1/settings/unit-access`, no padrão de `settings/department-isolation`; exige o isolamento por departamento **e as pendências de segurança fechadas** (409 `unit_access_blocked_by_pending_security`); audit `unit_access.changed`) |
+| 8.4 | Avisos `access_removed_with_cards`, `pipeline_moved_department` | RF-17 | [x] parcial. **Feito:** `access_removed_with_cards` (um aviso por funil em que a pessoa tinha negócios abertos, com a contagem, só para gerente e admin; emitido dentro de `fn_substituir_vinculos_acesso`; prova em `tests/invariants/acesso-removido-avisa-gerente.test.ts`). **NÃO FEITO:** `pipeline_moved_department` (CA-11 pendente) |
+| 8.5 | Mapa vivo, jornada J23, specs e2e, runbook; `pnpm test:shell` | todos | [x] parcial (PR8: mapa vivo, J23 no mapa de jornadas, e2e `acesso-por-unidade-assistente`, runbook). `pnpm test:shell` não se aplica (sem mudança de kit) |
+
+## ⚠️ O interruptor `unit_access` NÃO pode ser ligado em produção até estas pendências fecharem
+O assistente do PR8 existe e a regra funciona nas telas e na API de sessão, mas as pendências abaixo ficam abertas. Com a chave desligada
+(o padrão) **nada muda** (provado por `visibilidade-chave-desligada-igual-a-antes.test.ts`).
+
+**ONDE A TRAVA MORA (#276).** Estas pendências de segurança não são só prosa: a lista vive em `lib/visibilidade/pendencias-ativacao.ts`
+(`PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO`), e o `PATCH /api/v1/settings/unit-access` com `enabled=true` responde 409
+`unit_access_blocked_by_pending_security` (com `details.pending`) enquanto ela não estiver vazia, antes mesmo de olhar o isolamento
+por departamento. O `GET` devolve a lista em `pending_security` e o assistente mostra o motivo com o botão desabilitado. Desligar
+continua sempre permitido. **Fechar uma pendência exige tirá-la da constante**, no mesmo PR que a fecha, e riscá-la aqui; um teste
+(`pendencias-ativacao.test.ts`) confere que cada item da constante ainda existe neste bloco. Esvaziada a constante, a trava se desfaz.
+O item 5 ficou fora da constante porque está inteiro como feito (#272 e #274).
+
+**De SEGURANÇA (visibilidade) — bloqueiam ligar:**
+1. Token de API/MCP não conhece funil (Q-9), e a busca de contato por token não aplica a regra (5.3).
+2. Os 61 pontos da varredura de AST de card, funil e etapa (4.3, `06-inventario-4a.md`), classificados um a um; relatórios e conversões com client administrativo.
+3. Tabelas filhas de contato com política só por organização (lgpd_requests, orders, webhook_lead_captures e semelhantes): legíveis por quem não vê o contato.
+4. PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.
+5. As correções de RLS pedidas na revisão: ~~gerente cria funil~~ (corrigido no #272: a policy de SELECT lê o departamento da própria linha) e atendente cadastra contato com o interruptor ligado (`insert … returning`, #274), e o gerente editar funis (Q-7): **feito no #272**, com a chave ligada só o `admin` escreve em `crm_pipelines`; o gerente lê (`funil-criar-com-interruptor-ligado.test.ts`).
+
+**De ACABAMENTO — não bloqueiam a segurança, mas a experiência:**
+6. Avisos na Central: `pipeline_moved_department` (8.4, e com ele o CA-11; `access_removed_with_cards` já está feito), `entry_funnel_invalid` (6.3) e `handoff_failed` (7.5).
+7. A lista de contatos explicar o 409 `cpf_in_use` na tela.
+8. Medição de desempenho com 200 mil contatos (4.7).
+9. ~~O rodízio de atendimento ignora o departamento do número (apontado na revisão do #268): conversa pode ser atribuída a quem não é do setor.~~ **Resolvido no #272** (commit `74b8416ba`): número com departamento só distribui a membros do setor.

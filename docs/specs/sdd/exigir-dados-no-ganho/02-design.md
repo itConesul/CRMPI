@@ -2,7 +2,7 @@
 
 ## 1. O que existe (medido em `5bb85de7d`)
 
-1. **Ganhar é efeito de mover para etapa `is_won`, não uma ação.** `fn_crm_lead_close_on_stage` (`supabase/baseline.sql`, ~l.144) é um
+1. **Ganhar é efeito de mover para etapa `is_won`, não uma ação.** `fn_crm_lead_close_on_stage` (`supabase/baseline.sql`) é um
    trigger que, ao ver `stage_id` numa etapa `is_won`, grava `status='won'` e `closed_at`. `lib/leads/encerramento.ts` (`encerraDemanda`) é
    o caminho de `POST /leads/{id}/win` e da IA, e só move a etapa. Quem muda `stage_id` por outro caminho ganha o negócio do mesmo jeito.
 2. **O raio de escritores é grande.** `grep 'from("crm_leads")'` acha ~40 arquivos que escrevem: `app/api/v1/leads/_handler.ts`, `leads/[id]/move`,
@@ -11,7 +11,7 @@
    `lib/followup/*`, workers e funções SQL (`fn_demanda_encerrar`, atualizações em `baseline.sql`). Há também `INSERT` direto em etapa de ganho
    (importação, criação com `stage_id`).
 2b. **Escrita direta de `status='won'` (medido).** O trigger de fechamento é `trg_crm_lead_close_on_stage` e dispara em
-   `BEFORE INSERT OR UPDATE OF stage_id` (`baseline.sql` l.2994): **não dispara em atualização de `status`**. Nenhum código de aplicação grava
+   `BEFORE INSERT OR UPDATE OF stage_id` (`baseline.sql`, trigger `trg_crm_lead_close_on_stage`): **não dispara em atualização de `status`**. Nenhum código de aplicação grava
    `crm_leads.status` (grep em `app/`, `lib/` e `workers/`: zero escritas; nenhum schema de `PATCH` de lead aceita `status`; a coluna só muda pelo
    trigger). Mas o banco **aceita** `update crm_leads set status='won', closed_at=now()` de quem tem escrita (a única barreira é o CHECK
    `crm_leads_closed_at_consistency`, que exige `closed_at` junto): o negócio fica ganho **sem mudar de etapa**. O portão tem de cobrir essa porta
@@ -143,7 +143,7 @@ próprias, um atendente poderia ganhar e alterar um negócio de funil a que não
 **Rota `POST /leads/{id}/win` com `dados`, na ordem:**
 1. `requireRole("agent")` sobre a **sessão** (`getUser()`): `p_org = authz.org.orgId` e `p_actor = authz.user.id`. **Nunca** do body nem da URL; o body só diz *qual* negócio e *quais* dados.
 2. **Trava (a), na rota, com o cliente de SESSÃO (RLS valendo):** lê o negócio e o pagador (contato/empresa). Negócio que não aparece → `404` (não revela se existe em
-   outra organização ou em funil sem acesso). Confere que a pessoa **pode editar o pagador** (papel mínimo das políticas de UPDATE de contato e empresa, NV-6): sem permissão → `403`.
+   outra organização ou em funil sem acesso). Confere que a pessoa **pode editar o pagador** (contato: `fn_can_view_contact` da política `tenant_isolation_contacts_update`; empresa: papel ≥ `agent` da política `crm_companies_update`; NV-6 resolvido no 5º passo abaixo): sem permissão → `403`.
    Nada é gravado até aqui.
 3. **Pede o hash do estado proposto ANTES de ler os dados para validar**, como no fluxo sem `dados`: `fn_ganho_estado_hash_proposto(lead, dados)` (`service_role`, só leitura:
    aplica a sobreposição em memória à linha e ao pagador). Esse é o `p_hash_validado`.
@@ -156,20 +156,32 @@ próprias, um atendente poderia ganhar e alterar um negócio de funil a que não
 - **1º, identidade (antes de qualquer `set_config`).** O negócio pertence a `p_org` (`crm_leads.organization_id = p_org`, senão `not_found`) e `p_actor` é membro de `p_org`
   (vínculo ativo, `revoked_at is null`) com papel ≥ `agent`. Elas não substituem o `requireRole` da rota: `p_org` e `p_actor` são **parâmetros** e só valem porque a rota os resolveu da sessão.
 - **2º, só DEPOIS da identidade confirmada: fixar o ator.** ⚠️ **Como `auth.uid()` resolve o usuário** (lido, não suposto: `auth.uid()` não está no `baseline.sql` — vem do Supabase —, e o
-  `scripts/test-db.sh` l.276–283 traz a **cópia fiel** dele, conferida em 2026-08-11 contra `supabase/postgres:17.6.1.106`): `coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
+  o `scripts/test-db.sh` traz a **cópia fiel** dele, na função `auth.uid()` do seu preâmbulo, conferida em 2026-08-11 contra `supabase/postgres:17.6.1.106`; ⚠️ o piso suportado é **pg15**, por isso o §03-testes exige também um caso pela rota real num Supabase local): `coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
   (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid` — **os dois, nesta ordem**: `claim.sub` vence; `claims->>'sub'` só vale se o primeiro for vazio.
   Logo `set_config('request.jwt.claim.sub', p_actor::text, true)` **sempre prevalece**, venha o JWT da `service_role` com `claims` ou sem. Regras, sem exceção:
   - **nunca antes** da conferência de identidade (um `p_actor` não confirmado jamais chega a ser o `auth.uid()` de nada);
   - **sempre `is_local = true`**: o valor morre com a transação (um `false` o deixaria na conexão do pool e o próximo comando herdaria o ator);
   - só `claim.sub` é fixado: `request.jwt.claims` e o papel do banco (`service_role`) ficam como vieram.
-- **3º, Trava (b), segunda, no corpo.** Com o ator fixado, a função avalia **exatamente o predicado da política `crm_leads_update`** (baseline l.25495), cujas peças leem `auth.uid()`:
-  `fn_role_at_least(p_org,'agent') and fn_can_view_pipeline(p_org, pipeline_id)` (l.25313) `and (fn_role_at_least(p_org,'manager') or fn_can_view_lead(p_org, owner_user_id, pipeline_id))` (l.25341, que compõe a de 2 argumentos da l.5706).
-  Para o pagador, `fn_can_view_contact(p_org, contact_id)` (l.25621) e o mesmo papel mínimo da rota. **Sem acesso → recusa** (`not_found`, sem revelar). Usar os **mesmos** predicados e não uma
-  cópia com o ator por parâmetro evita duas regras de acesso que divergem (DIRC).
+- **3º, travar a linha, ANTES de avaliar qualquer acesso (3ª revisão do #290).** `select … from crm_leads where id = p_lead and organization_id = p_org for update`
+  (ausente → `not_found`). ⚠️ O predicado de acesso **não** pode ser avaliado sobre o que a rota leu: entre a leitura da rota e esta chamada outro processo pode trocar o
+  `owner_user_id` ou o `pipeline_id`, e a função autorizaria o ator sobre um dono/funil que já não é o da linha (corrida de checagem-e-uso). Com a linha **travada**, `owner_user_id` e
+  `pipeline_id` lidos dela são os que valem até o fim da transação; quem estiver trocando dono ou funil espera o `commit` e a função enxerga o valor novo.
+- **4º, só DEPOIS de travar: fixar o ator** (`set_config('request.jwt.claim.sub', p_actor::text, true)`, regras do 2º acima: só depois da identidade, sempre `is_local = true`).
+  *Por que o `set_config` vem depois do `for update` e antes do predicado:* as peças do predicado leem `auth.uid()`; avaliadas sem o ator fixado elas veriam um ator nulo e recusariam todo mundo.
+  O `for update` não lê `auth.uid()`, então pode e deve vir primeiro.
+- **5º, Trava (b), segunda, no corpo, sobre a linha travada.** Com a linha travada e o ator fixado, a função avalia **exatamente o predicado da política `crm_leads_update`**
+  (`using` e `with check` são idênticos), com `owner_user_id` e `pipeline_id` **da linha travada**, nunca de parâmetro: `fn_role_at_least(p_org,'agent') and fn_can_view_pipeline(p_org, pipeline_id)`
+  `and (fn_role_at_least(p_org,'manager') or fn_can_view_lead(p_org, owner_user_id, pipeline_id))` (a de 3 argumentos, que compõe `fn_can_view_pipeline` e a de 2 argumentos `fn_can_view_lead`).
+  Para o **contato pagador**, o predicado da política `tenant_isolation_contacts_update` (`using`): `fn_can_view_contact(p_org, contact_id)` e `organization_id = p_org`; o `with check` dessa política exige só
+  pertencer à organização, de modo que o **papel mínimo vem da rota** (`requireRole("agent")`) e do papel conferido no 1º passo, não da política do contato (NV-6, resolvido).
+  Para a **empresa pagadora**, o predicado da política `crm_companies_update`: **só** `fn_role_at_least(organization_id, 'agent')` (`using` e `with check` iguais), sem escopo por unidade nem
+  por funil, e `crm_companies.organization_id = p_org` (a FK composta do contato já recusa empresa de outra organização, mas a função confere por conta própria porque é `definer`). A política
+  restritiva `support_write_update` (`fn_support_write_allowed`) só vale para sessão de suporte e não se aplica a `p_actor`; fica registrada para o caso de a função um dia atender suporte.
+  **Sem acesso em qualquer das três → recusa** (`not_found`, sem revelar). Usar os **mesmos** predicados e não uma cópia com o ator por parâmetro evita duas regras de acesso que divergem (DIRC).
 - **NV-8 — o que muda com o ator fixado.** Até o fim da transação, `auth.uid()` devolve `p_actor`. **Isto é o comportamento desejado, não um efeito colateral:** os gatilhos que a
   transação dispara (atividade na timeline, `event_log`, auditoria de linha) passam a **atribuir a mudança ao `p_actor`** — a pessoa que clicou "Salvar e ganhar" — em vez de a um ator nulo.
   O que precisa de prova (invariante abaixo): que dentro da função `auth.uid() = p_actor` e que, depois de a transação acabar, o valor **não vaza** para a conexão seguinte.
-- Trava a linha (`for update`); grava pagador, campos e `value_cents` (CPF **já cifrado** pelo servidor); **recalcula** `fn_ganho_estado_hash` do estado que acabou de gravar e
+- **6º, gravar** (a linha já está travada desde o 3º): grava pagador, campos e `value_cents` (CPF **já cifrado** pelo servidor); **recalcula** `fn_ganho_estado_hash` do estado que acabou de gravar e
   **compara com `p_hash_validado`** (diferente → `won_state_changed`, tudo desfeito); insere o selo internamente e faz o `UPDATE … stage_id`, que a transição consome.
 **Por que isto não abre uma porta que pula o selo:** (i) a função **não desliga nem contorna** o trigger (nenhum `session_replication_role`, nenhuma bandeira de
 exceção): o selo que ela cria é consumido pela **mesma** transição das outras portas; (ii) ela só grava **o que foi validado**: o hash do estado que ela escreveu tem de ser
@@ -177,7 +189,7 @@ igual ao hash que o servidor validou, então uma chamada não consegue gravar da
 (teste do `hardening-definer-varredura` e invariante próprio); (iv) o risco residual é o mesmo já aceito em §2.1: quem tem a `service_role` e chama a função com um hash
 que ele mesmo calculou ganha um negócio **sem passar pela regra em TypeScript**. O que a função **não** deixa é fazê-lo a partir de `authenticated`. Escolha entre as duas
 opções do revisor: a "calcula o selo por dentro" foi adotada **junto** com o `definer` restrito, porque sozinha ela exigiria que a função repetisse a regra (desenho B).
-Quem não tem permissão para editar o pagador vê a lista e "peça a <gerente>" (papel mínimo de editar contato/empresa, NV-6).
+Quem não tem permissão para editar o pagador vê a lista e "peça a <gerente>" (contato: alcance de `fn_can_view_contact`; empresa: papel ≥ `agent`; NV-6).
 
 ### 2.8 Webhook de saída (RF-15)
 O evento `lead.won` ganha, quando a chave está ligada, o bloco `faturamento`: campos do negócio, `{lead_id, contact_id, company_id, owner_user_id}`,

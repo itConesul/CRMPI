@@ -3018,6 +3018,8 @@ export type Database = {
         Row: {
           archived_at: string | null
           department_id: string | null
+          entry_pipeline_id: string | null
+          entry_stage_id: string | null
           consecutive_health_fails: number
           created_at: string
           created_by: string | null
@@ -3048,6 +3050,8 @@ export type Database = {
         }
         Insert: {
           department_id?: string | null
+          entry_pipeline_id?: string | null
+          entry_stage_id?: string | null
           archived_at?: string | null
           consecutive_health_fails?: number
           created_at?: string
@@ -3079,6 +3083,8 @@ export type Database = {
         }
         Update: {
           department_id?: string | null
+          entry_pipeline_id?: string | null
+          entry_stage_id?: string | null
           archived_at?: string | null
           consecutive_health_fails?: number
           created_at?: string
@@ -6497,6 +6503,76 @@ export type Database = {
           {
             foreignKeyName: "organization_units_organization_id_fkey"
             columns: ["organization_id"]
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scheduled_messages: {
+        Row: {
+          author_user_id: string | null
+          body: string | null
+          claimed_at: string | null
+          conversation_id: string
+          created_at: string
+          finished_at: string | null
+          id: string
+          message_id: string | null
+          organization_id: string
+          outcome_reason: string | null
+          scheduled_for: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          author_user_id?: string | null
+          body?: string | null
+          claimed_at?: string | null
+          conversation_id: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          message_id?: string | null
+          organization_id: string
+          outcome_reason?: string | null
+          scheduled_for: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          author_user_id?: string | null
+          body?: string | null
+          claimed_at?: string | null
+          conversation_id?: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          message_id?: string | null
+          organization_id?: string
+          outcome_reason?: string | null
+          scheduled_for?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_messages_conversation_fk"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "scheduled_messages_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scheduled_messages_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
             referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
