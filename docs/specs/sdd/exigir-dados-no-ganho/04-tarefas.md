@@ -13,6 +13,15 @@ O número de migration é o próximo livre **na hora de abrir**.
 | **G5 — Diálogo** | `fn_ganhar_com_dados` (`security definer`, só `service_role`, com `fn_ganho_estado_hash_proposto`, que sela por dentro o estado que gravou), rota (lê negócio e pagador com o **cliente de sessão** e responde `404`/`403` antes de chamar; pede o hash proposto **antes** de ler os dados), trava de acesso no corpo da função (mesmo predicado da política `crm_leads_update`), diálogo com CPF do P2, quadro e ficha; e2e pela tela | sim |
 | **G6 — Webhook e fechamento** | bloco `faturamento` no `lead.won`, contrato em `docs/`, mapa vivo, jornada, `current-state.md` | não |
 
+### Dívida que o G1 deixa para o G3 (Living System Checklist do #291)
+
+O G1 entrega a regra pura e os campos com exemplo e ajuda, e **não fecha** o que segue. O G3 não está pronto enquanto não pagar os quatro itens:
+
+1. **Consumidor da regra pura.** `lib/crm/validar-ganho.ts`, `pagador.ts`, `parcelas.ts` e `faltas.ts` têm zero importadores fora dos testes. O G3 liga `validarGanho` ao caminho que ganha o negócio (`encerraDemanda` e o gatilho); sem isso o G1 é código morto e o ganho continua sem exigir dados.
+2. **Laço de retorno (invariante 7).** Hoje, se a regra errar, nada muda no sistema. O G3 fecha o laço: a recusa grava `lead.won_refused` no `api_audit_log` e abre 1 item na Central (CA-8).
+3. **Aresta no mapa vivo.** `docs/architecture/crm-vivo.architecture.json` não tem a regra de ganho. O G3 acrescenta o nó com pelo menos 2 arestas (a de entrada e a do gatilho), conforme a lei do mapa vivo.
+4. **Tela que liga o `required_on_won`.** O campo existe no schema Zod e nenhuma tela o liga. O G3 traz o controle «exigir ao ganhar» no editor de campos, junto com a cobrança no servidor, para ele nunca existir sem efeito.
+
 Ordem: G1 → G2 → G3 → G4 → G5 → G6. G3 é o PR de risco (toca o gatilho de todo negócio ganho): com a chave desligada o trigger sai cedo, e isso tem prova própria (CA-1).
 
 ## Definition of Done de cada PR
