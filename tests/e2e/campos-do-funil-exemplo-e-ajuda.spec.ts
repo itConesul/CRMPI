@@ -198,7 +198,10 @@ test("o dono escreve exemplo e ajuda no campo; quem preenche o negócio vê os d
   expect(caixa).not.toBeNull();
   expect(caixa!.ajudaTop).toBeGreaterThanOrEqual(caixa!.campoBottom - 1);
   expect(caixa!.ajudaRight).toBeLessThanOrEqual(caixa!.janela);
-  await page.screenshot({ path: path.join(EVIDENCIA, "campos-ajuda-02-negocio.png"), fullPage: true });
+  // A gaveta do negócio rola por dentro: `fullPage` não a alcança e a captura saía cortada na dobra,
+  // sem mostrar o campo. Rola o campo para a vista e captura a janela, como a pessoa veria.
+  await ajuda.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(EVIDENCIA, "campos-ajuda-02-negocio.png") });
 
   // 4. O campo sem exemplo nem ajuda continua igual.
   const simplesEl = page.getByLabel("Observação interna");
