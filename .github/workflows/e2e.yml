@@ -294,7 +294,7 @@ jobs:
         agenda-tela-do-produto.spec.ts
         notificacoes-diz-o-que-falta.spec.ts expediente-barra-a-acao.spec.ts expediente-na-tela.spec.ts
         expediente-audit-fora-do-horario.spec.ts
-        expediente-tela-de-configuracao.spec.ts departamentos-tela.spec.ts unidades-tela.spec.ts numero-departamento-tela.spec.ts acesso-por-funil-tela.spec.ts api-tokens-alcance.spec.ts
+        expediente-tela-de-configuracao.spec.ts departamentos-tela.spec.ts unidades-tela.spec.ts numero-departamento-tela.spec.ts acesso-por-funil-tela.spec.ts acesso-por-unidade-assistente.spec.ts api-tokens-alcance.spec.ts
         relogio-http-cron-externo.spec.ts
         j20-elegibilidade-respondi.spec.ts j20-elegibilidade-followup.spec.ts
         j20-elegibilidade-atendimento-manual.spec.ts
@@ -606,6 +606,7 @@ jobs:
         central-avisos-resolver-em-lote.spec.ts
         trocar-propria-senha.spec.ts
         funil-cor-das-colunas.spec.ts
+        campos-do-funil-exemplo-e-ajuda.spec.ts
         nota-mencao.spec.ts
         contato-excluir-so-manager.spec.ts
         modo-espiao.spec.ts

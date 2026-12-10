@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import {
+  ativacaoLiberada,
+  pendenciasAbertas,
+  PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO,
+} from "./pendencias-ativacao";
+
+describe("pendências que bloqueiam a ativação do acesso por unidade", () => {
+  it("a lista real NÃO está vazia: a ativação está travada até alguém tirar cada item", () => {
+    expect(ativacaoLiberada()).toBe(false);
+    expect(pendenciasAbertas().length).toBeGreaterThan(0);
+  });
+
+  it("lista vazia libera; lista com itens trava", () => {
+    expect(ativacaoLiberada([])).toBe(true);
+    expect(pendenciasAbertas([])).toEqual([]);
+    expect(ativacaoLiberada(PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO)).toBe(false);
+  });
+
+  it("ids únicos e cada item aponta um número do bloco de segurança do 04-tarefas.md", () => {
+    const ids = PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const doc = readFileSync("docs/specs/sdd/263-unidades-departamentos-funis/04-tarefas.md", "utf8");
+    const bloco = doc.split("**De SEGURANÇA (visibilidade) — bloqueiam ligar:**")[1]?.split("**De ACABAMENTO")[0] ?? "";
+    for (const p of PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO) {
+      expect(bloco, `item ${p.item} (${p.id}) sumiu do documento`).toMatch(new RegExp(`^${p.item}\. `, "m"));
+    }
+  });
+});

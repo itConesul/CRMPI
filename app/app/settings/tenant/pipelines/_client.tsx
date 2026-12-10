@@ -239,6 +239,30 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
                 }}
               />
             )}
+            <Input
+              className="md:col-span-2"
+              aria-label={`${t("Exemplo exibido no campo")} ${i + 1}`}
+              placeholder={t("Exemplo exibido no campo (opcional)")}
+              maxLength={200}
+              value={f.placeholder ?? ""}
+              onChange={(e) => {
+                const next = [...fields];
+                next[i] = { ...f, placeholder: e.target.value || undefined };
+                setFields(next);
+              }}
+            />
+            <Input
+              className="md:col-span-2"
+              aria-label={`${t("Ajuda abaixo do campo")} ${i + 1}`}
+              placeholder={t("Ajuda abaixo do campo (opcional)")}
+              maxLength={500}
+              value={f.help ?? ""}
+              onChange={(e) => {
+                const next = [...fields];
+                next[i] = { ...f, help: e.target.value || undefined };
+                setFields(next);
+              }}
+            />
           </div>
         ))}
         {fields.length < 50 && (

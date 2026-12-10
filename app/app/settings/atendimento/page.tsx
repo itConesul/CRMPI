@@ -28,6 +28,7 @@ import { lerSetorLigado } from "@/lib/visibilidade/carregar";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { ChannelRoutingForm } from "./_channels-form";
 import { DepartamentosSecao } from "./_departamentos";
+import { AcessoPorUnidadeSecao } from "./_acesso-por-unidade";
 import { UnidadesSecao } from "./_unidades";
 import { AtendimentoForm } from "./_form";
 import { ExpedienteSecao } from "./_expediente";
@@ -147,6 +148,7 @@ export default async function AtendimentoSettingsPage() {
         isolamentoLigado={lerSetorLigado(settings as Record<string, unknown>)}
         tokensRestritos={tokensRestritos}
       />
+      {activeOrg.role === "admin" && <AcessoPorUnidadeSecao />}
       <ChannelRoutingForm initial={channels} />
     </div>
   );

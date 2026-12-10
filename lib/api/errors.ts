@@ -55,6 +55,12 @@ export const ApiErrorCodes = {
   handoff_pipeline_out_of_scope: "handoff_pipeline_out_of_scope",
   handoff_cycle: "handoff_cycle",
 
+  // 409 — ligar o acesso por unidade exige o isolamento por departamento já ligado (spec 263, PR8 / Q-1).
+  department_isolation_required: "department_isolation_required",
+  unit_access_requires_department_isolation: "unit_access_requires_department_isolation",
+  // 409 — pendências de segurança abertas (lib/visibilidade/pendencias-ativacao.ts) travam o "ligar".
+  unit_access_blocked_by_pending_security: "unit_access_blocked_by_pending_security",
+
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //
   // A assinatura é `code: ApiErrorCode | (string & {})`, e o segundo ramo aceita
