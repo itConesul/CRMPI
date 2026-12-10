@@ -17,6 +17,7 @@ export type CodigoDeFalta =
   | "parcelas_vencimento_passado"
   | "parcelas_forma_nao_aceita"
   | "empresa_emissora_desconhecida"
+  | "servico_fora_da_empresa"
   | "pagador_ausente"
   | "pagador_campo_ausente"
   | "pagador_campo_invalido";

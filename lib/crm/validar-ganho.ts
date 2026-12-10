@@ -8,6 +8,7 @@
  */
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
+import type { CatalogoDeFaturamento } from "./catalogo-de-faturamento";
 import type { Falta } from "./faltas";
 import { faltasDoPagador, type DadosDoPagador } from "./pagador";
 import { parseParcelas, somaEmCentavos } from "./parcelas";
@@ -20,11 +21,8 @@ export const CHAVES_DE_FATURAMENTO = {
   descricao: "faturamento_descricao",
 } as const;
 
-export interface CatalogoDeFaturamento {
-  /** `formas` = formas de pagamento aceitas por essa empresa emissora (configuração, nunca no código). */
-  empresas: ReadonlyArray<{ id: string; nome: string; formas: readonly string[] }>;
-  servicos: ReadonlyArray<{ id: string; nome: string }>;
-}
+/** Reexportado: o tipo mora em `catalogo-de-faturamento.ts`, quem importava daqui segue funcionando. */
+export type { CatalogoDeFaturamento };
 
 export interface EntradaDoGanho {
   /** `organizations.settings.faturamento.exigir_dados_no_ganho`. */
@@ -115,6 +113,34 @@ function faltasDasParcelas(e: EntradaDoGanho): Falta[] {
   return faltas;
 }
 
+/**
+ * O serviço escolhido precisa existir NOS SERVIÇOS DA EMPRESA escolhida (RF-18). Vale para
+ * serviço de outra empresa, serviço arquivado (saiu do catálogo) e id que nunca existiu: a tela
+ * filtrar não basta, a API, a IA e o webhook de entrada gravam o valor direto.
+ *
+ * O valor guardado é o ID; um nome não casa e é recusado, de propósito (aceitar por nome
+ * reintroduziria a ambiguidade que o id existe para tirar). Sem empresa escolhida, ou com
+ * empresa que saiu do catálogo, o problema é a EMPRESA: esta função não acusa o serviço (a
+ * empresa ausente é `campo_obrigatorio`; a que sumiu do catálogo é `empresa_emissora_desconhecida`).
+ */
+function faltasDoServico(e: EntradaDoGanho): Falta[] {
+  const servico = e.lead.custom_fields[CHAVES_DE_FATURAMENTO.servico];
+  if (!preenchido(servico)) return [];
+  const emissora = e.lead.custom_fields[CHAVES_DE_FATURAMENTO.empresa];
+  if (typeof emissora !== "string" || emissora.trim() === "") return [];
+  const empresa = e.catalogo.empresas.find((x) => x.id === emissora);
+  if (!empresa) return [];
+  if (typeof servico === "string" && empresa.servicos.some((s) => s.id === servico)) return [];
+  return [
+    {
+      codigo: "servico_fora_da_empresa",
+      campo: CHAVES_DE_FATURAMENTO.servico,
+      onde: "negocio",
+      mensagem: `O serviço escolhido não é um serviço de ${empresa.nome}. Escolha outro.`,
+    },
+  ];
+}
+
 const MENSAGEM_DE_ERRO = {
   parcelas_malformada: "use data - valor - forma (ex.: 15/01/2027 - 500,00 - PIX).",
   parcelas_data_invalida: "a data não existe (use DD/MM/AAAA).",
@@ -148,6 +174,7 @@ export function validarGanho(e: EntradaDoGanho): Falta[] {
   }
 
   faltas.push(...faltasDasParcelas(e));
+  faltas.push(...faltasDoServico(e));
 
   if (e.pagador === null) {
     faltas.push({
