@@ -123,6 +123,11 @@ export function InboxLayout({ initialSelectedId = null }: InboxLayoutProps = {})
   const t = useT();
   const { activeOrg, user } = useAuth();
   const supportReadonly = user.support?.access_mode === "support_readonly";
+  // A rota das agendadas exige agent+: para quem só lê (viewer, suporte somente leitura) o banner nem pergunta,
+  // senão cada conversa aberta gera um 403 que não é erro de ninguém.
+  const podeVerAgendadas =
+    !supportReadonly &&
+    ((user.is_platform_admin && !user.support) || ["agent", "manager", "admin"].includes(activeOrg?.role ?? ""));
   const orgId = activeOrg?.orgId ?? null;
 
   const router = useRouter();
@@ -485,7 +490,7 @@ export function InboxLayout({ initialSelectedId = null }: InboxLayoutProps = {})
                 motivo={motivoDaJanela}
               />
             )}
-            <MensagensAgendadasBanner conversationId={selectedConversation.id} />
+            {podeVerAgendadas && <MensagensAgendadasBanner conversationId={selectedConversation.id} />}
             <Composer
               ref={composerRef}
               conversationId={selectedConversation.id}

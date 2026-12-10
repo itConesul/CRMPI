@@ -102,7 +102,7 @@ test.describe("mensagem agendada", () => {
       webhook_secret_encrypted: "\\x00",
     });
     // Janela aberta o dia todo: a spec não pode depender da hora em que o CI a roda.
-    await inserir("channel_knobs", {
+    const knobs = await admin.from("channel_knobs").insert({
       organization_id: creds.org_id,
       channel_session_id: canalId,
       window_start_hour: 0,
@@ -112,6 +112,7 @@ test.describe("mensagem agendada", () => {
       throttle_ms: 0,
       jitter_max_ms: 0,
     });
+    if (knobs.error) throw new Error(`channel_knobs: ${knobs.error.message}`); // some com o canal (on delete cascade)
     const contato = await inserir("contacts", {
       organization_id: creds.org_id,
       name: `Agendada ${marca}`,
@@ -139,7 +140,6 @@ test.describe("mensagem agendada", () => {
       await admin.from("messages").delete().eq("conversation_id", conversationId);
     }
     for (const [tabela, id] of criados.reverse()) {
-      if (tabela === "channel_knobs") continue; // some junto com o canal (on delete cascade)
       await admin.from(tabela).delete().eq("id", id);
     }
   });
