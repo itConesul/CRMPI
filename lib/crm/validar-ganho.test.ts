@@ -199,7 +199,7 @@ describe("validarGanho", () => {
 
     it("a mensagem aponta a empresa pelo nome e NUNCA carrega o valor gravado", () => {
       const f = validarGanho(comServico("SRV-SECRETO-123"))[0];
-      expect(f.mensagem).toContain("Outra");
+      expect(f?.mensagem).toContain("Outra");
       expect(JSON.stringify(f)).not.toContain("SRV-SECRETO-123");
     });
   });
