@@ -172,6 +172,19 @@ test.describe("mensagem agendada", () => {
     await expect(campo).toHaveValue(""); // o composer limpou o campo
     await page.screenshot({ path: path.join(EVIDENCIA, "2-pendente-na-conversa.png") });
 
+    // Celular (390×844): o aviso cabe na largura, sem rolagem lateral, e a data com fuso não come o texto.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(banner).toBeVisible();
+    const medida = await banner.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { direita: r.right, rolagem: el.scrollWidth - el.clientWidth, pagina: document.documentElement.scrollWidth };
+    });
+    expect(medida.direita).toBeLessThanOrEqual(390);
+    expect(medida.rolagem).toBeLessThanOrEqual(1);
+    expect(medida.pagina).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: path.join(EVIDENCIA, "2b-pendente-celular.png") });
+    await page.setViewportSize({ width: 1280, height: 720 });
+
     const pendente = await admin
       .from("scheduled_messages")
       .select("id, status, author_user_id, body")

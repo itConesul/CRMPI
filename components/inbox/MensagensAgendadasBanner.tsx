@@ -31,11 +31,15 @@ export function MensagensAgendadasBanner({ conversationId }: { conversationId: s
         <CalendarPlus size={12} weight="regular" aria-hidden />
         {pendentes.length === 1 ? t("1 mensagem agendada") : `${pendentes.length} ${t("mensagens agendadas")}`}
       </p>
-      <ul className="space-y-1">
+      {/* Altura máxima: várias agendadas rolam aqui dentro em vez de espremer a conversa. */}
+      <ul className="max-h-28 space-y-1 overflow-y-auto">
         {pendentes.map((m) => (
-          <li key={m.id} className="flex items-center gap-2 text-xs">
+          <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:flex-nowrap">
             <span className="shrink-0 font-medium">{horaComFuso(m.scheduled_for, idioma)}</span>
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">{m.body}</span>
+            {/* Em tela estreita o texto desce para a linha de baixo: a data com fuso já ocupa quase tudo. */}
+            <span className="order-last min-w-0 basis-full truncate text-muted-foreground sm:order-none sm:basis-auto sm:flex-1">
+              {m.body}
+            </span>
             <Button
               type="button"
               size="sm"

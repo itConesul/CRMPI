@@ -484,8 +484,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             aria-label={t("Mensagem")}
           />
           {/* Agendar só vale para o que SAI: a nota interna não vai ao cliente, e a variável por preencher
-              impediria o envio do mesmo jeito (a rota também recusa). */}
-          {mode === "reply" && text.trim() && (
+              impediria o envio do mesmo jeito (a rota também recusa). Com uma mensagem citada o botão some: a agendada
+              não carrega a citação, e agendar descartaria a escolha sem avisar, deixando a citação armada para a próxima. */}
+          {mode === "reply" && !respondendo && text.trim() && (
             <AgendarButton
               conversationId={conversationId}
               texto={text}

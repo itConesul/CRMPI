@@ -119,6 +119,12 @@ describe("Composer: botão de agendar", () => {
     expect(screen.queryByRole("button", { name: /agendar envio/i })).not.toBeInTheDocument();
   });
 
+  it("não aparece enquanto há uma mensagem citada: a agendada não leva a citação e ela ficaria armada", () => {
+    const campo = montar({ respondendo: { id: "m1", body: "Qual o preço?", direction: "inbound" }, onCancelarResposta: vi.fn() });
+    fireEvent.change(campo, { target: { value: "Oi!" } });
+    expect(screen.queryByRole("button", { name: /agendar envio/i })).not.toBeInTheDocument();
+  });
+
   it("fica desligado com variável por preencher", () => {
     const campo = montar();
     fireEvent.change(campo, { target: { value: "Oi {{primeiro_nome}}" } });
