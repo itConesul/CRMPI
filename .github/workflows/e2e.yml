@@ -290,7 +290,7 @@ jobs:
         risk-radar.spec.ts invite-lifecycle.spec.ts system-update.spec.ts
         agente-papeis-operador.spec.ts prova-painel-provedores.spec.ts
         followup-linguagem.spec.ts followup-ramos.spec.ts
-        wizard-do-funcionario.spec.ts mfa-opcional.spec.ts inbox-responder-citando.spec.ts respostas-rapidas-teclado.spec.ts janela-fechada-so-modelo.spec.ts
+        wizard-do-funcionario.spec.ts mfa-opcional.spec.ts inbox-responder-citando.spec.ts respostas-rapidas-teclado.spec.ts janela-fechada-so-modelo.spec.ts mensagem-agendada.spec.ts
         agenda-tela-do-produto.spec.ts
         notificacoes-diz-o-que-falta.spec.ts expediente-barra-a-acao.spec.ts expediente-na-tela.spec.ts
         expediente-audit-fora-do-horario.spec.ts
