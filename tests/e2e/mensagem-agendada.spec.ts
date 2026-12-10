@@ -219,7 +219,9 @@ test.describe("mensagem agendada", () => {
 
     const envio = recebidos.filter((r) => r.url.includes("/api/sendText"));
     expect(envio).toHaveLength(1);
-    expect(envio[0]!.corpo).toMatchObject({ session: `agendada-${marca}`, text: TEXTO });
+    // O produto assina o texto com o nome de quem atende (`*Nome:*` e quebra de linha): o texto agendado vai inteiro depois dela.
+    expect(envio[0]!.corpo).toMatchObject({ session: `agendada-${marca}`, text: expect.stringContaining(TEXTO) });
+    expect(String(envio[0]!.corpo.text)).toMatch(/^\*[^*]+:\*\n/);
     expect(String(envio[0]!.corpo.chatId)).toContain(TELEFONE);
 
     const mensagem = await admin
@@ -227,9 +229,13 @@ test.describe("mensagem agendada", () => {
       .select("body, direction, status, sent_by_user_id")
       .eq("organization_id", creds.org_id)
       .eq("conversation_id", conversationId);
-    expect(mensagem.data).toEqual([
-      { body: TEXTO, direction: "outbound", status: "sent", sent_by_user_id: creds.users.agent!.id },
-    ]);
+    expect(mensagem.data).toHaveLength(1);
+    expect(mensagem.data![0]).toMatchObject({
+      body: expect.stringContaining(TEXTO),
+      direction: "outbound",
+      status: "sent",
+      sent_by_user_id: creds.users.agent!.id,
+    });
 
     // 5. Quem volta à conversa a vê, e a lista de agendadas já não mostra nada.
     const volta = await browser.newContext({ viewport: { width: 1280, height: 720 } });
