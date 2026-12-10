@@ -1,16 +1,16 @@
 ---
 issue: 71
-status: em-implementação
+status: implementada
 branch-spec: docs/71-spec-agendamento
 pr-spec: https://github.com/itConesul/CRMPI/pull/270
-branch-impl: feat/71-agendamento-tabela
-pr-impl: https://github.com/itConesul/CRMPI/pull/294
+branch-impl: "-"
+pr-impl: https://github.com/itConesul/CRMPI/pull/294, https://github.com/itConesul/CRMPI/pull/295, https://github.com/itConesul/CRMPI/pull/296
 ---
 
 # Agendamento de mensagens (PRD-05, spec B)
 
 **Issue:** [#71](https://github.com/itConesul/CRMPI/issues/71)
-**Estado:** `implementando`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `concluida`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Medido em:** `8df4111`
 
 ## Resumo
