@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
+import type { CatalogoDeFaturamento } from "./catalogo-de-faturamento";
 import type { DadosDoPagador } from "./pagador";
 import { validarGanho, type EntradaDoGanho } from "./validar-ganho";
 
@@ -19,12 +20,19 @@ const CAMPOS: CustomFieldDef[] = [
   campo("faturamento_parcelas", { type: "textarea" }),
   campo("faturamento_descricao", { type: "textarea" }),
 ];
-const CATALOGO = {
+const CATALOGO: CatalogoDeFaturamento = {
   empresas: [
-    { id: "mont", nome: "Montanes", formas: ["BOLETO"] },
-    { id: "outra", nome: "Outra", formas: ["PIX", "BOLETO"] },
+    { id: "mont", nome: "Montanes", formas: ["BOLETO"], servicos: [{ id: "SRV-MONT", nome: "Registro de marca" }] },
+    {
+      id: "outra",
+      nome: "Outra",
+      formas: ["PIX", "BOLETO"],
+      servicos: [
+        { id: "marca", nome: "Registro de marca" },
+        { id: "consultoria", nome: "Consultoria mensal" },
+      ],
+    },
   ],
-  servicos: [{ id: "marca", nome: "Registro de marca" }],
 };
 
 function completa(over: Partial<EntradaDoGanho> = {}): EntradaDoGanho {
@@ -96,7 +104,12 @@ describe("validarGanho", () => {
   });
 
   it("parcelas: forma não aceita pela empresa escolhida vem da configuração (Montanes só BOLETO)", () => {
-    const e = completa({ lead: { value_cents: 100000, custom_fields: { ...completa().lead.custom_fields, faturamento_empresa: "mont" } } });
+    const e = completa({
+      lead: {
+        value_cents: 100000,
+        custom_fields: { ...completa().lead.custom_fields, faturamento_empresa: "mont", faturamento_servico: "SRV-MONT" },
+      },
+    });
     expect(validarGanho(e)).toEqual([expect.objectContaining({ codigo: "parcelas_forma_nao_aceita", linha: 1 })]);
   });
 
@@ -119,6 +132,76 @@ describe("validarGanho", () => {
     const f = validarGanho(e);
     expect(f.some((x) => x.onde === "negocio")).toBe(true);
     expect(f.some((x) => x.onde === "empresa")).toBe(true);
+  });
+
+  describe("serviço por id, dentro da empresa (CA-14, CA-15)", () => {
+    const comServico = (servico: unknown, empresa: unknown = "outra") =>
+      completa({
+        lead: {
+          value_cents: 100000,
+          custom_fields: { ...completa().lead.custom_fields, faturamento_servico: servico, faturamento_empresa: empresa },
+        },
+      });
+
+    it("serviço da empresa escolhida, pelo id, passa", () => {
+      expect(validarGanho(comServico("consultoria"))).toEqual([]);
+    });
+
+    it("serviço de OUTRA empresa é falta no campo do serviço, no negócio", () => {
+      expect(validarGanho(comServico("SRV-MONT"))).toEqual([
+        expect.objectContaining({ codigo: "servico_fora_da_empresa", campo: "faturamento_servico", onde: "negocio" }),
+      ]);
+    });
+
+    it("serviço arquivado (saiu do catálogo) e id que nunca existiu são a mesma falta", () => {
+      expect(codigos(comServico("antigo"))).toEqual(["servico_fora_da_empresa"]);
+      expect(codigos(comServico("inexistente"))).toEqual(["servico_fora_da_empresa"]);
+    });
+
+    it("o valor é o ID: o NOME do serviço não casa (nunca por nome)", () => {
+      expect(codigos(comServico("Consultoria mensal"))).toEqual(["servico_fora_da_empresa"]);
+    });
+
+    it("valor que não é texto (gravado direto pela API) é falta, não exceção", () => {
+      expect(codigos(comServico(22))).toEqual(["servico_fora_da_empresa"]);
+      expect(codigos(comServico({ id: "marca" }))).toEqual(["servico_fora_da_empresa"]);
+    });
+
+    it("trocar a empresa sem trocar o serviço vira falta (o que a tela limpa, o servidor confere)", () => {
+      expect(codigos(comServico("marca", "mont"))).toContain("servico_fora_da_empresa");
+    });
+
+    it("sem empresa escolhida a falta é a da empresa, nunca a do serviço", () => {
+      const f = codigos(comServico("marca", ""));
+      expect(f).toContain("campo_obrigatorio");
+      expect(f).not.toContain("servico_fora_da_empresa");
+    });
+
+    it("empresa que saiu do catálogo: o problema é a empresa, não o serviço", () => {
+      const f = codigos(comServico("marca", "sumiu"));
+      expect(f).toContain("empresa_emissora_desconhecida");
+      expect(f).not.toContain("servico_fora_da_empresa");
+    });
+
+    it("serviço vazio não é falta de serviço (campo_obrigatorio cuida, se for exigido)", () => {
+      expect(codigos(comServico(""))).toEqual(["campo_obrigatorio"]);
+    });
+
+    it("renomear o serviço no catálogo não muda o veredito: vale o id (CA-14)", () => {
+      const renomeado: CatalogoDeFaturamento = {
+        empresas: CATALOGO.empresas.map((e) => ({
+          ...e,
+          servicos: e.servicos.map((s) => ({ ...s, nome: `${s.nome} (renomeado)` })),
+        })),
+      };
+      expect(validarGanho({ ...comServico("marca"), catalogo: renomeado })).toEqual([]);
+    });
+
+    it("a mensagem aponta a empresa pelo nome e NUNCA carrega o valor gravado", () => {
+      const f = validarGanho(comServico("SRV-SECRETO-123"))[0];
+      expect(f.mensagem).toContain("Outra");
+      expect(JSON.stringify(f)).not.toContain("SRV-SECRETO-123");
+    });
   });
 
   it("é pura: a mesma entrada dá a mesma saída e não muda a entrada", () => {
