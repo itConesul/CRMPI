@@ -65,6 +65,13 @@
       "label": "Fila durável e aviso acionável"
     },
     {
+      "id": "membros",
+      "lane": "db",
+      "col": 2,
+      "type": "database",
+      "label": "Membros do departamento da conversa (spec 68)"
+    },
+    {
       "id": "connect",
       "lane": "humano",
       "col": 0,
@@ -123,6 +130,16 @@
       "from": "claim",
       "to": "editor",
       "label": "Atribuição observada e aviso resolvido"
+    },
+    {
+      "from": "membros",
+      "to": "loader",
+      "label": "Só quem é do departamento da conversa (com isolamento ligado)"
+    },
+    {
+      "from": "notice",
+      "to": "membros",
+      "label": "Departamento sem ninguém: gerente ajusta a equipe"
     },
     {
       "from": "connect",
