@@ -30,11 +30,11 @@ O **agendamento de mensagens**, a outra metade do PRD-05, tem spec própria (spe
 | [`05-revisao.md`](05-revisao.md) | Review e aprovação |
 
 ## Checklist de aprovação
-- [ ] Cada requisito rastreia para um trecho da issue
-- [ ] Toda afirmação sobre o código existente cita arquivo e foi verificada
-- [ ] Todo critério de aceite tem dono de prova em `03-testes.md`
-- [ ] Fora de escopo está explícito
-- [ ] Impacto em schema, RLS, API e `.changes/` declarado
-- [ ] Living System Checklist respondido em `02-design.md`
+- [x] Cada requisito rastreia para um trecho da issue
+- [x] Toda afirmação sobre o código existente cita arquivo e foi verificada
+- [x] Todo critério de aceite tem dono de prova em `03-testes.md`
+- [x] Fora de escopo está explícito
+- [x] Impacto em schema, RLS, API e `.changes/` declarado
+- [x] Living System Checklist respondido em `02-design.md`
 - [x] Perguntas Q-1 a Q-5 decididas
-- [ ] Revisor registrou a aprovação em `05-revisao.md`
+- [x] Revisor registrou a aprovação em `05-revisao.md`

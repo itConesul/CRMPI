@@ -31,7 +31,8 @@ CA-06 e CA-13 em ambiente fresco estilo VPS, com evidência em `.superpowers/evi
 Toda spec Playwright nova entra em `.github/workflows/e2e.yml` ou o gate reprova.
 
 ## Gates antes de cada PR de código
-- [ ] `pnpm typecheck`
-- [ ] `pnpm lint` e `pnpm lint:channels`
-- [ ] testes da área; a suíte completa fica com o CI
-- [ ] `pnpm release:conferir`
+Provados pelo CI de cada PR (#277, #278, #281) e pelo CI da `develop` e da `main`:
+- [x] `pnpm typecheck`
+- [x] `pnpm lint` e `pnpm lint:channels`
+- [x] testes da área; a suíte completa fica com o CI
+- [x] `pnpm release:conferir`
