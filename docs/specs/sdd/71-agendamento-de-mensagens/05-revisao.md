@@ -3,10 +3,10 @@
 ## Decisões
 | Data | Pergunta / mudança | Decisão | Quem |
 |---|---|---|---|
-| 2026-12-07 | Q-1: o cliente escreve antes do horário | Cancelar e avisar | cMoreiraSul (a confirmar pelo dono do produto) |
-| 2026-12-07 | Q-2: canal oficial, depois do fim da janela | Recusar o agendamento | cMoreiraSul (a confirmar pelo dono do produto) |
-| 2026-12-07 | Q-3: horário fora da janela do número | Recusar e sugerir a próxima abertura | cMoreiraSul (a confirmar pelo dono do produto) |
-| 2026-12-07 | Q-4: autor saiu ou virou `viewer` | Não enviar e avisar | cMoreiraSul (a confirmar pelo dono do produto) |
+| 2026-12-07 | Q-1: o cliente escreve antes do horário | Cancelar e avisar | cMoreiraSul; confirmado por Sciuba (dono do produto) em 2026-12-08 |
+| 2026-12-07 | Q-2: canal oficial, depois do fim da janela | Recusar o agendamento | cMoreiraSul; confirmado por Sciuba (dono do produto) em 2026-12-08 |
+| 2026-12-07 | Q-3: horário fora da janela do número | Recusar e sugerir a próxima abertura | cMoreiraSul; confirmado por Sciuba (dono do produto) em 2026-12-08 |
+| 2026-12-07 | Q-4: autor saiu ou virou `viewer` | Não enviar e avisar | cMoreiraSul; confirmado por Sciuba (dono do produto) em 2026-12-08 |
 | 2026-12-07 | Q-4, completada após o review: o autor deixa de ver a conversa | Não enviar e avisar | cMoreiraSul |
 
 ## Aprovação do schema (#71)

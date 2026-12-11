@@ -2,7 +2,7 @@
 
 ## Contexto
 A [#71](https://github.com/itConesul/CRMPI/issues/71) pede agendar mensagem para data e hora futuras,
-enviada "mesmo com o navegador fechado", com aviso das pendentes e botão de cancelar. Não existe nada
+enviada "mesmo com o navegador fechado", com aviso das pendentes e botão de cancelar. Quando esta spec foi escrita, não existia nada
 disso no código. O `docs/prd/04-prd-pipeline-attendance.md` a listava como pós-MVP; a #71 a traz agora.
 
 ## Objetivo
