@@ -647,3 +647,99 @@ it("resposta stale e aviso são atômicos: falha no aviso permite retry sem dupl
   ).toBe(1);
   expect(await state()).toEqual(before);
 });
+
+/**
+ * PRD-06 (#72), T3 · CA-08. O RF-07 já é produto: mensagem nova do cliente numa conversa finalizada ou arquivada a
+ * devolve à fila ativa, SEM dono e NO MESMO departamento. O teste de cima prova a reabertura de uma conversa
+ * `closed` sem dono e sem departamento; estes casos fecham o resto do contorno que a #72 promete: `resolved` e
+ * `archived`, com e sem dono, com departamento — e que mensagem antiga ou de saída não acorda nenhuma delas.
+ *
+ * Duas travas devolvem a conversa sem dono: `fn_service_inbound` zera o responsável ao reabrir, e
+ * `trg_service_stamp_status` zera quando o status deixa de ser terminal. São redundantes de propósito; a sabotagem
+ * da spec precisa derrubar as DUAS (ver 03-testes.md), senão o teste continua verde.
+ */
+describe("PRD-06 · reabertura de finalizada e arquivada (CA-08)", () => {
+  const casos: Array<{ terminal: "closed" | "resolved" | "archived"; comDono: boolean }> = [
+    { terminal: "closed", comDono: true },
+    { terminal: "resolved", comDono: true },
+    { terminal: "archived", comDono: true },
+    { terminal: "archived", comDono: false },
+    { terminal: "resolved", comDono: false },
+  ];
+
+  async function entrada(conv: string, contactId: string, at?: string, direction = "inbound") {
+    await pool.query(
+      `insert into messages(id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,sent_via,body,sent_at)
+       values($1,$2,$3,$4,$5,'text',$6,'received','ai','Mensagem de teste',coalesce($7::timestamptz,clock_timestamp()))`,
+      [randomUUID(), GOV_ORG, conv, GOV_SESSION, contactId, direction, at ?? null],
+    );
+    await pool.query(
+      "select fn_mark_conversation_message($1,$2,'Mensagem de teste',coalesce($3::timestamptz,clock_timestamp()))",
+      [conv, direction, at ?? null],
+    );
+  }
+
+  async function dormindo(terminal: string, comDono: boolean) {
+    const contactId = randomUUID();
+    const conv = randomUUID();
+    const dep = randomUUID();
+    await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,'Ciclo T3')", [contactId, GOV_ORG]);
+    await pool.query("insert into departments(id,organization_id,name) values($1,$2,$3)", [dep, GOV_ORG, `Setor ${dep.slice(0, 8)}`]);
+    await pool.query(
+      `insert into conversations(id,organization_id,contact_id,channel_session_id,status,department_id,
+                                 assigned_to_user_id,assigned_at,assignee_kind)
+       values($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [
+        conv, GOV_ORG, contactId, GOV_SESSION, comDono ? "claimed" : "open", dep,
+        comDono ? GOV_AGENT_A : null, comDono ? new Date().toISOString() : null, comDono ? "user" : null,
+      ],
+    );
+    await entrada(conv, contactId); // o histórico que a reabertura não pode perder
+    const antes = (await pool.query("select service_revision from conversations where id=$1", [conv])).rows[0];
+    const fechada = (
+      await pool.query("select * from fn_service_status($1,$2,$3,$4)", [GOV_ORG, conv, terminal, antes.service_revision])
+    ).rows[0];
+    return { conv, contactId, dep, fechada };
+  }
+
+  it.each(casos)(
+    "$terminal, dono=$comDono: nem mensagem antiga nem de saída a acordam; a nova abre UMA vez, sem dono, no mesmo departamento",
+    async ({ terminal, comDono }) => {
+      const { conv, contactId, dep, fechada } = await dormindo(terminal, comDono);
+      // A premissa do caso: a conversa terminou COM o dono (finalizada com dono continua humana) e COM o setor.
+      expect(fechada.status).toBe(terminal);
+      expect(fechada.department_id).toBe(dep);
+      expect(fechada.assigned_to_user_id).toBe(comDono ? GOV_AGENT_A : null);
+
+      const fechadaEm = fechada.service_closed_at.toISOString();
+      await entrada(conv, contactId, fechadaEm); // igual ao fechamento
+      await entrada(conv, contactId, "2000-01-01"); // antiga
+      await entrada(conv, contactId, undefined, "outbound"); // de saída
+      const dormida = (await pool.query("select * from conversations where id=$1", [conv])).rows[0];
+      expect(dormida.status).toBe(terminal);
+      expect(dormida.assigned_to_user_id).toBe(comDono ? GOV_AGENT_A : null);
+      expect(Number(dormida.service_revision)).toBe(Number(fechada.service_revision));
+
+      const mensagensAntes = Number(
+        (await pool.query("select count(*)::int n from messages where conversation_id=$1", [conv])).rows[0].n,
+      );
+      await Promise.all([entrada(conv, contactId), entrada(conv, contactId)]); // duas entradas ao mesmo tempo
+
+      const aberta = (await pool.query("select * from conversations where id=$1", [conv])).rows[0];
+      expect(aberta.status).toBe("open");
+      expect(aberta.assigned_to_user_id).toBeNull();
+      expect(aberta.assigned_at).toBeNull();
+      expect(aberta.assignee_kind).toBeNull();
+      expect(aberta.active_ai_agent_id).toBeNull();
+      expect(aberta.department_id).toBe(dep);
+      // Uma única reabertura (as duas entradas simultâneas não somam duas): revisão +1 e demanda nova.
+      expect(Number(aberta.service_revision)).toBe(Number(fechada.service_revision) + 1);
+      expect(aberta.current_demanda_id).not.toBe(fechada.current_demanda_id);
+      // Sem perder o histórico: tudo o que existia continua, e as duas novas entraram.
+      expect(
+        Number((await pool.query("select count(*)::int n from messages where conversation_id=$1", [conv])).rows[0].n),
+      ).toBe(mensagensAntes + 2);
+    },
+    60_000,
+  );
+});
