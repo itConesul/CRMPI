@@ -10,8 +10,8 @@
 | RF-04 | CA-05 | unitário | `tests/unit/inbox-finalizar-e-arquivar.test.tsx::CA-05` | T2 | `pnpm exec vitest run tests/unit/inbox-finalizar-e-arquivar.test.tsx` | provado (local) |
 | RF-05, RF-06 | CA-06 | E2E | `tests/e2e/encerramento-atendimento.spec.ts::CA-06 e CA-15` | T2 | `playwright test tests/e2e/encerramento-atendimento.spec.ts` | provado (local) |
 | RF-06 | CA-07 | unitário | `tests/unit/inbox-finalizar-e-arquivar.test.tsx::CA-07` | T2 | `pnpm exec vitest run tests/unit/inbox-finalizar-e-arquivar.test.tsx` | provado (local) |
-| RF-07 | CA-08 | integração | `tests/invariants/service-boundary.test.ts::antigo/igual/outbound não reabre…` (existe) + casos novos de arquivada, dono e departamento | T3 | `pnpm test:db` | pendente |
-| RF-07 | CA-09 | E2E | `tests/e2e/encerramento-atendimento.spec.ts` (existe) | T3 | - | pendente |
+| RF-07 | CA-08 | integração | `tests/invariants/service-boundary.test.ts::antigo/igual/outbound não reabre…` (existia) + `PRD-06 · reabertura de finalizada e arquivada (CA-08)` (5 casos: `closed`/`resolved`/`archived`, com e sem dono, com departamento) | T3 | `bash scripts/test-db.sh tests/invariants/service-boundary.test.ts` | provado (local, 11/12: 19/19; as duas sabotagens abaixo reprovam) |
+| RF-07 | CA-09 | E2E | `tests/e2e/encerramento-atendimento.spec.ts::fechar canal preserva demanda, desfecho explícito e nova entrada volta à fila` (existe; sem código novo) | T3 | `playwright test tests/e2e/encerramento-atendimento.spec.ts` | provado (CI; local 11/12: 3/3) |
 | RF-08 | CA-10 | unitário | - | T4 | - | pendente |
 | RF-09, RNF-02 | CA-11 | unitário | - | T4 | - | pendente |
 | RNF-01 | CA-12 | unitário | - | T4 | - | pendente |
@@ -30,6 +30,13 @@ o critério por inteiro, o caso que falta é acrescentado ali.
 | `fn_service_inbound` nunca reabre | reprova |
 | só a arquivada deixa de reabrir | **passa** |
 | as duas travas que soltam o dono desligadas | **passa** |
+
+### Medido depois da T3 (2026-12-11, `develop` em `14209ed` + os 5 casos novos)
+| Sabotagem (no `baseline.sql`, restaurado com `cmp`) | `service-boundary.test.ts` |
+|---|---|
+| nada sabotado | 19/19 passam |
+| só a arquivada deixa de reabrir (`fn_service_inbound`) | **reprova**: 2 casos (`archived`, com e sem dono) |
+| as duas travas que soltam o dono desligadas (`fn_service_inbound` e `fn_service_stamp_status`) | **reprova**: 3 casos (`closed`, `resolved` e `archived`, os três com dono) |
 
 Com a reabertura desligada, `encerramento-atendimento.spec.ts` reprova. Uma sonda temporária confirmou
 que o produto reabre a arquivada e solta o dono; a falta é de teste. O departamento não foi exercitado.
