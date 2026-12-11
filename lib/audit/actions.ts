@@ -213,6 +213,8 @@ export const AUDIT_ACTIONS = [
   "routing.config_changed",
   // PRD-01 (#67): o admin mudou o expediente da organização (`settings.business_hours`).
   "expediente.config_changed",
+  // PRD-06 (#72, T4): o gerente mudou o vocabulário de etiquetas de conversa ou a cor de uma delas.
+  "conversation.tag_vocabulary_changed",
   // Mudar a régua do abandono (spec 16 §5.2) muda como TODO período passa a ser
   // lido — é mutação relevante, não preferência de exibição.
   "metrics.atrito_regua_changed",

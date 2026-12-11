@@ -22,7 +22,9 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { DEFAULT_VISIBILITY_MODE, ROLE_RANK, type VisibilityMode } from "@/lib/auth/types";
 import { FUSO_PADRAO_DO_EDITOR, podeEditarOExpediente } from "@/lib/expediente/editor";
 import { lerExpediente } from "@/lib/expediente/expediente";
+import { lerMapaDeCores } from "@/lib/conversas/cores-da-etiqueta";
 import { routingConfigSchema } from "@/lib/schemas";
+import { canonicalConversationTagsSchema } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 import { lerSetorLigado } from "@/lib/visibilidade/carregar";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
@@ -32,6 +34,7 @@ import { AcessoPorUnidadeSecao } from "./_acesso-por-unidade";
 import { UnidadesSecao } from "./_unidades";
 import { AtendimentoForm } from "./_form";
 import { ExpedienteSecao } from "./_expediente";
+import { EtiquetasSecao } from "./_etiquetas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -149,6 +152,11 @@ export default async function AtendimentoSettingsPage() {
         tokensRestritos={tokensRestritos}
       />
       {activeOrg.role === "admin" && <AcessoPorUnidadeSecao />}
+      {/* Etiquetas das conversas (PRD-06 / #72, T4): o vocabulário e a cor de cada uma. `manager`+, como a rota. */}
+      <EtiquetasSecao
+        initialTags={canonicalConversationTagsSchema.parse((settings as Record<string, unknown>).canonical_conversation_tags ?? [])}
+        initialColors={lerMapaDeCores((settings as Record<string, unknown>).conversation_tag_colors)}
+      />
       <ChannelRoutingForm initial={channels} />
     </div>
   );
