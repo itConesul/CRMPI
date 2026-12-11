@@ -33,12 +33,12 @@ do merge dela. A numeração continua em RF-11 e CA-21 para os IDs não se repet
 | [`05-revisao.md`](05-revisao.md) | Review e aprovação |
 
 ## Checklist de aprovação
-- [ ] Cada requisito rastreia para um trecho da issue ou regra do repositório
-- [ ] Toda afirmação sobre o código existente cita arquivo e foi verificada
-- [ ] Todo critério de aceite tem dono de prova em `03-testes.md`
-- [ ] Fora de escopo está explícito
-- [ ] Impacto em schema, RLS, API e `.changes/` declarado
-- [ ] Living System Checklist respondido em `02-design.md`
-- [x] Perguntas Q-1 a Q-4 decididas (a confirmar pelo dono do produto)
+- [x] Cada requisito rastreia para um trecho da issue ou regra do repositório
+- [x] Toda afirmação sobre o código existente cita arquivo e foi verificada
+- [x] Todo critério de aceite tem dono de prova em `03-testes.md`
+- [x] Fora de escopo está explícito
+- [x] Impacto em schema, RLS, API e `.changes/` declarado
+- [x] Living System Checklist respondido em `02-design.md`
+- [x] Perguntas Q-1 a Q-4 decididas e confirmadas pelo dono do produto em 2026-12-08
 - [x] Proposta de schema comentada na #71 e aprovada pelo dono do produto
-- [ ] Revisor registrou a aprovação em `05-revisao.md`
+- [x] Revisor registrou a aprovação em `05-revisao.md`
