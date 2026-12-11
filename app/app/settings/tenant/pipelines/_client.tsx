@@ -21,6 +21,7 @@ import { camposDoFunil } from "@/lib/leads/campos-do-funil";
 import { customFieldSchema, type CustomFieldDef } from "@/lib/schemas/settings";
 import { Plus, Trash } from "@/lib/ui/icons";
 import { AgentMappingSection, ancoraDoMapeamento } from "./_mapping";
+import { PipelineAcessoSection } from "./_acesso";
 import { StagesSection, ancoraDasEtapas } from "./_stages";
 
 export interface PipelineRow {
@@ -29,6 +30,7 @@ export interface PipelineRow {
   slug: string;
   vocabulary: Record<string, string> | null;
   settings: Record<string, unknown> | null;
+  department_id?: string | null;
 }
 
 function readLostReasons(settings: Record<string, unknown> | null): string[] {
@@ -75,6 +77,9 @@ export function PipelinesClient({
           <StagesSection pipelineId={p.id} ancoraMapeamento={ancoraDoMapeamento(p.id)} />
           <div className="border-t border-border pt-6">
             <AgentMappingSection pipelineId={p.id} ancoraEtapas={ancoraDasEtapas(p.id)} />
+          </div>
+          <div className="border-t border-border pt-6">
+            <PipelineAcessoSection pipelineId={p.id} departmentId={p.department_id ?? null} podeEditar={podeEditarConfig} />
           </div>
           {podeEditarConfig && <PipelineEditor pipeline={p} />}
         </Card>
@@ -234,6 +239,30 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
                 }}
               />
             )}
+            <Input
+              className="md:col-span-2"
+              aria-label={`${t("Exemplo exibido no campo")} ${i + 1}`}
+              placeholder={t("Exemplo exibido no campo (opcional)")}
+              maxLength={200}
+              value={f.placeholder ?? ""}
+              onChange={(e) => {
+                const next = [...fields];
+                next[i] = { ...f, placeholder: e.target.value || undefined };
+                setFields(next);
+              }}
+            />
+            <Input
+              className="md:col-span-2"
+              aria-label={`${t("Ajuda abaixo do campo")} ${i + 1}`}
+              placeholder={t("Ajuda abaixo do campo (opcional)")}
+              maxLength={500}
+              value={f.help ?? ""}
+              onChange={(e) => {
+                const next = [...fields];
+                next[i] = { ...f, help: e.target.value || undefined };
+                setFields(next);
+              }}
+            />
           </div>
         ))}
         {fields.length < 50 && (

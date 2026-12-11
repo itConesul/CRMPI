@@ -95,7 +95,23 @@ export interface DadosDoNascimento {
 export async function funilDeEntrada(
   db: SupabaseClient,
   organizationId: string,
-): Promise<{ pipelineId: string; stageId: string } | { erro: MotivoSemLead }> {
+  /** Conversa que está virando lead (spec 263, PR6): o número dela pode ter funil de entrada próprio. */
+  conversationId?: string | null,
+): Promise<
+  | { pipelineId: string; stageId: string; origem: "numero" | "padrao"; avisoDoNumero?: "entry_funnel_invalid" }
+  | { erro: MotivoSemLead }
+> {
+  // 1 · ENTRADA DO NÚMERO (spec 263, D9): `canal.entry_pipeline_id` → etapa `entry_stage_id`, ou a de menor `position`.
+  // Entrada que ficou inválida (funil arquivado, etapa fechada ou arquivada) NÃO derruba o lead: cai no padrão da
+  // organização e devolve o aviso, para quem chama poder dizer que o número está mal configurado.
+  let avisoDoNumero: "entry_funnel_invalid" | undefined;
+  if (conversationId) {
+    const entrada = await entradaDoNumero(db, organizationId, conversationId);
+    if (entrada === "invalida") avisoDoNumero = "entry_funnel_invalid";
+    else if (entrada) return { ...entrada, origem: "numero" };
+  }
+
+  // 2 · O padrão da organização (o que sempre valeu).
   const { data: funil } = await db
     .from("crm_pipelines")
     .select("id")
@@ -106,23 +122,78 @@ export async function funilDeEntrada(
 
   if (!funil) return { erro: "sem_funil_de_entrada" };
 
-  // A PRIMEIRA etapa é a de menor `position` — a ordem do funil já diz qual é.
-  // Etapas de ganho/perda ficam de fora: um lead não nasce fechado, e um funil
-  // mal ordenado não pode fazer alguém entrar como "Perdido".
+  const etapa = await primeiraEtapaUtilizavel(db, organizationId, funil.id as string);
+  if (!etapa) return { erro: "sem_etapa" };
+  return { pipelineId: funil.id as string, stageId: etapa, origem: "padrao", ...(avisoDoNumero ? { avisoDoNumero } : {}) };
+}
+
+/**
+ * A PRIMEIRA etapa é a de menor `position` — a ordem do funil já diz qual é. Etapas de ganho/perda e arquivadas ficam de
+ * fora: um lead não nasce fechado, e um funil mal ordenado não pode fazer alguém entrar como "Perdido".
+ */
+async function primeiraEtapaUtilizavel(db: SupabaseClient, organizationId: string, pipelineId: string): Promise<string | null> {
   const { data: etapa } = await db
     .from("crm_stages")
     .select("id")
     .eq("organization_id", organizationId)
-    .eq("pipeline_id", funil.id)
+    .eq("pipeline_id", pipelineId)
     .eq("is_archived", false)
     .eq("is_won", false)
     .eq("is_lost", false)
     .order("position", { ascending: true })
     .limit(1)
     .maybeSingle();
+  return etapa ? (etapa.id as string) : null;
+}
 
-  if (!etapa) return { erro: "sem_etapa" };
-  return { pipelineId: funil.id as string, stageId: etapa.id as string };
+/** `null` = o número não tem entrada configurada; `"invalida"` = tem, mas não serve mais; senão, o destino. */
+async function entradaDoNumero(
+  db: SupabaseClient,
+  organizationId: string,
+  conversationId: string,
+): Promise<{ pipelineId: string; stageId: string } | "invalida" | null> {
+  const { data: conversa } = await db
+    .from("conversations")
+    .select("channel_session_id")
+    .eq("organization_id", organizationId)
+    .eq("id", conversationId)
+    .maybeSingle();
+  const canalId = (conversa as { channel_session_id?: string | null } | null)?.channel_session_id;
+  if (!canalId) return null;
+
+  const { data: canal } = await db
+    .from("channel_sessions")
+    .select("entry_pipeline_id, entry_stage_id")
+    .eq("organization_id", organizationId)
+    .eq("id", canalId)
+    .maybeSingle();
+  const c = canal as { entry_pipeline_id?: string | null; entry_stage_id?: string | null } | null;
+  if (!c?.entry_pipeline_id) return null;
+
+  const { data: funil } = await db
+    .from("crm_pipelines")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .eq("id", c.entry_pipeline_id)
+    .eq("is_archived", false)
+    .maybeSingle();
+  if (!funil) return "invalida";
+
+  if (c.entry_stage_id) {
+    const { data: etapa } = await db
+      .from("crm_stages")
+      .select("id")
+      .eq("organization_id", organizationId)
+      .eq("pipeline_id", c.entry_pipeline_id)
+      .eq("id", c.entry_stage_id)
+      .eq("is_archived", false)
+      .eq("is_won", false)
+      .eq("is_lost", false)
+      .maybeSingle();
+    return etapa ? { pipelineId: c.entry_pipeline_id, stageId: c.entry_stage_id } : "invalida";
+  }
+  const primeira = await primeiraEtapaUtilizavel(db, organizationId, c.entry_pipeline_id);
+  return primeira ? { pipelineId: c.entry_pipeline_id, stageId: primeira } : "invalida";
 }
 
 /**
@@ -165,7 +236,7 @@ export async function garantirLeadDaConversa(
   if (existente) return { criado: false, motivo: "ja_existe" };
 
   // 3 · onde entra
-  const destino = await funilDeEntrada(db, organizationId);
+  const destino = await funilDeEntrada(db, organizationId, conversationId);
   if ("erro" in destino) return { criado: false, motivo: destino.erro };
 
   // 4 · o card.
@@ -224,6 +295,14 @@ export async function garantirLeadDaConversa(
 
   if (error || !lead) {
     return { criado: false, motivo: "erro", detalhe: error?.message.slice(0, 120) };
+  }
+
+  if (destino.avisoDoNumero) {
+    logger.warn("nascimento-do-lead: a entrada do número não serve mais; o lead entrou no funil padrão", {
+      organization_id: organizationId,
+      conversation_id: conversationId,
+      aviso: destino.avisoDoNumero,
+    });
   }
 
   // 5 · o registro, pelo EMISSOR CANÔNICO — não por insert cru.

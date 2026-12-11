@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { estadoDaJanela, formatarDecorrido } from "@/lib/channels/janela";
 import { JanelaFechadaAviso } from "@/components/inbox/JanelaFechadaAviso";
+import { MensagensAgendadasBanner } from "@/components/inbox/MensagensAgendadasBanner";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useCloseConversation } from "@/hooks/inbox/useCloseConversation";
 import { useMarkAsRead } from "@/hooks/inbox/useMarkAsRead";
@@ -84,10 +85,15 @@ export function tabToFilter(
     case "mine":
       // Sem `exclude_finished` a aba mostra tudo que o atendente JÁ atendeu —
       // `Fechar` muda o status mas não solta o dono (de propósito: quem atendeu
-      // é histórico). O lugar de "minhas fechadas" é a aba Fechadas.
+      // é histórico). O lugar de "minhas fechadas" é a aba Finalizadas.
       return { assigned_to: "me", exclude_finished: true };
+    case "attending":
+      // `exclude_finished` é obrigatório: conversa finalizada com dono continua `humano` no banco.
+      return { comando: ["humano"], exclude_finished: true };
     case "closed":
-      return { status: "closed" };
+      return { status: ["closed", "resolved"] };
+    case "archived":
+      return { status: "archived" };
     case "ai":
       // `ai_handling` é escrito por UM caminho só em produção (a volta pelo botão
       // "Devolver ao automático"), então a aba vivia mostrando 2 enquanto o robô
@@ -99,13 +105,13 @@ export function tabToFilter(
   }
 }
 
-const FILTER_TABS: InboxTab[] = ["unassigned", "mine", "all", "closed", "ai"];
+const FILTER_TABS: InboxTab[] = ["unassigned", "mine", "attending", "all", "closed", "archived", "ai"];
 
 /**
  * Lê ?filter= (G4-02, deep-link). ?filter=all é HONRADO mesmo para agent — a
  * lista volta RLS-scoped (a tab só some cosmeticamente); default: fila.
  */
-function parseFilterParam(v: string | null): InboxTab {
+export function parseFilterParam(v: string | null): InboxTab {
   return v && FILTER_TABS.includes(v as InboxTab) ? (v as InboxTab) : "unassigned";
 }
 
@@ -117,6 +123,11 @@ export function InboxLayout({ initialSelectedId = null }: InboxLayoutProps = {})
   const t = useT();
   const { activeOrg, user } = useAuth();
   const supportReadonly = user.support?.access_mode === "support_readonly";
+  // A rota das agendadas exige agent+: para quem só lê (viewer, suporte somente leitura) o banner nem pergunta,
+  // senão cada conversa aberta gera um 403 que não é erro de ninguém.
+  const podeVerAgendadas =
+    !supportReadonly &&
+    ((user.is_platform_admin && !user.support) || ["agent", "manager", "admin"].includes(activeOrg?.role ?? ""));
   const orgId = activeOrg?.orgId ?? null;
 
   const router = useRouter();
@@ -479,6 +490,7 @@ export function InboxLayout({ initialSelectedId = null }: InboxLayoutProps = {})
                 motivo={motivoDaJanela}
               />
             )}
+            {podeVerAgendadas && <MensagensAgendadasBanner conversationId={selectedConversation.id} />}
             <Composer
               ref={composerRef}
               conversationId={selectedConversation.id}

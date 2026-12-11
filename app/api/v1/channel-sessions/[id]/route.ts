@@ -30,7 +30,8 @@ import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
 import { numeroObservadoDaSessao } from "@/lib/channels/numero-observado";
-import { isChannelStatus } from "@/lib/schemas/channels";
+import { z } from "zod";
+import { channelSettingsSchema, isChannelStatus } from "@/lib/schemas/channels";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getWahaClient, wahaFriendlyError } from "@/lib/waha/client";
@@ -323,6 +324,12 @@ export async function DELETE(
     archived_at: now,
     status: "STOPPED",
     last_status_change_at: now,
+    // Canal arquivado some de Conexões e o PATCH do departamento responde 404 para ele; se ficasse preso ao setor,
+    // a FK passaria a barrar a exclusão do setor ("Desligue o número do setor") sem haver onde desligar.
+    department_id: null,
+    // O funil de entrada depende do departamento (CHECK `channel_sessions_entry_needs_department`): sai junto.
+    entry_pipeline_id: null,
+    entry_stage_id: null,
   };
 
   if (session.provider === CHANNEL_PROVIDER_WAHA) {
@@ -386,4 +393,121 @@ export async function DELETE(
   });
 
   return ok({ id, archived: arquivar, impact }, { requestId });
+}
+
+/**
+ * PATCH /api/v1/channel-sessions/[id] — departamento do número (spec 263, PR2 / #135) e funil de entrada dele (PR6 / D9).
+ *
+ * Só `admin`. O departamento vale para as conversas que NASCEREM depois (as que já existem ficam onde estão); a entrada, para
+ * os leads que nascerem depois. `null` desliga. Coerência checada AQUI com mensagem legível, e de novo pelo banco (FK
+ * composta): o funil de entrada é do departamento do número, e a etapa é do funil.
+ */
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
+  const requestId = requestIdDe(req);
+  const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: true });
+  if (!auth.ok) return auth.response;
+  const t = (texto: string) => traduzir(texto, auth.user.idioma);
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  const parsed = channelSettingsSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return fail("validation_failed", t("Informe department_id, entry_pipeline_id ou entry_stage_id (uuid ou null)."), 422, { requestId });
+  const pedido = parsed.data;
+
+  const admin = createAdminClient();
+  const { data: antes, error: erroAntes } = await admin
+    .from("channel_sessions")
+    .select("department_id, entry_pipeline_id, entry_stage_id")
+    .eq("organization_id", auth.org.orgId)
+    .eq("id", id)
+    .is("archived_at", null)
+    .maybeSingle();
+  // Falha de banco não é "canal não encontrado": o 404 mandaria o operador procurar um canal que existe.
+  if (erroAntes) return fail("internal_error", "Não foi possível ler o canal.", 500, { requestId });
+  if (!antes) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+
+  const invalido = (texto: string) => fail("validation_failed", t(texto), 422, { requestId });
+  const patch: { department_id?: string | null; entry_pipeline_id?: string | null; entry_stage_id?: string | null } = {};
+  if (pedido.department_id !== undefined) patch.department_id = pedido.department_id;
+  if (pedido.entry_pipeline_id !== undefined) patch.entry_pipeline_id = pedido.entry_pipeline_id;
+  if (pedido.entry_stage_id !== undefined) patch.entry_stage_id = pedido.entry_stage_id;
+
+  const depois = {
+    department_id: patch.department_id !== undefined ? patch.department_id : antes.department_id,
+    entry_pipeline_id: patch.entry_pipeline_id !== undefined ? patch.entry_pipeline_id : antes.entry_pipeline_id,
+    entry_stage_id: patch.entry_stage_id !== undefined ? patch.entry_stage_id : antes.entry_stage_id,
+  };
+  // Trocou o funil sem dizer a etapa: a etapa antiga era do funil antigo, e some.
+  if (pedido.entry_pipeline_id !== undefined && pedido.entry_pipeline_id !== antes.entry_pipeline_id && pedido.entry_stage_id === undefined) {
+    patch.entry_stage_id = null;
+    depois.entry_stage_id = null;
+  }
+  // Tirou o funil: a etapa não fica sozinha.
+  if (depois.entry_pipeline_id === null && depois.entry_stage_id !== null) {
+    patch.entry_stage_id = null;
+    depois.entry_stage_id = null;
+  }
+  if (depois.entry_stage_id && !depois.entry_pipeline_id) return invalido("Informe o funil de entrada junto com a etapa.");
+  if (depois.entry_pipeline_id && !depois.department_id) return invalido("Escolha o departamento do número antes do funil de entrada.");
+
+  if (depois.entry_pipeline_id) {
+    const { data: funil } = await admin
+      .from("crm_pipelines")
+      .select("id, department_id")
+      .eq("organization_id", auth.org.orgId)
+      .eq("id", depois.entry_pipeline_id)
+      .eq("is_archived", false)
+      .maybeSingle();
+    if (!funil) return invalido("Funil de entrada não encontrado.");
+    if (funil.department_id !== depois.department_id) {
+      return invalido("O funil de entrada precisa ser do departamento do número. Troque o funil ou o departamento.");
+    }
+    if (depois.entry_stage_id) {
+      const { data: etapa } = await admin
+        .from("crm_stages")
+        .select("id")
+        .eq("organization_id", auth.org.orgId)
+        .eq("pipeline_id", depois.entry_pipeline_id)
+        .eq("id", depois.entry_stage_id)
+        .eq("is_archived", false)
+        .eq("is_won", false)
+        .eq("is_lost", false)
+        .maybeSingle();
+      if (!etapa) return invalido("A etapa de entrada precisa ser uma etapa aberta do funil de entrada.");
+    }
+  }
+
+  const { data, error } = await admin
+    .from("channel_sessions")
+    .update(patch)
+    .eq("organization_id", auth.org.orgId)
+    .eq("id", id)
+    .select("id, department_id, entry_pipeline_id, entry_stage_id")
+    .maybeSingle();
+  if (error?.code === "23503" || error?.code === "23514") return invalido("Departamento ou funil de entrada inválido para este número.");
+  if (error) return fail("internal_error", "Não foi possível salvar o canal.", 500, { requestId });
+  if (!data) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+
+  const base = { actorUserId: auth.user.id, organizationId: auth.org.orgId, resourceType: "channel_session", resourceId: id, requestId } as const;
+  if (data.department_id !== antes.department_id) {
+    void audit({ ...base, action: "channel.department_updated", metadata: { before: antes.department_id, after: data.department_id } });
+  }
+  if (data.entry_pipeline_id !== antes.entry_pipeline_id || data.entry_stage_id !== antes.entry_stage_id) {
+    void audit({
+      ...base,
+      action: "channel.entry_funnel_updated",
+      metadata: {
+        before: { pipeline_id: antes.entry_pipeline_id, stage_id: antes.entry_stage_id },
+        after: { pipeline_id: data.entry_pipeline_id, stage_id: data.entry_stage_id },
+      },
+    });
+  }
+  return ok(
+    { id: data.id, department_id: data.department_id, entry_pipeline_id: data.entry_pipeline_id, entry_stage_id: data.entry_stage_id },
+    { requestId },
+  );
 }

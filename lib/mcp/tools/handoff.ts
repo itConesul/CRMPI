@@ -104,7 +104,9 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       const now = new Date();
       // INB-12: mesmos elegíveis do worker de roteamento (G5) — um algoritmo só.
       const eligibles = await loadEligibleAttendants(ctx.supabase, ctx.organizationId, now, {
-        kind: "conversation_channel", channelSessionId: conv.channel_session_id,
+        // Mesmo departamento do distribuidor (spec 68, RF-04): o destino pedido (`target_user_id`) só vale se estiver
+        // entre os elegíveis DESTE departamento, e sem ninguém a conversa vai para a fila.
+        kind: "conversation_channel", channelSessionId: conv.channel_session_id, departmentId: conv.department_id ?? null,
       });
       const picked =
         input.target_user_id && eligibles.some((e) => e.userId === input.target_user_id)

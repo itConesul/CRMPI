@@ -75,6 +75,7 @@ interface Excecao {
  * linhas da OUTRA organização, não uma leitura como superusuário.
  */
 const PROVA_PROPRIA: readonly Excecao[] = [
+  { tabela: "scheduled_messages", razao: "tests/invariants/mensagens-agendadas-acesso-e-anonimizacao.test.ts — JWT do admin da org B lê zero da agendada da org A; setor, unidade e papel restringem a leitura; authenticated não insere, altera nem apaga; a FK composta recusa conversa de outra organização" },
   { tabela: "crm_companies", razao: "tests/invariants/empresas-isolamento-e-papel.test.ts — JWT de A e de B não leem a empresa da outra, admin de B não escreve em A, e a FK composta recusa contato de outra organização" },
   {
     tabela: "departments",
@@ -94,6 +95,24 @@ const PROVA_PROPRIA: readonly Excecao[] = [
       "tests/invariants/unidades-estrutura.test.ts — JWT do admin da org A lê a unidade dela e zero da org B; " +
       "agent não escreve; admin B não escreve com o organization_id de A (WITH CHECK); a FK composta recusa " +
       "departamento ligado a unidade de outra organização.",
+  },
+  {
+    tabela: "user_pipeline_access",
+    razao:
+      "tests/invariants/acesso-por-funil-estrutura.test.ts — JWT do admin da org B lê zero da org A e não escreve nela; " +
+      "o atendente lê só a própria linha; manager e agent não escrevem; a FK composta recusa pessoa e funil de outra organização.",
+  },
+  {
+    tabela: "manager_units",
+    razao:
+      "tests/invariants/acesso-por-funil-estrutura.test.ts — JWT do admin da org B lê zero da org A; agent lê zero; " +
+      "manager e agent não escrevem; a FK composta recusa unidade de outra organização.",
+  },
+  {
+    tabela: "crm_lead_handoffs",
+    razao:
+      "tests/invariants/passagem-entre-funis.test.ts — nenhuma escrita pela sessão (admin inclusive), o atendente lê o vínculo de um card " +
+      "que vê, a função só é executável por service_role e a FK composta prende origem e destino à organização.",
   },
   {
     tabela: "api_token_departments",

@@ -26,6 +26,8 @@ import { sql } from "./gov-helpers";
  *  1. o bloco reaponta a atividade e o aviso para a conversa do contato canônico (o de 13 dígitos);
  *  2. quem NÃO está num par continua com a própria conversa (nenhum palpite, nenhum "reapontar tudo");
  *  3. a 2ª aplicação do bloco não muda nada (é o que o `update.sh` faz em todo clone).
+ *
+ * A mensagem agendada (migration 0267, #71) entrou depois com `on delete cascade`: fora do reaponte, o `delete` a APAGAVA.
  */
 
 const MARCADOR = "-- ---- nono dígito canônico (migration 0198) ----";
@@ -61,6 +63,7 @@ const ATIV_NO_PAR = u(30);
 const ATIV_SOZINHA = u(31);
 const AVISO_NO_PAR = u(40);
 const AVISO_SOZINHO = u(41);
+const AGENDADA_NO_PAR = u(50);
 
 function semear(): void {
   sql(`
@@ -84,6 +87,8 @@ function semear(): void {
     insert into public.agent_inbox_items (id, organization_id, kind, title, conversation_id) values
       ('${AVISO_NO_PAR}', '${ORG}', 'message_send_stuck', 'aviso do par', '${CONV_12}'),
       ('${AVISO_SOZINHO}', '${ORG}', 'message_send_stuck', 'aviso sozinho', '${CONV_SOZINHO}');
+    insert into public.scheduled_messages (id, organization_id, conversation_id, body, scheduled_for) values
+      ('${AGENDADA_NO_PAR}', '${ORG}', '${CONV_12}', 'texto agendado', now() + interval '1 day');
   `);
 }
 
@@ -130,6 +135,13 @@ describe("a união do nono dígito (bloco da 0198) preserva a conversa da ativid
   it("o AVISO da Central passa a apontar para a conversa do contato canônico, não para null", () => {
     uneOPar();
     expect(conversaDa("agent_inbox_items", AVISO_NO_PAR)).toBe(CONV_13);
+  });
+
+  it("a MENSAGEM AGENDADA sobrevive e passa para a conversa do contato canônico", () => {
+    uneOPar();
+    expect(
+      sql(`select coalesce((select conversation_id::text from public.scheduled_messages where id = '${AGENDADA_NO_PAR}'), '(apagada)')`),
+    ).toBe(CONV_13);
   });
 
   it("quem NÃO está num par continua com a própria conversa", () => {

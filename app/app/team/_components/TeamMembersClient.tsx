@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberAccessDialog } from "@/components/team/MemberAccessDialog";
 import { MemberInterfaceDialog } from "@/components/team/MemberInterfaceDialog";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useState } from "react";
@@ -56,6 +57,7 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
   const revoke = useRevokeMember();
 
   const [interfaceMember, setInterfaceMember] = useState<TeamMember | null>(null);
+  const [accessMember, setAccessMember] = useState<TeamMember | null>(null);
   const [revokeDialog, setRevokeDialog] = useState<TeamMember | null>(null);
 
   if (isLoading) {
@@ -120,6 +122,7 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
                 </TableCell>
                 <TableCell>
                   {canManage ? (
+                    <>
                     <Button
                       variant="outline"
                       size="sm"
@@ -132,6 +135,19 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
                           ? t("Simplificada")
                           : t("Completa")}
                     </Button>
+                      {m.role !== "admin" && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="ml-2"
+                          data-testid={`acesso-${m.user_id}`}
+                          aria-label={`${t("Acesso de")} ${m.full_name ?? m.email ?? m.user_id}`}
+                          onClick={() => setAccessMember(m)}
+                        >
+                          {t("Acesso")}
+                        </Button>
+                      )}
+                    </>
                   ) : (
                     <span>
                       {m.interface_settings?.destinos
@@ -183,6 +199,9 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
         </Table>
       </div>
 
+      {accessMember && (
+        <MemberAccessDialog key={accessMember.user_id} member={accessMember} onClose={() => setAccessMember(null)} />
+      )}
       {interfaceMember && (
         <MemberInterfaceDialog
           key={interfaceMember.user_id}

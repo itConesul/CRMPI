@@ -140,6 +140,24 @@ it('reparo do agente legado tem destino tipado somente para admin e entidade vis
  expect(foreign?.destination.estado).toBe('indisponivel');
 });
 
+it("aviso de acesso removido com negócios (Q-8): o gestor abre o funil; agente não; funil de outra organização some", async () => {
+  const item = aviso("access_removed_with_cards", "pipeline", PIPELINE);
+  const [gestor] = await resolverDestinosDosAvisos(leitor().client, ORG, "manager", [item]);
+  expect(gestor?.destination).toMatchObject({ estado: "disponivel", href: `/app/pipelines/${PIPELINE}` });
+  const [agente] = await resolverDestinosDosAvisos(leitor().client, ORG, "agent", [item]);
+  expect(agente?.destination.estado).toBe("sem_permissao");
+  const [alheio] = await resolverDestinosDosAvisos(leitor([], false, false).client, ORG, "manager", [item]);
+  expect(alheio?.destination.estado).toBe("indisponivel");
+});
+
+it("aviso de passagem sem responsável: o gestor abre o funil de destino; o agente não", async () => {
+  const item = aviso("handoff_without_owner", "pipeline", PIPELINE);
+  const [gestor] = await resolverDestinosDosAvisos(leitor().client, ORG, "manager", [item]);
+  expect(gestor?.destination).toMatchObject({ estado: "disponivel", href: `/app/pipelines/${PIPELINE}` });
+  const [agente] = await resolverDestinosDosAvisos(leitor().client, ORG, "agent", [item]);
+  expect(agente?.destination.estado).toBe("sem_permissao");
+});
+
 it("aviso de empresa (#171, Q7): o gestor abre a empresa; o agente recebe a orientação; empresa fora da organização some", async () => {
   const item = aviso("company_data_review", "company");
   const [gestor] = await resolverDestinosDosAvisos(leitor().client, ORG, "manager", [item]);

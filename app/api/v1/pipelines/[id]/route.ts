@@ -251,6 +251,16 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
 
+  // Spec 263 (PR6): funil que é a ENTRADA de um número não se arquiva nem se apaga (409, com os números em `details`).
+  if ((deps.numerosDeEntrada ?? []).length > 0) {
+    return fail(
+      "pipeline_is_entry_of_channel",
+      t("Este funil é a entrada de um número de WhatsApp. Troque o funil de entrada do número antes de arquivá-lo."),
+      409,
+      { requestId, details: { numeros: deps.numerosDeEntrada } },
+    );
+  }
+
   const veredito = definitivo
     ? podeExcluirDeVez(funis, pipelineId, deps)
     : validarArquivamento(funis, pipelineId, deps);

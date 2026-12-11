@@ -42,6 +42,24 @@ export const ApiErrorCodes = {
   // sem diferenciar caixa.
   department_not_empty: "department_not_empty",
   department_name_taken: "department_name_taken",
+  // Spec 263 / PR2: setor ligado a um número (WhatsApp) não se apaga; desligue o número do setor antes.
+  department_has_channels: "department_has_channels",
+  department_has_pipelines: "department_has_pipelines",
+
+
+  // 409 — funil que é a ENTRADA de um número (spec 263, PR6): não se arquiva nem se apaga enquanto algum número o usar.
+  pipeline_is_entry_of_channel: "pipeline_is_entry_of_channel",
+
+  // 422 — passagem entre funis (spec 263, PR7): gatilho errado, funil fora do alcance de quem configura, ou ciclo.
+  handoff_needs_won_trigger: "handoff_needs_won_trigger",
+  handoff_pipeline_out_of_scope: "handoff_pipeline_out_of_scope",
+  handoff_cycle: "handoff_cycle",
+
+  // 409 — ligar o acesso por unidade exige o isolamento por departamento já ligado (spec 263, PR8 / Q-1).
+  department_isolation_required: "department_isolation_required",
+  unit_access_requires_department_isolation: "unit_access_requires_department_isolation",
+  // 409 — pendências de segurança abertas (lib/visibilidade/pendencias-ativacao.ts) travam o "ligar".
+  unit_access_blocked_by_pending_security: "unit_access_blocked_by_pending_security",
 
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //
@@ -74,6 +92,12 @@ export const ApiErrorCodes = {
 
   // 422 — semântica
   unprocessable_entity: "unprocessable_entity",
+  /** Janela de 24 h fechada: só modelo aprovado sai (#71, RF-05). */
+  outside_messaging_window: "outside_messaging_window",
+  /** Mensagem agendada (#71, spec B): o instante não é futuro ou não é uma data. */
+  scheduled_for_invalid: "scheduled_for_invalid",
+  /** Mensagem agendada: o horário cai fora da janela de envio do número; `details.next_opening` traz a abertura. */
+  outside_send_window: "outside_send_window",
   channel_without_session: "channel_without_session", // operação de sessão (reiniciar, parear) pedida a canal que não tem sessão no transporte — o oficial
   invalid_state_transition: "invalid_state_transition",
   invalid_owner: "invalid_owner", // novo dono não é membro ativo agent+ da org (bulk assign, G3-04)

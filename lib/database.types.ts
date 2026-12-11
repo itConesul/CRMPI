@@ -3017,6 +3017,9 @@ export type Database = {
       channel_sessions: {
         Row: {
           archived_at: string | null
+          department_id: string | null
+          entry_pipeline_id: string | null
+          entry_stage_id: string | null
           consecutive_health_fails: number
           created_at: string
           created_by: string | null
@@ -3046,6 +3049,9 @@ export type Database = {
           zernio_token_encrypted: string | null
         }
         Insert: {
+          department_id?: string | null
+          entry_pipeline_id?: string | null
+          entry_stage_id?: string | null
           archived_at?: string | null
           consecutive_health_fails?: number
           created_at?: string
@@ -3076,6 +3082,9 @@ export type Database = {
           zernio_token_encrypted?: string | null
         }
         Update: {
+          department_id?: string | null
+          entry_pipeline_id?: string | null
+          entry_stage_id?: string | null
           archived_at?: string | null
           consecutive_health_fails?: number
           created_at?: string
@@ -4149,6 +4158,7 @@ export type Database = {
       }
       crm_pipelines: {
         Row: {
+          department_id: string | null
           created_at: string
           description: string | null
           id: string
@@ -4163,6 +4173,7 @@ export type Database = {
           vocabulary: Json
         }
         Insert: {
+          department_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -4177,6 +4188,7 @@ export type Database = {
           vocabulary?: Json
         }
         Update: {
+          department_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -6441,6 +6453,30 @@ export type Database = {
           },
         ]
       }
+      manager_units: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          organization_id: string
+          unit_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          organization_id: string
+          unit_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          organization_id?: string
+          unit_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       organization_units: {
         Row: {
           created_at: string
@@ -6471,6 +6507,100 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      scheduled_messages: {
+        Row: {
+          author_user_id: string | null
+          body: string | null
+          claimed_at: string | null
+          conversation_id: string
+          created_at: string
+          finished_at: string | null
+          id: string
+          message_id: string | null
+          organization_id: string
+          outcome_reason: string | null
+          scheduled_for: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          author_user_id?: string | null
+          body?: string | null
+          claimed_at?: string | null
+          conversation_id: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          message_id?: string | null
+          organization_id: string
+          outcome_reason?: string | null
+          scheduled_for: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          author_user_id?: string | null
+          body?: string | null
+          claimed_at?: string | null
+          conversation_id?: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          message_id?: string | null
+          organization_id?: string
+          outcome_reason?: string | null
+          scheduled_for?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_messages_conversation_fk"
+            columns: ["conversation_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "scheduled_messages_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scheduled_messages_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_pipeline_access: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          organization_id: string
+          pipeline_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          organization_id: string
+          pipeline_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          organization_id?: string
+          pipeline_id?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       organizations: {
         Row: {

@@ -96,6 +96,14 @@ export function routingPgSupabase(pool: pg.Pool) {
           ? " where " +
             this.conditions
               .map(([k, op, v]) =>
+                // Filtro em tabela embutida (`conversations.channel_session_id`, como o PostgREST lê um
+                // `conversations!inner(...)`): vira um `exists` sobre a conversa da linha. Só o que o
+                // histórico do rodízio usa — `conversation_assignment_events` → `conversations`.
+                k.includes(".") ? (() => {
+                  const [rel, col] = k.split(".") as [string, string];
+                  if (rel !== "conversations" || op !== "=") throw new Error(`filtro embutido não suportado: ${k}`);
+                  return `exists(select 1 from "conversations" j where j."id"="conversation_id" and j.${identifier(col)}=${param(v)})`;
+                })() :
                 op === "null_or_lte" ? `(${field(k)} is null or ${field(k)}<=${param(v)})` : op === "is"
                   ? `${field(k)} is null`
                   : op === "in"

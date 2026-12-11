@@ -192,6 +192,8 @@ export const AUDIT_ACTIONS = [
   "ai_agent.run_failed",
   "channel.connected",
   "channel.ai_access_updated",
+  "channel.department_updated",
+  "channel.entry_funnel_updated",
   "channel.reconnected",
   // Duas ações distintas de propósito: `deleted` apagou a linha (canal virgem),
   // `archived` só a escondeu porque conversas/mensagens ainda a referenciam.
@@ -289,6 +291,10 @@ export const AUDIT_ACTIONS = [
   "pipeline.stage_archived",
   "pipeline.created",
   "pipeline.updated",
+  "pipeline.department_changed",
+  "pipeline.access_changed",
+  "team.pipelines_changed",
+  "team.units_changed",
   "pipeline.archived",
   // Só existe para o funil que nunca recebeu negócio: com histórico, a operação
   // vira `pipeline.archived` e a linha continua no banco.
@@ -397,6 +403,8 @@ export const AUDIT_ACTIONS = [
   "department.conversations_reassigned",
   // O admin ligou ou desligou o isolamento por setor (`settings.department_isolation.enabled`, T5d): antes e depois no metadata.
   "department_isolation.changed",
+  "unit_access.changed",
+  "unit_access.grant_all",
   "department.members_changed",
 
   // A poda do histórico (issue #261). UMA linha por rodada que de fato
@@ -486,6 +494,10 @@ export const AUDIT_ACTIONS = [
   "crm_task.updated",
   "crm_task.deleted",
   "organization.switched",
+  // #71, spec B: criar e cancelar mensagem agendada; o disparador audita só a rodada que teve efeito.
+  "scheduled_message.created",
+  "scheduled_message.cancelled",
+  "scheduled_message.dispatch_run",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */
