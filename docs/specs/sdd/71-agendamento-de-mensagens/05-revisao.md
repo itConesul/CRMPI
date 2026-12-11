@@ -18,4 +18,4 @@
 | 2026-12-07 | Sciuba | O disparador usa cliente admin: exigir que o autor ainda veja a conversa, com critério para a transferida, e unidades no CA-22 | Atendido (RF-14, CA-22, CA-35). Uso `carregarAtores` no lugar de `carregarAtor`, porque ele também resolve o autor que perdeu o vínculo |
 
 ## Aprovação
-- [ ] **Aprovada por:** ______ em ______ — implementação liberada
+- [x] **Aprovada por:** Sciuba (dono do produto) em 2026-12-08 — implementação liberada (spec #270 e schema, no [comentário da #71](https://github.com/itConesul/CRMPI/issues/71#issuecomment-7521973139)). Implementada em #294, #295 e #296.
