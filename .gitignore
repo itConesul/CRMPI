@@ -137,3 +137,6 @@ backups/
 # commit posterior de remoção não tira o blob.
 .qa-backups/
 *.dump
+
+# Diretório temporário do teste que sobe o tsx (#262); sobra se o processo for interrompido
+.tmp-worker-tsx-*/
