@@ -6,16 +6,27 @@
  *
  * Só um processo `tsx` de verdade reproduz isto: o Vitest e o Next resolvem pelo caminho ESM e passam mesmo com o
  * defeito (foi assim que o 2.1.0 saiu). Por isso o teste sobe o `tsx` e exige que `ensureHandlersRegistered()` rode.
+ *
+ * CUSTO, dito aqui de propósito: este arquivo cria um processo `pnpm exec tsx` de verdade (segundos de boot, timeout de
+ * 2 min) e depende de `pnpm` no PATH. É o único jeito de reproduzir o defeito — qualquer coisa em-processo passa
+ * mesmo com ele —, então o custo vale. O diretório temporário nasce no `beforeAll` e o padrão `.tmp-worker-tsx-*`
+ * está no `.gitignore`, para um processo interrompido não deixar lixo na árvore.
  */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const raiz = process.cwd();
-const dir = mkdtempSync(join(raiz, ".tmp-worker-tsx-"));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+// Dentro da raiz (e não em os.tmpdir()) porque o alias `@/` do tsconfig só vale a partir dela.
+let dir = "";
+beforeAll(() => {
+  dir = mkdtempSync(join(raiz, ".tmp-worker-tsx-"));
+});
+afterAll(() => {
+  if (dir) rmSync(dir, { recursive: true, force: true });
+});
 
 describe("worker · registrar os handlers sob tsx (#262)", () => {
   it("`ensureHandlersRegistered` carrega sem ERR_PACKAGE_PATH_NOT_EXPORTED", () => {
