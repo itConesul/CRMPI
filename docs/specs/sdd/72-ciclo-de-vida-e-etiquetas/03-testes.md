@@ -12,9 +12,10 @@
 | RF-06 | CA-07 | unitário | `tests/unit/inbox-finalizar-e-arquivar.test.tsx::CA-07` | T2 | `pnpm exec vitest run tests/unit/inbox-finalizar-e-arquivar.test.tsx` | provado (local) |
 | RF-07 | CA-08 | integração | `tests/invariants/service-boundary.test.ts::antigo/igual/outbound não reabre…` (existe) + casos novos de arquivada, dono e departamento | T3 | `pnpm test:db` | pendente |
 | RF-07 | CA-09 | E2E | `tests/e2e/encerramento-atendimento.spec.ts` (existe) | T3 | - | pendente |
-| RF-08 | CA-10 | unitário | - | T4 | - | pendente |
-| RF-09, RNF-02 | CA-11 | unitário | - | T4 | - | pendente |
-| RNF-01 | CA-12 | unitário | - | T4 | - | pendente |
+| RF-08 | CA-10 | unitário | `tests/unit/etiqueta-cores.test.ts` (contraste de cada cor da paleta ≥ 4,5:1), `app/api/v1/conversation-tags/route.test.ts::cor fora da paleta é recusada com 422…` | T4 | `pnpm exec vitest run tests/unit/etiqueta-cores.test.ts app/api/v1/conversation-tags/route.test.ts` | provado (local, 11/12) |
+| RF-09, RNF-02 | CA-11 | unitário | `app/api/v1/conversation-tags/route.test.ts::PUT — quem grava (CA-11)` (manager+ grava; `agent` e `viewer` levam 403; as demais chaves de `settings` ficam; auditoria com antes e depois) | T4 | `pnpm exec vitest run app/api/v1/conversation-tags/route.test.ts` | provado (local, 11/12) |
+| RNF-01 | CA-12 | unitário | `app/api/v1/conversation-tags/route.test.ts::CA-12…` (a lista gravada continua sendo texto e o schema antigo a lê inteira) | T4 | `pnpm exec vitest run app/api/v1/conversation-tags/route.test.ts` | provado (local, 11/12) |
+| RF-08, RF-09 | (tela da T4) | unitário + E2E | `app/app/settings/atendimento/_etiquetas.test.tsx`; `tests/e2e/etiquetas-do-atendimento.spec.ts` (gerente inclui, pinta, salva; resto de `settings` fica; prévia ≥ 4,5:1; cabe em 390 px) | T4 | `playwright test tests/e2e/etiquetas-do-atendimento.spec.ts` | provado (local, 11/12: build de produção, 3/3; prévia a 6,70:1; cabe em 390 px) |
 | RF-10 | CA-13 | unitário | - | T5 | - | pendente |
 | RNF-03 | CA-16 | E2E (medição) | - | T2b | - | pendente |
 | RF-09, RF-10 | CA-14 | E2E | - | T5 | - | pendente |

@@ -9,6 +9,7 @@
 import { z } from "zod";
 
 import { ehHexValido } from "@/lib/branding/rampa";
+import { corDaEtiquetaNaPaleta } from "@/lib/conversas/cores-da-etiqueta";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 import { MOEDAS_SERVIDAS } from "@/lib/money";
 
@@ -47,6 +48,39 @@ export const canonicalConversationTagsSchema = z
   .transform((tags) => Array.from(new Set(tags)))
   .catch([]);
 export type CanonicalConversationTags = z.infer<typeof canonicalConversationTagsSchema>;
+
+/**
+ * PRD-06 (#72, T4): o corpo do `PUT /api/v1/conversation-tags` — o vocabulário e as cores das etiquetas.
+ *
+ * `colors` é um mapa `{ etiqueta: "#rrggbb" }`. Só aceita cor da PALETA (`lib/conversas/cores-da-etiqueta.ts`): cor
+ * livre é recusada com 422 e uma frase de tela. A cor de uma etiqueta que NÃO está em `tags` é descartada em vez de
+ * recusada — quem retira uma etiqueta do vocabulário não deveria tropeçar na cor que ela deixou para trás.
+ * `tags` mantém o contrato do vocabulário (até 50, normalizadas, sem repetição); o limite é o mesmo de lá.
+ */
+export const conversationTagVocabularyInputSchema = z
+  .object({
+    tags: z.array(conversationTagSchema).max(50),
+    colors: z.record(conversationTagSchema, z.string()).default({}),
+  })
+  .strict()
+  .transform((v, ctx) => {
+    const tags = Array.from(new Set(v.tags));
+    const colors: Record<string, string> = {};
+    for (const [etiqueta, hex] of Object.entries(v.colors)) {
+      const cor = corDaEtiquetaNaPaleta(hex);
+      if (!cor) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["colors", etiqueta],
+          message: "Escolha uma das cores da lista. Elas foram escolhidas para a etiqueta continuar legível.",
+        });
+        return z.NEVER;
+      }
+      if (tags.includes(etiqueta)) colors[etiqueta] = cor.hex;
+    }
+    return { tags, colors };
+  });
+export type ConversationTagVocabularyInput = z.infer<typeof conversationTagVocabularyInputSchema>;
 export type Locale = (typeof LOCALES)[number];
 
 /**
