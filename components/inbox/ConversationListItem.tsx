@@ -9,6 +9,7 @@ import { Phone, Robot } from "@/lib/ui/icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
+import { estiloDaEtiqueta } from "@/lib/conversas/cores-da-etiqueta";
 import { comandoDaConversa } from "@/lib/inbox/comando-da-conversa";
 import { cn } from "@/lib/utils";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
@@ -29,6 +30,12 @@ interface Props {
    * onde vivem os avisos que importam (bloqueado, tags).
    */
   mostrarCanal?: boolean;
+  /**
+   * A cor de cada etiqueta (PRD-06 / #72, T5): `{ etiqueta: "#rrggbb" }`. Vem do pai, que faz UMA leitura para a lista
+   * inteira — a linha não pergunta. Só pinta etiqueta da CONVERSA; a do contato segue neutra (a cor é do vocabulário
+   * de etiquetas de conversa).
+   */
+  coresDasEtiquetas?: Record<string, string>;
   /**
    * Mostrar QUEM está no comando de cada conversa.
    *
@@ -119,13 +126,18 @@ export function ConversationListItem({
   mostrarAtendente,
   mostrarAutomatico = true,
   automaticoDaOrg,
+  coresDasEtiquetas,
 }: Props) {
   const localeDaData = useLocaleDeData();
   const t = useT();
   const c = conversation.contacts ?? null;
   const displayName = rotuloDoContato(c, t);
   const phoneFallback = c?.phone_number ? phoneForDisplay(c.phone_number) : "??";
-  const tags = c?.tags ?? [];
+  // PRD-06 (#72, T5, Q-4): as etiquetas da CONVERSA vêm primeiro, com a cor que o gerente escolheu, e as do contato
+  // completam. A mesma palavra nas duas aparece uma vez (a da conversa, que é a que pode ter cor).
+  const daConversa = conversation.tags ?? [];
+  const doContato = (c?.tags ?? []).filter((x) => !daConversa.includes(x));
+  const tags = [...daConversa, ...doContato];
   const visibleTags = tags.slice(0, 2);
   const overflow = tags.length - visibleTags.length;
   const preview = conversation.last_message_preview?.trim() || t("Sem mensagens");
@@ -258,7 +270,14 @@ export function ConversationListItem({
         {temSelos && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             {visibleTags.map((t) => (
-              <Badge key={t} variant="secondary" className="h-4 px-1.5 text-[10px]">
+              <Badge
+                key={t}
+                variant="secondary"
+                className="h-4 px-1.5 text-[10px]"
+                style={daConversa.includes(t) ? estiloDaEtiqueta(coresDasEtiquetas?.[t]) : undefined}
+                data-etiqueta={t}
+                data-etiqueta-cor={daConversa.includes(t) ? (coresDasEtiquetas?.[t] ?? undefined) : undefined}
+              >
                 {t}
               </Badge>
             ))}

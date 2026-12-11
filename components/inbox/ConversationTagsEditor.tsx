@@ -8,7 +8,9 @@ import { X, Plus } from "@/lib/ui/icons";
 import {
   useUpdateConversationTags,
   useConversationTagVocabulary,
+  useConversationTagColors,
 } from "@/hooks/inbox/useConversationTags";
+import { estiloDaEtiqueta } from "@/lib/conversas/cores-da-etiqueta";
 
 interface Props {
   conversationId: string;
@@ -22,6 +24,8 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
   const [draft, setDraft] = useState("");
   const mutation = useUpdateConversationTags();
   const { data: vocabulary } = useConversationTagVocabulary(orgId);
+  // PRD-06 (#72, T5): a cor que o gerente escolheu em Configurações. Sem cor, o selo é o de sempre.
+  const { data: cores } = useConversationTagColors(orgId);
 
   // Normalização espelha o Zod do PATCH (trim+lowercase); dedup no set.
   function apply(next: string[]) {
@@ -50,7 +54,14 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
       <div className="mt-2 flex flex-wrap gap-1">
         {tags.length > 0 ? (
           tags.map((tag) => (
-            <Badge key={tag} variant="secondary" className="h-5 gap-1 px-1.5 text-[10px]">
+            <Badge
+              key={tag}
+              variant="secondary"
+              className="h-5 gap-1 px-1.5 text-[10px]"
+              style={estiloDaEtiqueta(cores?.[tag])}
+              data-etiqueta={tag}
+              data-etiqueta-cor={cores?.[tag] ?? undefined}
+            >
               {tag}
               <button
                 type="button"

@@ -6,10 +6,11 @@
  * do produto, as demais chaves de `settings` seguem lá (RNF-02) e a lista continua sendo texto (RNF-01). O service
  * role só LÊ o que ficou gravado e restaura o estado original.
  *
- * A cor SÓ aparece nas conversas na T5; o CA-14 (a cor na lista) entra nesta spec quando ela chegar.
+ * T5 (CA-14): o gerente cria "urgente" com uma cor, um atendente a aplica a uma conversa, e a cor aparece na lista.
  *
  * Evidência (screenshots + medições) em `.superpowers/evidence/etiquetas-do-atendimento/`.
  */
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -184,6 +185,101 @@ test.describe("seção de etiquetas das conversas", () => {
       await captura(page, "05-celular");
     } finally {
       await ctx.close();
+    }
+  });
+
+  test("CA-14: o gerente cria a etiqueta com cor, o atendente a aplica, e a cor aparece na lista", async ({ page, browser }) => {
+    const base: Record<string, unknown> = { ...settingsOriginal };
+    delete base.canonical_conversation_tags;
+    delete base.conversation_tag_colors;
+    await gravarSettings(base);
+
+    // Uma conversa SEM dono na organização do teste, para o atendente aplicar a etiqueta.
+    const sufixo = randomUUID().slice(0, 8);
+    const ins = async (tabela: string, valores: Record<string, unknown>) => {
+      const { data, error } = await service.from(tabela).insert(valores).select("id").single();
+      if (error) throw new Error(`${tabela}: ${error.message}`);
+      return (data as { id: string }).id;
+    };
+    const contato = await ins("contacts", {
+      organization_id: creds.org_id,
+      display_name: `Cliente da Etiqueta ${sufixo}`,
+      phone_number: `+5511998${sufixo.replace(/\D/g, "").padEnd(6, "0").slice(0, 6)}`,
+    });
+    const sessao = await ins("channel_sessions", {
+      organization_id: creds.org_id,
+      waha_session_name: `etiqueta-${sufixo}`,
+      display_name: "Canal da etiqueta",
+      status: "WORKING",
+      webhook_secret_encrypted: "\\x00",
+    });
+    const conversa = await ins("conversations", {
+      organization_id: creds.org_id,
+      contact_id: contato,
+      channel_session_id: sessao,
+      status: "open",
+    });
+
+    try {
+      // 1) O GERENTE cria a etiqueta e escolhe a cor, pela tela.
+      await loginComoAdmin(page, creds);
+      await abrirAtendimento(page);
+      await expect(page.getByTestId("secao-etiquetas")).toBeVisible({ timeout: 30_000 });
+      await page.getByTestId("etiqueta-nova").fill("urgente");
+      await page.getByTestId("etiqueta-incluir").click();
+      await page.getByTestId(`etiqueta-cor-urgente-${AZUL.id}`).click();
+      const salvou = page.waitForResponse(
+        (r) => r.url().includes("/api/v1/conversation-tags") && r.request().method() === "PUT",
+      );
+      await page.getByTestId("etiquetas-salvar").click();
+      expect((await salvou).status()).toBe(200);
+
+      // 2) O ATENDENTE, noutra sessão, assume a conversa e aplica a etiqueta pelo painel lateral.
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+      try {
+        const atendente = await ctx.newPage();
+        await atendente.goto("/login");
+        await atendente.locator("#email").fill(creds.users.agent!.email);
+        await atendente.locator("#password").fill(creds.password);
+        await atendente.getByRole("button", { name: /entrar/i }).click();
+        await atendente.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
+
+        await atendente.goto(`/app/inbox/${conversa}`);
+        await atendente.getByRole("button", { name: "Assumir", exact: true }).click();
+        await expect(atendente.getByRole("button", { name: "Liberar", exact: true })).toBeVisible({ timeout: 30_000 });
+
+        // A etiqueta do gerente chega como SUGESTÃO no painel (mesma rota): o atendente a aplica com um clique.
+        const aplicou = atendente.waitForResponse(
+          (r) => r.url().includes(`/api/v1/conversations/${conversa}`) && r.request().method() === "PATCH",
+        );
+        await atendente.getByRole("button", { name: "+ urgente", exact: true }).click();
+        expect((await aplicou).status()).toBe(200);
+        const painel = atendente.locator('[data-etiqueta="urgente"]').first();
+        await expect(painel).toBeVisible({ timeout: 20_000 });
+        await expect(painel).toHaveAttribute("data-etiqueta-cor", AZUL.hex);
+
+        // 3) A cor aparece na LISTA de conversas.
+        await atendente.goto("/app/inbox?filter=attending");
+        const linha = atendente.locator(`[data-conversation-id="${conversa}"]`);
+        await expect(linha).toBeVisible({ timeout: 30_000 });
+        const chip = linha.locator('[data-etiqueta="urgente"]');
+        await expect(chip).toBeVisible();
+        await expect(chip).toHaveAttribute("data-etiqueta-cor", AZUL.hex);
+        const medida = await chip.evaluate((el) => {
+          const st = getComputedStyle(el);
+          return { fundo: st.backgroundColor, texto: st.color };
+        });
+        medicoes.lista = medida;
+        expect(medida.fundo).toBe("rgb(29, 78, 216)"); // #1d4ed8, o azul da paleta
+        expect(medida.texto).toBe("rgb(255, 255, 255)");
+        await captura(atendente, "06-cor-na-lista");
+      } finally {
+        await ctx.close();
+      }
+    } finally {
+      await service.from("conversations").delete().eq("id", conversa);
+      await service.from("channel_sessions").delete().eq("id", sessao);
+      await service.from("contacts").delete().eq("id", contato);
     }
   });
 });

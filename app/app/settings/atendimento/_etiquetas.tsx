@@ -5,8 +5,8 @@
  * O vocabulário de etiquetas das conversas (`settings.canonical_conversation_tags`) tinha rota de leitura e NENHUMA
  * tela para vê-lo ou mudá-lo — configuração alterável só por quem abre o banco. Esta seção é a porta (doutrina: "toda
  * configuração tem superfície"): o `manager`+ inclui e retira etiquetas e escolhe a cor de cada uma, numa paleta fixa
- * cujo contraste já foi conferido (a mesma das colunas do funil). A cor só aparece nas conversas na T5; aqui ela já
- * vale para quando chegar.
+ * cujo contraste já foi conferido (a mesma das colunas do funil). A cor aparece nas etiquetas da conversa, no painel
+ * lateral e na lista de conversas (T5).
  *
  * Retirar uma etiqueta do vocabulário NÃO a retira das conversas onde ela já está: o aviso diz isso antes de salvar.
  *
@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { CORES_DA_ETIQUETA, frenteDaEtiqueta, type MapaDeCores } from "@/lib/conversas/cores-da-etiqueta";
+import { CORES_DA_ETIQUETA, estiloDaEtiqueta, type MapaDeCores } from "@/lib/conversas/cores-da-etiqueta";
 import { conversationTagSchema } from "@/lib/schemas/messaging";
 
 /** Limite do vocabulário — o mesmo da rota (`canonicalConversationTagsSchema`). */
@@ -164,11 +164,7 @@ export function EtiquetasSecao({ initialTags, initialColors }: Props) {
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className="inline-flex max-w-[60%] items-center truncate rounded-full border px-2.5 py-0.5 text-xs font-medium"
-                        style={
-                          hex
-                            ? { backgroundColor: hex, color: frenteDaEtiqueta(hex), borderColor: hex }
-                            : undefined
-                        }
+                        style={estiloDaEtiqueta(hex)}
                         data-testid={`etiqueta-previa-${etiqueta}`}
                       >
                         {etiqueta}

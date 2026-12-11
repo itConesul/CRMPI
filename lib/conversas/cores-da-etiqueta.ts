@@ -49,3 +49,16 @@ export function lerMapaDeCores(bruto: unknown): MapaDeCores {
   }
   return saida;
 }
+
+/**
+ * O estilo de uma etiqueta pintada: fundo = a cor da paleta, texto = o que contrasta mais. Sem cor (ou com uma que não
+ * é da paleta, por dado antigo), devolve `undefined` e a etiqueta fica com o visual de sempre.
+ *
+ * É o ÚNICO lugar que monta esse estilo: a seção de Configurações, o painel lateral e a lista de conversas o chamam,
+ * para a mesma etiqueta nunca parecer diferente em duas telas.
+ */
+export function estiloDaEtiqueta(hex: string | null | undefined): { backgroundColor: string; color: string; borderColor: string } | undefined {
+  const cor = corDaPaleta(hex);
+  if (!cor) return undefined;
+  return { backgroundColor: cor.hex, color: frenteDaEtiqueta(cor.hex), borderColor: cor.hex };
+}
