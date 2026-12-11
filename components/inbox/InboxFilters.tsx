@@ -206,13 +206,16 @@ export function InboxFilters({ value, onChange }: Props) {
       </div>
 
       {/* Faixa sublinhada, não caixa cinza: cinco abas num grid de 280px
-          espremiam "Fechadas" contra "Automático" até os rótulos se tocarem. */}
+          espremiam "Fechadas" contra "Automático" até os rótulos se tocarem.
+          As sete abas quebram em DUAS linhas, todas à vista (RNF-03, CA-16): numa coluna de 247 px (1280×720) ou
+          317 px (390×844) elas medem 433 px, e a barra antes rolava por dentro, escondendo três ou duas delas. O
+          `TabsList` do ui/tabs não muda — as outras telas seguem como estão. */}
       <Tabs
         value={value.tab}
         onValueChange={(v) => onChange({ ...value, tab: v as InboxTab })}
         className="px-3"
       >
-        <TabsList className="h-auto w-full justify-between gap-2 rounded-none bg-transparent p-0 [scrollbar-width:none]">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-x-4 gap-y-1 overflow-visible rounded-none bg-transparent p-0">
           {tabs.map((tab) => {
             const meta = INBOX_TABS.find((t) => t.value === tab)!;
             const count = countFor[tab];
