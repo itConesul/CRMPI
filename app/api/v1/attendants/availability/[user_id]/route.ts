@@ -8,8 +8,10 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  *
  * Persistência do <AttendantStatusToggle> (spec 04 §8) + heartbeat AT-08:
  * quando is_available=true, bumpa last_heartbeat_at=now — "online" é também o
- * ping de vida (o useHeartbeat/60s do inbox chama este PATCH). O cron
- * attendant-heartbeat marca offline quem não pinga há 15min.
+ * ping de vida. A renovação periódica NÃO passa por aqui: é do
+ * POST /api/v1/attendants/heartbeat (useHeartbeat, 60s, montado no AppShell) —
+ * este PATCH audita cada chamada, e uma batida por minuto inundaria o audit log.
+ * O cron attendant-heartbeat marca offline quem não pinga há 15min.
  *
  * org_id de fonte confiável (activeOrg do cookie), NUNCA do body. Upsert por
  * unique(organization_id, user_id).
