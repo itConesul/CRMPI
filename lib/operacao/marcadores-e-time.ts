@@ -9,13 +9,14 @@
  * passa a mentir sobre quantos clientes VIP ele tem. A cura é a LISTA, não um
  * segundo escritor.
  *
- * ⚠️ NÃO HÁ ESCRITA NO VOCABULÁRIO CANÔNICO, E É DECISÃO. Os marcadores
- * "oficiais" moram em `organizations.settings.canonical_conversation_tags`, que
- * hoje tem rota de LEITURA (`/api/v1/conversation-tags`) e **nenhuma tela para
- * ver ou mudar**. Deixar o agente escrever ali criaria configuração alterável só
- * por quem lê o banco — exatamente o invariante 6 da doutrina do sistema vivo
- * ("toda configuração tem superfície"). Registrado no HANDOFF: a superfície vem
- * antes do escritor.
+ * ⚠️ O AGENTE NÃO ESCREVE NO VOCABULÁRIO CANÔNICO, E É DECISÃO. Os marcadores
+ * "oficiais" moram em `organizations.settings.canonical_conversation_tags`. A
+ * superfície para PESSOAS existe desde a #72 (T4): a seção "Etiquetas das
+ * conversas" em Configurações › Atendimento e o `PUT /api/v1/conversation-tags`
+ * (`manager`+). Deixar o AGENTE escrever ali criaria configuração que a equipe não
+ * decidiu — o invariante 6 da doutrina do sistema vivo ("toda configuração tem
+ * superfície") pede a superfície humana antes do escritor automático, e é ela
+ * que agora existe.
  */
 import { ApiError } from "@/lib/api/types";
 import { canonicalConversationTagsSchema } from "@/lib/schemas/settings";

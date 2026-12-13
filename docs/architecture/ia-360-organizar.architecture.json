@@ -431,7 +431,7 @@
     },
     {
       "title": "NÃO-LIGAÇÃO DELIBERADA: não há escritor do vocabulário canônico de marcadores",
-      "body": "organizations.settings.canonical_conversation_tags tem rota de leitura e NENHUMA tela para ver ou mudar. Um escritor novo ali criaria configuração alterável só por quem lê o banco — invariante 6 da doutrina ('toda configuração tem superfície'). O que o agente ganhou foi crm_list_tags, que resolve o defeito real: ele inventar 'cliente-vip' quando já existe 'vip'."
+      "body": "organizations.settings.canonical_conversation_tags ganhou a tela em PRD-06 / #72 (T4): Configurações › Atendimento › Etiquetas das conversas, com PUT /api/v1/conversation-tags para manager+. O AGENTE segue sem escritor ali: deixá-lo gravar o vocabulário criaria configuração que a equipe não decidiu — invariante 6 da doutrina ('toda configuração tem superfície'), que agora tem superfície, mas para pessoas. O que o agente ganhou foi crm_list_tags, que resolve o defeito real: ele inventar 'cliente-vip' quando já existe 'vip'."
     },
     {
       "title": "NÃO-LIGAÇÃO DELIBERADA: no pacote organizar, o agente lê tudo e muda nada",
