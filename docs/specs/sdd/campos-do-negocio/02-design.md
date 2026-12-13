@@ -62,4 +62,4 @@ Lista: três filtros (origem, campanha, área de interesse). Medidas por `getBou
 
 ## Riscos
 - Mais colunas numa tabela quente: nulas custam pouco; os 3 índices são parciais.
-- Divergir da inclinação do dono na D3 (não reaproveitar `source`): descrito com a prova; a decisão é dele.
+- D3: `source` não é reaproveitado (decisão do dono, opção B, 2026-12-13): evita duplicar negócio capturado quando a origem é editada.
