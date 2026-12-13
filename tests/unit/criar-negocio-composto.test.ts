@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ env: { CPF_ENCRYPTION_KEY: "k3y-de-teste-com-mais-de-trinta-e-dois-caracteres==" } }));
 
-import { ApiError } from "@/lib/api/types";
+import type { ApiError } from "@/lib/api/types";
 import { criarNegocioComposto, type ContextoDoNegocio } from "@/lib/leads/criar-negocio";
 
 const ORG = "0270bbbb-0000-4000-8000-000000000001";
