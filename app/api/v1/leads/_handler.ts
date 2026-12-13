@@ -508,6 +508,20 @@ export async function updateLeadHandler(
   if (input.title !== undefined) patch.title = input.title;
   if (input.description !== undefined) patch.description = input.description;
   if (input.contact_id !== undefined) patch.contact_id = input.contact_id;
+  if (input.company_id !== undefined) {
+    // A empresa tem de estar no ALCANCE de quem edita (pelo MCP o client é service-role: o filtro de organização é explícito).
+    if (input.company_id !== null) {
+      const { data: empresa, error: empresaErr } = await supabase
+        .from("crm_companies")
+        .select("id")
+        .eq("organization_id", ctx.organization_id)
+        .eq("id", input.company_id)
+        .maybeSingle();
+      if (empresaErr) throw new ApiError(500, "internal_error", undefined, ctx.requestId, traduzir("Erro interno. Tente de novo em instantes.", ctx.idioma ?? "pt-BR"));
+      if (!empresa) throw new ApiError(404, "not_found", undefined, ctx.requestId, traduzir("Empresa não encontrada.", ctx.idioma ?? "pt-BR"));
+    }
+    patch.company_id = input.company_id;
+  }
   if (input.value_cents !== undefined) patch.value_cents = input.value_cents;
   if (input.currency !== undefined) patch.currency = input.currency;
   // Dono do negócio (0070): regra em lib/leads/owner-patch.ts, compartilhada
@@ -655,6 +669,33 @@ export async function updateLeadHandler(
     requestId: ctx.requestId,
     metadata: { ...a.metadataActor, fields },
   });
+
+  // Trocar ou tirar a empresa do negócio é uma mutação própria (CA-11): 1 audit e 1 evento, só com ids.
+  const empresaAntes = (existing as { company_id?: string | null }).company_id ?? null;
+  const empresaDepois = (updated as { company_id?: string | null }).company_id ?? null;
+  if (input.company_id !== undefined && empresaAntes !== empresaDepois) {
+    await audit({
+      action: "lead.company_linked",
+      actorUserId: a.actorUserId,
+      organizationId: existing.organization_id,
+      resourceType: "crm_lead",
+      resourceId: leadId,
+      requestId: ctx.requestId,
+      metadata: { ...a.metadataActor, company_id: empresaDepois, previous_company_id: empresaAntes },
+    });
+    await createAdminClient()
+      .rpc("emit_event", {
+        p_event_type: "lead.company_linked",
+        p_entity_kind: "crm_lead",
+        p_entity_id: leadId,
+        p_payload: { company_id: empresaDepois, previous_company_id: empresaAntes },
+        p_metadata: { request_id: ctx.requestId, ...a.metadataActor },
+        p_organization_id: existing.organization_id,
+      })
+      .then(({ error }) => {
+        if (error) console.error("[lead.company_linked] emit_event failed", error.message);
+      });
+  }
 
   return updated as Record<string, unknown>;
 }

@@ -146,6 +146,8 @@ export const updateLeadSchema = z.object({
   title: z.string().min(2).max(200).optional(),
   description: z.string().max(2000).nullable().optional(),
   contact_id: z.string().uuid().nullable().optional(),
+  /** Empresa DO NEGÓCIO (negocio-como-centro): trocar não mexe em `contacts.company_id` da pessoa (CA-4). `null` desvincula. */
+  company_id: z.string().uuid().nullable().optional(),
   value_cents: z.coerce.number().int().nonnegative().nullable().optional(),
   currency: z.string().length(3).optional(),
   owner_user_id: z.string().uuid().nullable().optional(),

@@ -26,6 +26,16 @@
 4. **Backfill (D4):** no apêndice, `update crm_leads l set company_id = c.company_id from contacts c where l.contact_id = c.id and c.organization_id = l.organization_id and l.company_id is null and c.company_id is not null`. Re-aplicar é no-op. Sem gatilho de sincronia.
 5. `fn_criar_negocio(...)` (D5): `security definer`, só `service_role`, **os DOIS revokes** (`from public, anon`). Recebe org, ator, e as formas pessoa/empresa/participantes já resolvidas pela rota; cria o que for novo e o negócio na mesma transação; devolve ids. O `organization_id` vem da rota, de fonte confiável, nunca do corpo.
 
+### `fn_criar_negocio`: por que `definer` e não `invoker` (T2b, migration 0270)
+A preferência era `security invoker` com o cliente de sessão, para a RLS valer em tudo. Não é possível: **participantes são escrita só do servidor por desenho da T1** (`crm_lead_participants` não tem política de escrita para `authenticated`, e `tests/invariants/negocio-como-centro.test.ts` vigia que o navegador é recusado). Um invoker não conseguiria inserir o participante na mesma transação, e criar pessoa e empresa numa transação e o participante em outra reabriria o buraco que a função existe para fechar (RNF-3). Abrir a escrita de participantes ao navegador, só para a função poder ser invoker, desfaria uma decisão aprovada da T1. Então a função é `definer`, e o raio dela é contido assim:
+- **Só `service_role` executa** (os dois `revoke`, `from public, anon, authenticated`): o navegador nunca a chama. Teste de ACL no invariante.
+- **Organização e ator vêm da SESSÃO**, resolvidos pela rota (cookie/JWT) e passados como argumentos; nunca do corpo. A função não lê nenhum outro lugar.
+- **A autorização acontece antes, com o cliente de sessão** (`lib/leads/criar-negocio.ts`): papel `agent`+, funil visível e, abaixo de gerente, dono visível (a regra de `crm_leads_insert`), e toda pessoa, empresa e participante citados por id têm de estar no ALCANCE do usuário (a RLS responde pela sessão).
+- **Dentro da função tudo é conferido contra `p_org`**, porque a definer não passa pela RLS: etapa dentro do funil, pessoa e empresa da mesma organização, FKs compostas nos participantes, e a principal recusada como participante.
+- **Nenhum CPF em claro**: a rota cifra e calcula o hash com o MESMO helper do handler de contatos (`lib/contacts/cpf.ts`); a função só recebe `cpf_hash` e os bytes cifrados. Erro do banco nunca chega ao cliente (o `DETAIL` de uma violação única traz o valor da chave): toda falha vira frase fixa. Audit e evento levam só ids.
+- **Corrida de CPF:** a violação única (23505) desfaz a função inteira; a rota refaz a resolução com a sessão. Pessoa visível: reaproveita (uma volta só). Fora do alcance: `409 contact_exists_out_of_scope`, sem id nem nome. Mesma coisa para o CNPJ.
+- **`Idempotency-Key` (CA-9):** a chave (um UUID) vira `external_id` com o prefixo `idem:`, reaproveitando o índice único `(organization_id, source, external_id)`; sem tabela nova. A segunda chamada devolve o negócio de antes com 200.
+
 ### Resolução de identidade e de empresa (código)
 - `lib/contatos/resolver-identidade.ts`: lê `fields_in_priority_order` do funil (com o default se faltar), tenta cada campo na ordem. CPF por `hashCpf`; telefone por `canonicalPhoneBR`; e-mail por `email_normalized`. Devolve `{ achou: id } | { varios: ids } | { fora_do_alcance } | { nada }`. Mais de um candidato nunca é escolhido sozinho (a tela mostra).
 - `lib/empresas/resolver-empresa.ts`: CNPJ primeiro (índice único), depois nome normalizado; nome com mais de um achado é escolha do usuário.
@@ -33,7 +43,7 @@
 
 ### API
 - `POST /api/v1/leads` ganha `person: { contact_id } | { new: {...} }`, `company: { company_id } | { new: {...} }` e `participants: [{ contact_id, role? }]`, todos opcionais, com Zod. `contact_id` direto continua aceito (compatibilidade). Sempre cria negócio novo; `Idempotency-Key` valendo.
-- `PATCH /api/v1/leads/[id]` aceita trocar `company_id`. `POST/DELETE /api/v1/leads/[id]/participants` para participantes.
+- `PATCH /api/v1/leads/[id]` aceita trocar `company_id`. `POST /api/v1/leads/[id]/participants` e `DELETE /api/v1/leads/[id]/participants/[contact_id]` para participantes (o DELETE leva o id da pessoa no caminho, e não no corpo).
 - Audit: `lead.company_linked`, `lead.participant_added`, `lead.participant_removed` (+ as do negócio). Evento em `event_log` via `emit_event`.
 
 ### Captura (`lib/webhooks/captacao.ts`)
