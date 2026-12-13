@@ -15,6 +15,12 @@ import { createLeadHandler } from "./_handler";
 
 export const dynamic = "force-dynamic";
 
+/** `Idempotency-Key` (CLAUDE.md): só um UUID; qualquer outra coisa é ignorada em vez de virar chave arbitrária. */
+function chaveDeIdempotencia(req: NextRequest): string | null {
+  const bruto = req.headers.get("idempotency-key")?.trim() ?? "";
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bruto) ? bruto.toLowerCase() : null;
+}
+
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -51,8 +57,10 @@ export async function POST(req: NextRequest): Promise<Response> {
         idioma: authUser.idioma,
       },
       input as CreateLeadInput,
+      { papel: activeOrg.role, idempotencyKey: chaveDeIdempotencia(req) },
     );
-    return ok(lead, { requestId, status: 201 });
+    // Mesma Idempotency-Key de uma chamada anterior: devolve o negócio de antes (200), sem criar outro.
+    return ok(lead, { requestId, status: lead.idempotent_replay === true ? 200 : 201 });
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, { requestId });

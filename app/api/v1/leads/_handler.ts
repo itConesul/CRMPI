@@ -11,6 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
+import type { AuditAction } from "@/lib/audit/actions";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { resolveOwnerPatch, type OwnerPatch, type OwnerPatchInput } from "@/lib/leads/owner-patch";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
@@ -18,6 +19,8 @@ import { listaLegivel } from "@/lib/leads/activity-vocabulary";
 import { camposAlterados } from "@/lib/leads/campos-alterados";
 import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 import type { CreateLeadInput, UpdateLeadInput } from "@/lib/schemas";
+import { criarNegocioComposto, type ResultadoDoNegocio } from "@/lib/leads/criar-negocio";
+import type { Role } from "@/lib/auth/types";
 import { ehCorrecaoDeMovimentoDaIa } from "@/lib/leads/correcao-humana";
 
 type SB = SupabaseClient;
@@ -243,6 +246,8 @@ export async function createLeadHandler(
     /** Interno (webhook inbound) — idempotência via uniq_crm_leads_org_source_external. */
     external_id?: string;
   },
+  /** Só o cadastro COMPOSTO (pessoa/empresa/participantes) usa: papel da sessão e `Idempotency-Key`. */
+  opts?: { papel?: Role; idempotencyKey?: string | null },
 ): Promise<Record<string, unknown>> {
   // Validate stage belongs to pipeline within active org.
   const { data: stage, error: stageErr } = await supabase
@@ -294,7 +299,48 @@ export async function createLeadHandler(
     ({ owner_user_id: null, owner_agent_id: null, owner_kind: null } satisfies OwnerPatch);
 
   const serviceOrigin = ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, input.contact_id ?? null);
-  const { data: lead, error: insErr } = await supabase
+  const composto =
+    input.person !== undefined || input.company !== undefined || (input.participants?.length ?? 0) > 0;
+  let resultadoComposto: ResultadoDoNegocio | null = null;
+
+  const { data: lead, error: insErr } = composto
+    ? await (async () => {
+        if (ctx.actor.type !== "user" || !opts?.papel) {
+          throw new ApiError(422, "validation_error", undefined, ctx.requestId, traduzir("Pessoa, empresa e participantes só pela sessão de um usuário.", ctx.idioma ?? "pt-BR"));
+        }
+        resultadoComposto = await criarNegocioComposto({
+          supabase,
+          admin: createAdminClient(),
+          ctx: {
+            organizationId: ctx.organization_id,
+            actorUserId: ctx.actor.id,
+            papel: opts.papel,
+            requestId: ctx.requestId,
+            idioma: ctx.idioma,
+          },
+          negocio: {
+            pipeline_id: input.pipeline_id,
+            stage_id: input.stage_id,
+            title: input.title,
+            description: input.description ?? null,
+            value_cents: input.value_cents ?? null,
+            currency: input.currency ?? "BRL",
+            ...ownerPatch,
+            assigned_at: ownerPatch.owner_kind === null ? null : new Date().toISOString(),
+            expected_close_date: input.expected_close_date ?? null,
+            tags: input.tags ?? [],
+            source: input.source,
+            source_metadata: input.source_metadata ?? {},
+            external_id: input.external_id ?? null,
+            custom_fields: input.custom_fields ?? {},
+            position_in_stage: nextPos,
+          },
+          entrada: { person: input.person, company: input.company, participants: input.participants },
+          idempotencyKey: opts.idempotencyKey,
+        });
+        return supabase.from("crm_leads").select(LEAD_COLS).eq("id", resultadoComposto.lead_id).single();
+      })()
+    : await supabase
     .from("crm_leads")
     .insert({
       organization_id: ctx.organization_id,
@@ -331,6 +377,9 @@ export async function createLeadHandler(
     );
   }
 
+  const compostoFeito = resultadoComposto as ResultadoDoNegocio | null;
+  if (compostoFeito?.replay) return { ...(lead as Record<string, unknown>), idempotent_replay: true };
+
   const a = actorAuditPayload(ctx.actor);
   await createAdminClient()
     .rpc("emit_event", {
@@ -365,7 +414,55 @@ export async function createLeadHandler(
     },
   });
 
+  if (compostoFeito) await registrarEfeitosDoComposto(ctx, a, (lead as { id: string }).id, compostoFeito);
+
   return lead as Record<string, unknown>;
+}
+
+/**
+ * Audit e evento do que o cadastro composto criou e vinculou (CA-11). Só ids e booleanos: CPF, e-mail, telefone e nome
+ * da pessoa nunca entram em `api_audit_log` nem em `event_log` (LGPD).
+ */
+async function registrarEfeitosDoComposto(
+  ctx: HandlerCtx,
+  a: ReturnType<typeof actorAuditPayload>,
+  leadId: string,
+  r: ResultadoDoNegocio,
+): Promise<void> {
+  const emitir = (tipo: string, entidade: string, id: string, payload: Record<string, unknown>) =>
+    createAdminClient()
+      .rpc("emit_event", {
+        p_event_type: tipo,
+        p_entity_kind: entidade,
+        p_entity_id: id,
+        p_payload: payload,
+        p_metadata: { request_id: ctx.requestId, ...a.metadataActor },
+        p_organization_id: ctx.organization_id,
+      })
+      .then(({ error }) => {
+        if (error) console.error(`[${tipo}] emit_event failed`, error.message);
+      });
+  const auditar = (action: AuditAction, resourceType: string, resourceId: string, metadata: Record<string, unknown>) =>
+    audit({
+      action,
+      actorUserId: a.actorUserId,
+      organizationId: ctx.organization_id,
+      resourceType,
+      resourceId,
+      requestId: ctx.requestId,
+      metadata: { ...a.metadataActor, lead_id: leadId, ...metadata },
+    });
+
+  if (r.contact_created && r.contact_id) await auditar("contact.created", "contact", r.contact_id, { via: "lead_create" });
+  if (r.company_created && r.company_id) await auditar("company.created", "crm_company", r.company_id, { via: "lead_create" });
+  if (r.company_id) {
+    await auditar("lead.company_linked", "crm_lead", leadId, { company_id: r.company_id });
+    await emitir("lead.company_linked", "crm_lead", leadId, { company_id: r.company_id });
+  }
+  for (const participanteId of r.participant_ids) {
+    await auditar("lead.participant_added", "crm_lead", leadId, { participant_id: participanteId });
+    await emitir("lead.participant_added", "crm_lead", leadId, { participant_id: participanteId });
+  }
 }
 
 // ---------------------------------------------------------------------------
