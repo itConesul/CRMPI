@@ -8560,6 +8560,14 @@ export const DICIONARIO: Traducoes = {
   "Departamento não encontrado nesta organização.": { es: "Departamento no encontrado en esta organización." },
   "Não foi possível criar o token.": { es: "No fue posible crear el token." },
   "Não foi possível ler os departamentos dos tokens.": { es: "No fue posible leer los departamentos de los tokens." },
+  "Sua conta não tem acesso": { es: "Tu cuenta no tiene acceso" },
+  "Esta conta não faz parte de nenhuma organização. O acesso é só por convite: peça um novo link ao administrador.": { es: "Esta cuenta no forma parte de ninguna organización. El acceso es solo por invitación: pide un nuevo enlace al administrador." },
+  "crie a sua senha.": { es: "crea tu contraseña." },
+  "Criar senha e entrar": { es: "Crear contraseña y entrar" },
+  "A senha precisa ter pelo menos 8 caracteres e ser igual nos dois campos.": { es: "La contraseña debe tener al menos 8 caracteres y ser igual en los dos campos." },
+  "Saia da conta atual e abra o link do convite de novo.": { es: "Cierra la sesión actual y abre de nuevo el enlace de la invitación." },
+  "Já existe uma conta para este e-mail. Entre, ou use Esqueci minha senha.": { es: "Ya existe una cuenta para este correo. Entra, o usa Olvidé mi contraseña." },
+  "Já tenho conta": { es: "Ya tengo cuenta" },
 };
 
 /**

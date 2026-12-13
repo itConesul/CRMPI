@@ -31,7 +31,7 @@ São conclusões de leitura de código.
 
 | Path | Guard próprio dentro da rota | Rate limit |
 |---|---|---|
-| `/`, `/login`, `/signup`, `/auth/confirm` | Supabase Auth | ❌ |
+| `/`, `/login`, `/signup` (só redireciona), `/auth/confirm` | Supabase Auth | ❌ |
 | `/team/accept-invite/:token` | HMAC-SHA256 + `timingSafeEqual` (`lib/auth/invite-token.ts`) | ❌ |
 | `/api/v1/health` | nenhum (por design) | ❌ |
 | `/api/v1/webhooks/waha/*` | HMAC-SHA512 + `timingSafeEqual` (`lib/waha/ingest.ts`) | ❌ |
@@ -84,8 +84,8 @@ Não há **nenhum** limite de tentativa em:
 
 - **`/login`** — e não existe lockout por conta: `grep` por `lockout` / `failed_attempts`
   não retorna nada. Senha fraca de operador é atacável na velocidade da rede.
-- **`/signup`** — criação de organização em massa; num self-host multi-tenant isso é
-  exaustão de recurso (e de cota de IA, se as chaves forem da instância).
+- **`/signup`** — não existe mais cadastro público (só convite): a rota redireciona, e o
+  provedor de auth tem de estar com o cadastro desligado (`docs/runbooks/deploy.md`).
 - **`/team/accept-invite/:token`** — o HMAC é forte, mas sem limite o atacante pode
   sondar indefinidamente e sem custo, e sem gerar sinal de alerta.
 - **Os 9 crons e `/api/internal/*`** — o secret é forte e a comparação é em tempo
