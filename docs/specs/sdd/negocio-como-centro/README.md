@@ -1,7 +1,7 @@
 # Negócio como centro: pessoa, empresa e participantes
 
 **Issue:** a abrir (migração do Pipedrive, Frente 8)
-**Estado:** `rascunho`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `aprovada`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** Claude, a pedido do dono do produto
 **Medido em:** `88eb464ca` (`origin/develop`)
 
@@ -27,4 +27,4 @@ cadastro (tela, API e captura) reaproveitar pessoa e empresa sem nunca deduplica
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] D1 a D7 decididas pelo dono em `05-revisao.md`
+- [x] D1 a D7 decididas pelo dono em `05-revisao.md`

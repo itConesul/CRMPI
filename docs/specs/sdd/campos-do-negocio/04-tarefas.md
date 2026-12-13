@@ -1,6 +1,6 @@
 # 04 — Tarefas
 
-Só começam depois que o estado do `README.md` for `aprovada` e depois que a Frente 8 estiver com o PR aberto e verde. Um PR por tarefa.
+Aprovada em 2026-12-13. Só começa depois que o PR da Frente 8 estiver aberto com os 5 checks verdes; a captura RD Station (T3) espera a amostra real do payload (D7). Um PR por tarefa.
 
 | # | Tarefa | Cobre | Prova | Feito |
 |---|---|---|---|---|

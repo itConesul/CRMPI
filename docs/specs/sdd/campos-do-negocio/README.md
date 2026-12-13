@@ -1,7 +1,7 @@
 # Campos obrigatórios do negócio (vêm do Pipedrive)
 
 **Issue:** a abrir (migração do Pipedrive, Frente 9)
-**Estado:** `rascunho`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `aprovada`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Autor:** Claude, a pedido do dono do produto
 **Medido em:** `88eb464ca` (`origin/develop`)
 
@@ -26,4 +26,4 @@ detalhe do negócio e poder ser filtrados na lista. Esta spec decide onde moram,
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] D1 a D8 decididas pelo dono em `05-revisao.md`
+- [x] D1 a D8 decididas pelo dono em `05-revisao.md`
