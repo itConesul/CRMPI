@@ -56,7 +56,11 @@ function colisaoDeContato(err: { code?: string; message?: string; details?: stri
 }
 
 async function existeVisivel(supabase: SB, tabela: "contacts" | "crm_companies", organizationId: string, id: string): Promise<boolean> {
-  const { data, error } = await supabase.from(tabela).select("id").eq("organization_id", organizationId).eq("id", id).maybeSingle();
+  // Tabela LITERAL em cada ramo: o varredor de visibilidade só verifica leitura de tabela que ele consegue nomear.
+  const { data, error } =
+    tabela === "contacts"
+      ? await supabase.from("contacts").select("id").eq("organization_id", organizationId).eq("id", id).maybeSingle()
+      : await supabase.from("crm_companies").select("id").eq("organization_id", organizationId).eq("id", id).maybeSingle();
   if (error) throw new Error("conferir_visibilidade_falhou");
   return data != null;
 }

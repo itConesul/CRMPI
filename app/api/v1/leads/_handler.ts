@@ -440,13 +440,13 @@ async function registrarEfeitosDoComposto(
       .then(({ error }) => {
         if (error) console.error(`[${tipo}] emit_event failed`, error.message);
       });
-  const auditar = (action: AuditAction, resourceType: string, resourceId: string, metadata: Record<string, unknown>) =>
+  const auditar = (action: AuditAction, resourceType: string, recursoId: string, metadata: Record<string, unknown>) =>
     audit({
       action,
       actorUserId: a.actorUserId,
       organizationId: ctx.organization_id,
       resourceType,
-      resourceId,
+      resourceId: recursoId,
       requestId: ctx.requestId,
       metadata: { ...a.metadataActor, lead_id: leadId, ...metadata },
     });
