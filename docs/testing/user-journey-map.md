@@ -2167,3 +2167,15 @@ Spec `tests/e2e/encerramento-atendimento.spec.ts`, caso CA-06/CA-15 (PRD-06, #72
 **Achado, não corrigido:** a barra de abas mede 433 px de conteúdo. Em 1280×720 ela tem 247 px, e Finalizadas,
 Arquivadas e Automático não aparecem inteiras; em 390×844 tem 317 px, e ficam de fora Arquivadas e Automático. Não
 há sinal de que existem mais abas.
+
+## Backlog da migração do Pipedrive (fora das Frentes 8 e 9) `[P2]` (2026-12-13)
+
+Pedidos do dono que NÃO entram agora; ficam registrados para não se perderem. Nenhum tem spec nem jornada ainda.
+
+| Item | Observação |
+|---|---|
+| Tipos de atividade configuráveis (os 12 do Pipedrive) | Hoje o tipo da atividade é vocabulário aberto no TypeScript (`crm_lead_activities.type`) |
+| Produtos no negócio, com quantidade, preço e desconto | O catálogo de faturamento do G2 é por empresa, outro desenho |
+| Probabilidade manual do negócio | |
+| "Visível para" por negócio | Esbarra na regra de visibilidade da spec 263; exige desenho próprio |
+| Campos N00 a N34 e Paralegal-* | Irão como `custom_fields` por funil, numa frente própria |
