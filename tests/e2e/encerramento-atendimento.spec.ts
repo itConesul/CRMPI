@@ -273,7 +273,7 @@ test("silêncio consulta proveniência real pelo PostgREST: legado e reabertura 
 });
 
 // PRD-06 (#72), T2: o ciclo do atendimento pela tela e as sete abas na coluna estreita.
-test("CA-06 e CA-15: finalizar muda de aba na hora, arquivar guarda, e as sete abas são alcançáveis", async ({
+test("CA-06, CA-15 e CA-16: finalizar muda de aba na hora, arquivar guarda, e as sete abas ficam à vista e são alcançáveis", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -366,6 +366,9 @@ test("CA-06 e CA-15: finalizar muda de aba na hora, arquivar guarda, e as sete a
         return {
           larguraDaBarra: Math.round(caixa.width),
           larguraDoConteudo: barra.scrollWidth,
+          larguraVisivel: barra.clientWidth,
+          // CA-16: linhas = tops distintos das abas (arredondados, para ignorar subpixel).
+          linhas: new Set(abas.map((a) => Math.round(a.getBoundingClientRect().top))).size,
           abas: abas.map((a) => {
             const r = a.getBoundingClientRect();
             return { nome: a.textContent, inteira: r.left >= caixa.left - 1 && r.right <= caixa.right + 1 };
@@ -376,6 +379,10 @@ test("CA-06 e CA-15: finalizar muda de aba na hora, arquivar guarda, e as sete a
       console.info(`[72] ${width}x${height} ${JSON.stringify(medida)}`);
       await page.screenshot({ path: `${evidence}/72-abas-${width}x${height}.png` });
       expect(medida.pagina).toBeLessThanOrEqual(width);
+      // CA-16 (T2b): as sete aparecem INTEIRAS dentro da barra, em no máximo duas linhas, sem rolar na horizontal.
+      expect(medida.abas.filter((a) => !a.inteira).map((a) => a.nome), `${width}×${height}: abas cortadas`).toEqual([]);
+      expect(medida.linhas, `${width}×${height}: linhas de abas`).toBeLessThanOrEqual(2);
+      expect(medida.larguraDoConteudo).toBeLessThanOrEqual(medida.larguraVisivel);
       for (const nome of nomes.slice(0, medida.abas.length)) {
         await aba(nome).click();
         await expect(aba(nome)).toHaveAttribute("aria-selected", "true");

@@ -31,14 +31,27 @@
  * guarda "se vazio, use X" nunca dispararia; o que resolve é preencher a tela.
  */
 
-import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+// SÓ tipos do @react-pdf aqui: o import de VALOR some em runtime. O worker roda sob `tsx` em modo CJS, e um
+// `import` estático vira `require` — que não acha o subpath `./en-us` do @react-pdf/hyphenate (só declara a
+// condição `import`), derrubando o dreno em processo (#262). A biblioteca é carregada por `import()` nativo, em
+// `renderLgpdPdf`; o resto do módulo não precisa dela.
+import type * as RP from "@react-pdf/renderer";
 import React from "react";
 
 import { env } from "@/lib/env";
 
 import type { ExportPayload } from "./export-collector";
 
-const styles = StyleSheet.create({
+// Os primitivos do @react-pdf são constantes de texto (`@react-pdf/primitives`) e `StyleSheet.create` devolve o
+// próprio objeto. Reproduzi-los aqui é o que deixa o módulo sem import de valor; o teste
+// `tests/unit/lgpd-pdf-primitivos.test.ts` compara com a biblioteca real e reprova se divergirem.
+export const PRIMITIVOS_PDF = { Document: "DOCUMENT", Page: "PAGE", Text: "TEXT", View: "VIEW" } as const;
+const Document = PRIMITIVOS_PDF.Document as unknown as typeof RP.Document;
+const Page = PRIMITIVOS_PDF.Page as unknown as typeof RP.Page;
+const Text = PRIMITIVOS_PDF.Text as unknown as typeof RP.Text;
+const View = PRIMITIVOS_PDF.View as unknown as typeof RP.View;
+
+const styles: RP.Styles = {
   page: {
     padding: 36,
     fontSize: 10,
@@ -87,7 +100,7 @@ const styles = StyleSheet.create({
     borderTop: "0.5pt solid #e5e7eb",
     paddingTop: 4,
   },
-});
+};
 
 interface Props {
   data: ExportPayload;
@@ -511,6 +524,7 @@ export async function renderLgpdPdf(
   options: { unsignedWarning?: boolean } = {},
 ): Promise<Buffer> {
   const element = <LgpdExportPdf data={data} unsignedWarning={options.unsignedWarning} />;
+  const { renderToBuffer } = await import("@react-pdf/renderer");
   const buf = await renderToBuffer(element);
   return buf as Buffer;
 }
