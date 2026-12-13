@@ -28,7 +28,7 @@
 7. **Contatos** têm `email`, `cpf_encrypted`/`cpf_hash`, endereço (0248). Com o P2 (#266) o CPF é cifrado no servidor (`lib/contacts/cpf.ts`);
    "tem CPF" = `cpf_encrypted is not null`, sem decifrar.
 8. **O P4 da spec 264 (N:N de empresas) e o P3 (telefones extras) NÃO existem** na develop: `contact_companies` e `contact_phones` têm zero
-   ocorrências em `baseline.sql`. Esta spec **não depende** deles; se o P4 entrar, "pagador" precisa decidir qual das N empresas paga (Q6).
+   ocorrências em `baseline.sql`. Esta spec **não depende** deles; se o P4 entrar, "pagador" precisa decidir qual das N empresas paga (Q6). (Superado em 2026-12-13: o pagador é a empresa do **negócio**, §2.4.)
 9. **Central:** `agent_inbox_items`, com `kind` num CHECK definido **uma vez** no baseline (teste `baseline-constraint-reconstruida`) e políticas
    restritivas por tipo. Tipo novo = migration + apêndice + 4 lugares de TypeScript (repository, copy, destino, dicionário). Mesmo molde do
    `access_removed_with_cards` da spec 263.
@@ -129,7 +129,18 @@ Editável em Configurações › Organização; Zod central em `lib/schemas/sett
 - **Onde mora o quê (G1b):** o tipo e a conferência de ids repetidos em `lib/crm/catalogo-de-faturamento.ts` (`defeitosDoCatalogo`, pura); a falta em `lib/crm/faltas.ts` e a regra em `lib/crm/validar-ganho.ts`. O **G2** chama `defeitosDoCatalogo` ao salvar e recusa o salvamento enquanto houver defeito; a imutabilidade do `id` e o filtro da tela também são do G2.
 
 ### 2.4 Pagador
-`resolverPagador(lead)`: se `contacts.company_id` do contato do negócio existe → **empresa**; senão → **contato**. Faltas por tipo:
+**Decisão do dono (2026-12-13, `05-revisao.md`, "Pagador = vínculo do negócio"):** o pagador **não tem vínculo próprio**. Ele nasce do que o
+negócio já tem (Frente 8, `negocio-como-centro`) e pode ser trocado, **mexendo nesse mesmo vínculo**:
+
+- `resolverPagador(lead)`: se `crm_leads.company_id` existe → **empresa**; senão → a **pessoa** (`crm_leads.contact_id`). Nada de ler
+  `contacts.company_id` (a empresa da pessoa deixou de decidir; D3 da Frente 8: sem herança silenciosa).
+- **Trocar o pagador** = escolher, entre a empresa e a pessoa do negócio, quem paga; a rota grava em `crm_leads.company_id` / `contact_id`, as
+  mesmas colunas que a tela do negócio edita. **Não existe `payer_*`, nem tabela, nem campo em `custom_fields`**: um segundo vínculo
+  paralelo envelheceria divergente do primeiro (anti-pattern 2).
+- O `fn_ganho_estado_hash` (§2.2) passa a conter `crm_leads.company_id` e o estado do pagador **lido por ele**, e não mais o da empresa do contato.
+- Depende da T1 da Frente 8 (coluna `crm_leads.company_id`). O código do G1 que lê `contacts.company_id` é trocado **no G3**, junto da tela.
+
+Faltas por tipo:
 - empresa: `cnpj`, e-mail (Q5), endereço completo; contato: `cpf_encrypted`, `email`, endereço completo.
 - "Endereço completo com CEP" = `postal_code`, `street`, `street_number`, `district`, `city`, `state` preenchidos; `address_complement` opcional.
 O mapeamento fica numa constante única (`lib/crm/pagador.ts`), não repetida na tela.
