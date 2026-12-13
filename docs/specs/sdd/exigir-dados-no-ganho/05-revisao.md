@@ -118,7 +118,7 @@ Frente 8. Pode ser trocado, e **não existe um segundo vínculo paralelo**.
 | `resolverPagador` lê `crm_leads.company_id`, não `contacts.company_id` | `02` §2.4 |
 | Trocar o pagador grava no vínculo do negócio, sem coluna nem tabela de pagador | `02` §2.4 |
 | O selo (`fn_ganho_estado_hash`) cobre o `company_id` do negócio | `02` §2.4 |
-| O P4 (N empresas por contato) deixa de ser pendência: o pagador não passa por `contacts.company_id` | `02` §0, item 8 |
+| O P4 (N empresas por contato) deixa de ser pendência: o pagador não passa por `contacts.company_id` | `02` §1, item 8 |
 
 **Interpretação minha, a confirmar:** "pode ser trocado" = trocar **o vínculo do negócio** (a empresa ou a pessoa dele), de modo que a mudança
 também aparece na tela do negócio. Se a intenção era poder trocar o pagador **sem** mexer no negócio, isso exigiria o segundo vínculo que a

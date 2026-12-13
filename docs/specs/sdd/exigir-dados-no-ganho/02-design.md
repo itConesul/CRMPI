@@ -21,7 +21,7 @@
 4. **`CustomFieldDef`** (`lib/schemas/settings.ts` l.130–158): `key,label,type,required,options`. Não tem `required_on_won`, `placeholder` nem
    `help`. Os campos do funil vêm de `pipeline.settings.fields` via `lib/leads/campos-do-funil.ts`; os valores vivem em `crm_leads.custom_fields`
    (`jsonb`). NÃO VERIFICADO (NV-1): se `required` é cobrado em algum lugar além da tela.
-5. **O negócio já tem `value_cents` (bigint)** e `owner_user_id`; **não tem `company_id`** — a empresa chega por `contacts.company_id` (spec 171,
+5. **O negócio já tem `value_cents` (bigint)** e `owner_user_id`; **não tem `company_id`** (medido no SHA acima; a Frente 8 T1, migration 0268, acrescenta, e o pagador passa a usá-la, §2.4) — a empresa chega por `contacts.company_id` (spec 171,
    vínculo 1:1). O brief pede "Valor total" como campo `number` do funil: **duplica** `value_cents` (DIRC). Ver Q4.
 6. **A tabela de empresas** (`crm_companies`, migrations 0247/0248, **no `baseline.sql`** — `create table if not exists public.crm_companies`, conferido na revisão do #290; NV-2 resolvido) tem `cnpj`, `email`, `postal_code, street, street_number, address_complement, district, city, state` e inscrições. **Não há "e-mail de cobrança"
    separado**: só `email`. Ver Q5.
