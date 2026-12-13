@@ -76,6 +76,7 @@ interface Excecao {
  */
 const PROVA_PROPRIA: readonly Excecao[] = [
   { tabela: "scheduled_messages", razao: "tests/invariants/mensagens-agendadas-acesso-e-anonimizacao.test.ts — JWT do admin da org B lê zero da agendada da org A; setor, unidade e papel restringem a leitura; authenticated não insere, altera nem apaga; a FK composta recusa conversa de outra organização" },
+  { tabela: "crm_lead_participants", razao: "tests/invariants/negocio-como-centro.test.ts — JWT do admin da org B lê zero do participante da org A; o agente de outro funil também; authenticated não insere, altera nem apaga; a FK composta recusa pessoa e negócio de outra organização" },
   { tabela: "crm_companies", razao: "tests/invariants/empresas-isolamento-e-papel.test.ts — JWT de A e de B não leem a empresa da outra, admin de B não escreve em A, e a FK composta recusa contato de outra organização" },
   {
     tabela: "departments",
