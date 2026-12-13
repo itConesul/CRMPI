@@ -107,7 +107,7 @@ export async function authRateLimited(
  * normal e ainda assim tirar o custo-zero do ataque:
  *  - login: quem erra a senha 5 vezes na mesma conta em 5 min quase sempre é
  *    script; o teto por IP é mais folgado por causa de NAT corporativo.
- *  - signup e convite: fluxos raros por pessoa, teto baixo.
+ *  - convite: fluxo raro por pessoa, teto baixo.
  */
 /** Teto de produção por IP no login. Congelado por teste — ver `LOGIN_IP_DEFAULT` abaixo. */
 const LOGIN_IP_DEFAULT = 60;
@@ -135,14 +135,8 @@ function loginIpLimit(): number {
 
 export const AUTH_LIMITS = {
   login: { ip: loginIpLimit(), id: 5, windowSec: 300 },
-  signup: { ip: 20, windowSec: 3600 },
   reset: { ip: 30, id: 3, windowSec: 3600 },
   invite_accept: { ip: 60, windowSec: 3600 },
-  // Recuperação do primeiro acesso: o teto mais apertado da lista, e de
-  // propósito. Cada acerto CRIA uma organização, e o caminho legítimo é
-  // usado UMA vez na vida de uma conta — 3 por hora por identidade já é
-  // folga para quem errou o nome duas vezes.
-  org_recovery: { ip: 5, id: 3, windowSec: 3600 },
   // Trocar a própria senha pede a senha ATUAL, então o formulário é um oráculo
   // de senha para quem tem só a sessão. O teto é por CONTA (id = id do usuário),
   // conta toda tentativa e usa balde próprio — separado do `login`, para que

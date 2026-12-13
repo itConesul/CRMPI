@@ -101,15 +101,6 @@ export default async function LoginPage({
             {t("Esqueci minha senha")}
           </Link>
         </p>
-        <p className="text-muted-foreground">
-          {t("Não tem conta?")}{" "}
-          <Link
-            href="/signup"
-            className="font-black uppercase tracking-widest text-accent underline decoration-gold/30 underline-offset-4 transition-colors hover:text-gold-ink"
-          >
-            {t("Criar conta")}
-          </Link>
-        </p>
       </div>
     </div>
   );

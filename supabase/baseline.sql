@@ -25959,6 +25959,174 @@ create trigger trg_contacts_anonimizado_redige_agendadas
   when (new.is_anonymized = true and coalesce(old.is_anonymized, false) = false)
   execute function public.fn_contato_anonimizado_redige_agendadas();
 
+-- ---- negócio como centro: empresa do negócio e participantes (migration 0268) ----
+-- Spec docs/specs/sdd/negocio-como-centro/ (T1), aprovada pelo dono em 2026-12-13 (D1 a D7).
+-- O negócio ganha a SUA empresa (independente de `contacts.company_id`) e uma lista de participantes além da pessoa
+-- principal (`crm_leads.contact_id`). Só ADICIONA: coluna nullable e tabela nova e vazia. Idempotente.
+-- O navegador só LÊ participantes; criar, trocar e remover é do servidor (service_role), com audit.
+
+-- O PAR que a FK composta de participantes referencia. `id` já é a chave primária; o índice só dá o par ao Postgres.
+create unique index if not exists contacts_id_organization_id_key
+  on public.contacts (id, organization_id);
+
+-- D1 · `crm_leads.company_id`: empresa do negócio. FK composta (a checagem de FK não passa pela RLS, então é ela que recusa
+-- empresa de OUTRA organização); `on delete set null (company_id)` não apaga o negócio se a empresa sair.
+alter table public.crm_leads add column if not exists company_id uuid;
+
+do $fk$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'crm_leads_company_fk' and conrelid = 'public.crm_leads'::regclass) then
+    alter table public.crm_leads add constraint crm_leads_company_fk
+      foreign key (organization_id, company_id)
+      references public.crm_companies (organization_id, id)
+      on delete set null (company_id)
+      not valid;
+  end if;
+end $fk$;
+
+-- VALIDATE à parte: o lock não bloqueia leitura nem escrita. A coluna acabou de nascer, toda nula (FK não valida `null`).
+do $fk$
+begin
+  if exists (select 1 from pg_constraint where conname = 'crm_leads_company_fk' and conrelid = 'public.crm_leads'::regclass and not convalidated) then
+    alter table public.crm_leads validate constraint crm_leads_company_fk;
+  end if;
+end $fk$;
+
+create index if not exists idx_crm_leads_company
+  on public.crm_leads (organization_id, company_id) where company_id is not null;
+
+-- D4 · Backfill: copia a empresa que a pessoa do negócio tem HOJE, uma vez, só onde o negócio ainda não tem empresa. Sem ID
+-- fixo, na MESMA organização, e sem gatilho de sincronia depois (seria o mesmo dado em dois lugares, sincronizado).
+-- Re-aplicar é um no-op: a condição `company_id is null` exclui o que já foi preenchido.
+update public.crm_leads l
+   set company_id = c.company_id
+  from public.contacts c
+ where l.contact_id = c.id
+   and c.organization_id = l.organization_id
+   and l.company_id is null
+   and c.company_id is not null;
+
+-- D2 · Participantes: outras pessoas no negócio, com um papel opcional. A principal fica em `crm_leads.contact_id`.
+-- O vocabulário do papel é ABERTO (sem CHECK de lista), só com limite de tamanho.
+create table if not exists public.crm_lead_participants (
+  id                 uuid primary key default gen_random_uuid(),
+  organization_id    uuid not null references public.organizations(id) on delete cascade,
+  lead_id            uuid not null,
+  -- FK SIMPLES, além da composta: `fn_mesclar_contatos` só reponta FKs de UMA coluna (lê o catálogo e pula as compostas). Sem
+  -- esta, participante de contato mesclado ficaria apontando para a lápide, em silêncio.
+  contact_id         uuid not null references public.contacts(id) on delete cascade,
+  role               text,
+  created_at         timestamptz not null default now(),
+  created_by_user_id uuid references auth.users(id) on delete set null,
+  constraint crm_lead_participants_lead_fk foreign key (lead_id, organization_id)
+    references public.crm_leads (id, organization_id) on delete cascade,
+  constraint crm_lead_participants_contact_org_fk foreign key (contact_id, organization_id)
+    references public.contacts (id, organization_id) on delete cascade,
+  constraint crm_lead_participants_unique unique (lead_id, contact_id),
+  constraint crm_lead_participants_role_check
+    check (role is null or char_length(btrim(role)) between 1 and 60)
+);
+
+create index if not exists idx_crm_lead_participants_contact
+  on public.crm_lead_participants (organization_id, contact_id);
+
+alter table public.crm_lead_participants enable row level security;
+
+revoke all on table public.crm_lead_participants from public, anon, authenticated;
+grant select on table public.crm_lead_participants to authenticated;
+grant all on table public.crm_lead_participants to service_role;
+
+-- Participante é visível a quem vê o NEGÓCIO. O `exists` roda sob a RLS de quem consulta e repete `fn_can_view_lead` de
+-- propósito: organização, unidade, departamento e funil vêm do próprio negócio, e nenhuma política nova os reescreve.
+drop policy if exists crm_lead_participants_select on public.crm_lead_participants;
+create policy crm_lead_participants_select on public.crm_lead_participants
+  for select to authenticated using (
+    exists (select 1 from public.crm_leads l
+             where l.id = crm_lead_participants.lead_id
+               and l.organization_id = crm_lead_participants.organization_id
+               and public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id))
+  );
+
+-- ---- campos do negócio: origem, campanha, área de interesse, indicação e perfil (migration 0269) ----
+-- Spec docs/specs/sdd/campos-do-negocio/ (T1), aprovada pelo dono em 2026-12-13 (D1 a D8; D3 = `origin`, não `source`).
+-- Só ADICIONA: nove colunas nullable em `crm_leads`, uma FK composta, checagens que linha antiga satisfaz (colunas nulas) e
+-- três índices parciais. Idempotente; sem backfill de valor (nenhum dado antigo mapeia com segurança para estes campos).
+-- `source` NÃO é tocado: segue sendo o canal técnico e compõe `uniq_crm_leads_org_source_external`.
+
+-- O PAR que a FK composta do indicador referencia (o mesmo índice que a 0268 cria; `if not exists` torna a ordem irrelevante).
+create unique index if not exists contacts_id_organization_id_key
+  on public.contacts (id, organization_id);
+
+alter table public.crm_leads
+  add column if not exists referred_by_contact_id uuid,
+  add column if not exists referred_by_text       text,
+  add column if not exists origin                 text,
+  add column if not exists origin_url             text,
+  add column if not exists origin_comment         text,
+  add column if not exists ads_campaign           text,
+  add column if not exists interest_area          text,
+  add column if not exists person_type            text,
+  add column if not exists company_incorporated   boolean;
+
+-- D2 · Indicado Por: pessoa do CRM (FK) OU texto livre, nunca os dois. A FK é composta para a checagem recusar contato de
+-- OUTRA organização; `on delete set null (coluna)` não apaga o negócio se a pessoa sair.
+do $fk$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'crm_leads_referred_by_contact_fk' and conrelid = 'public.crm_leads'::regclass) then
+    alter table public.crm_leads add constraint crm_leads_referred_by_contact_fk
+      foreign key (organization_id, referred_by_contact_id)
+      references public.contacts (organization_id, id)
+      on delete set null (referred_by_contact_id)
+      not valid;
+  end if;
+end $fk$;
+
+do $fk$
+begin
+  if exists (select 1 from pg_constraint where conname = 'crm_leads_referred_by_contact_fk' and conrelid = 'public.crm_leads'::regclass and not convalidated) then
+    alter table public.crm_leads validate constraint crm_leads_referred_by_contact_fk;
+  end if;
+end $fk$;
+
+-- Checagens: toda linha antiga as satisfaz (as colunas nascem nulas). `person_type` é vocabulário FECHADO de dois valores;
+-- `origin` e `interest_area` ficam SEM lista (D3, D4: o vocabulário vive em `organizations.settings.lead_vocabularies`).
+do $chk$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'crm_leads_referred_by_exclusivo_check' and conrelid = 'public.crm_leads'::regclass) then
+    alter table public.crm_leads add constraint crm_leads_referred_by_exclusivo_check
+      check (num_nonnulls(referred_by_contact_id, referred_by_text) <= 1);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'crm_leads_person_type_check' and conrelid = 'public.crm_leads'::regclass) then
+    alter table public.crm_leads add constraint crm_leads_person_type_check
+      check (person_type is null or person_type in ('pf', 'pj'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'crm_leads_campos_do_negocio_tamanho_check' and conrelid = 'public.crm_leads'::regclass) then
+    alter table public.crm_leads add constraint crm_leads_campos_do_negocio_tamanho_check
+      check (
+            (referred_by_text is null or char_length(referred_by_text) <= 200)
+        and (origin           is null or char_length(origin)           <= 100)
+        and (origin_url       is null or char_length(origin_url)       <= 2000)
+        and (origin_comment   is null or char_length(origin_comment)   <= 1000)
+        and (ads_campaign     is null or char_length(ads_campaign)     <= 200)
+        and (interest_area    is null or char_length(interest_area)    <= 100)
+      );
+  end if;
+end $chk$;
+
+-- Índices parciais: só os três campos que a lista filtra (RF-3).
+create index if not exists idx_crm_leads_origin
+  on public.crm_leads (organization_id, origin) where origin is not null;
+create index if not exists idx_crm_leads_ads_campaign
+  on public.crm_leads (organization_id, ads_campaign) where ads_campaign is not null;
+create index if not exists idx_crm_leads_interest_area
+  on public.crm_leads (organization_id, interest_area) where interest_area is not null;
+
+-- Quem lê o catálogo (psql, Supabase Studio, MCP) tem de achar a diferença entre os dois campos sem abrir a spec.
+comment on column public.crm_leads.source is
+  'Canal técnico de entrada do negócio (manual, webhook, whatsapp, automation, reactivation, planilha). Imutável pela tela; compõe a chave de idempotência uniq_crm_leads_org_source_external.';
+comment on column public.crm_leads.origin is
+  'Origem comercial do negócio (ex.: Indicação, Google Ads), escolhida pelo vendedor ou mapeada do RD Station. Vocabulário aberto em organizations.settings.lead_vocabularies; não entra na idempotência.';
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
@@ -27112,83 +27280,3 @@ create policy "crm_pipelines_select" on public.crm_pipelines
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, id, department_id))
   );
-
--- ---- campos do negócio: origem, campanha, área de interesse, indicação e perfil (migration 0269) ----
--- Spec docs/specs/sdd/campos-do-negocio/ (T1), aprovada pelo dono em 2026-12-13 (D1 a D8; D3 = `origin`, não `source`).
--- Só ADICIONA: nove colunas nullable em `crm_leads`, uma FK composta, checagens que linha antiga satisfaz (colunas nulas) e
--- três índices parciais. Idempotente; sem backfill de valor (nenhum dado antigo mapeia com segurança para estes campos).
--- `source` NÃO é tocado: segue sendo o canal técnico e compõe `uniq_crm_leads_org_source_external`.
-
--- O PAR que a FK composta do indicador referencia (o mesmo índice que a 0268 cria; `if not exists` torna a ordem irrelevante).
-create unique index if not exists contacts_id_organization_id_key
-  on public.contacts (id, organization_id);
-
-alter table public.crm_leads
-  add column if not exists referred_by_contact_id uuid,
-  add column if not exists referred_by_text       text,
-  add column if not exists origin                 text,
-  add column if not exists origin_url             text,
-  add column if not exists origin_comment         text,
-  add column if not exists ads_campaign           text,
-  add column if not exists interest_area          text,
-  add column if not exists person_type            text,
-  add column if not exists company_incorporated   boolean;
-
--- D2 · Indicado Por: pessoa do CRM (FK) OU texto livre, nunca os dois. A FK é composta para a checagem recusar contato de
--- OUTRA organização; `on delete set null (coluna)` não apaga o negócio se a pessoa sair.
-do $fk$
-begin
-  if not exists (select 1 from pg_constraint where conname = 'crm_leads_referred_by_contact_fk' and conrelid = 'public.crm_leads'::regclass) then
-    alter table public.crm_leads add constraint crm_leads_referred_by_contact_fk
-      foreign key (organization_id, referred_by_contact_id)
-      references public.contacts (organization_id, id)
-      on delete set null (referred_by_contact_id)
-      not valid;
-  end if;
-end $fk$;
-
-do $fk$
-begin
-  if exists (select 1 from pg_constraint where conname = 'crm_leads_referred_by_contact_fk' and conrelid = 'public.crm_leads'::regclass and not convalidated) then
-    alter table public.crm_leads validate constraint crm_leads_referred_by_contact_fk;
-  end if;
-end $fk$;
-
--- Checagens: toda linha antiga as satisfaz (as colunas nascem nulas). `person_type` é vocabulário FECHADO de dois valores;
--- `origin` e `interest_area` ficam SEM lista (D3, D4: o vocabulário vive em `organizations.settings.lead_vocabularies`).
-do $chk$
-begin
-  if not exists (select 1 from pg_constraint where conname = 'crm_leads_referred_by_exclusivo_check' and conrelid = 'public.crm_leads'::regclass) then
-    alter table public.crm_leads add constraint crm_leads_referred_by_exclusivo_check
-      check (num_nonnulls(referred_by_contact_id, referred_by_text) <= 1);
-  end if;
-  if not exists (select 1 from pg_constraint where conname = 'crm_leads_person_type_check' and conrelid = 'public.crm_leads'::regclass) then
-    alter table public.crm_leads add constraint crm_leads_person_type_check
-      check (person_type is null or person_type in ('pf', 'pj'));
-  end if;
-  if not exists (select 1 from pg_constraint where conname = 'crm_leads_campos_do_negocio_tamanho_check' and conrelid = 'public.crm_leads'::regclass) then
-    alter table public.crm_leads add constraint crm_leads_campos_do_negocio_tamanho_check
-      check (
-            (referred_by_text is null or char_length(referred_by_text) <= 200)
-        and (origin           is null or char_length(origin)           <= 100)
-        and (origin_url       is null or char_length(origin_url)       <= 2000)
-        and (origin_comment   is null or char_length(origin_comment)   <= 1000)
-        and (ads_campaign     is null or char_length(ads_campaign)     <= 200)
-        and (interest_area    is null or char_length(interest_area)    <= 100)
-      );
-  end if;
-end $chk$;
-
--- Índices parciais: só os três campos que a lista filtra (RF-3).
-create index if not exists idx_crm_leads_origin
-  on public.crm_leads (organization_id, origin) where origin is not null;
-create index if not exists idx_crm_leads_ads_campaign
-  on public.crm_leads (organization_id, ads_campaign) where ads_campaign is not null;
-create index if not exists idx_crm_leads_interest_area
-  on public.crm_leads (organization_id, interest_area) where interest_area is not null;
-
--- Quem lê o catálogo (psql, Supabase Studio, MCP) tem de achar a diferença entre os dois campos sem abrir a spec.
-comment on column public.crm_leads.source is
-  'Canal técnico de entrada do negócio (manual, webhook, whatsapp, automation, reactivation, planilha). Imutável pela tela; compõe a chave de idempotência uniq_crm_leads_org_source_external.';
-comment on column public.crm_leads.origin is
-  'Origem comercial do negócio (ex.: Indicação, Google Ads), escolhida pelo vendedor ou mapeada do RD Station. Vocabulário aberto em organizations.settings.lead_vocabularies; não entra na idempotência.';
