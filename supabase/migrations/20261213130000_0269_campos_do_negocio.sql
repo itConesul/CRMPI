@@ -72,3 +72,9 @@ create index if not exists idx_crm_leads_ads_campaign
   on public.crm_leads (organization_id, ads_campaign) where ads_campaign is not null;
 create index if not exists idx_crm_leads_interest_area
   on public.crm_leads (organization_id, interest_area) where interest_area is not null;
+
+-- Quem lê o catálogo (psql, Supabase Studio, MCP) tem de achar a diferença entre os dois campos sem abrir a spec.
+comment on column public.crm_leads.source is
+  'Canal técnico de entrada do negócio (manual, webhook, whatsapp, automation, reactivation, planilha). Imutável pela tela; compõe a chave de idempotência uniq_crm_leads_org_source_external.';
+comment on column public.crm_leads.origin is
+  'Origem comercial do negócio (ex.: Indicação, Google Ads), escolhida pelo vendedor ou mapeada do RD Station. Vocabulário aberto em organizations.settings.lead_vocabularies; não entra na idempotência.';
