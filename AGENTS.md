@@ -206,7 +206,7 @@ Medido em 2026-08-14 @ `741c4ec8`, com o comando ao lado de cada número:
   Esta linha dizia "existe em 2 pontos; login e signup estão sem" — era o estado anterior à
   issue #64, e o `docs/threat-model.md` ainda carrega a versão velha, com nota de reauditoria.
 - Fallback do rate limit é **em memória** — sem Upstash configurado o limite é por processo.
-- `Idempotency-Key` implementado em **1** rota, apesar de o contrato prometer nos POSTs de criação.
+- `Idempotency-Key` NÃO vale em todo POST de criação, apesar de o contrato prometer. Quando vale, mora na tabela `idempotency_keys` (24 h, por organização; não é Upstash). Quais rotas honram: `grep -rln 'Idempotency-Key' app/api/v1/`. Limite conhecido da janela concorrente: issue #321.
 - **`.env.example` está completo** — medido em 2026-08-14: das 45 chaves de `lib/env.ts`, a
   única ausente é `NODE_ENV`, que não é configuração do operador. Esta linha dizia que faltavam
   6, "incluindo 3 secrets"; os três (`IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET`,
