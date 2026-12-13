@@ -13,7 +13,7 @@
  */
 export type DestinoDoConvite =
   | { tipo: "entrar"; href: string }
-  | { tipo: "cadastrar"; href: string }
+  | { tipo: "definir_senha" }
   | { tipo: "escolher" };
 
 export function destinoDoConvite(
@@ -29,7 +29,7 @@ export function destinoDoConvite(
     };
   }
   if (contaExiste === false) {
-    return { tipo: "cadastrar", href: `/signup?invite=${encodeURIComponent(token)}` };
+    return { tipo: "definir_senha" };
   }
   return { tipo: "escolher" };
 }

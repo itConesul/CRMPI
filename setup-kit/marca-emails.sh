@@ -95,6 +95,8 @@ instrua_e_saia() {
   c_ylw "⚠ $1"
   printf '\n' >&2
   c_dim "  Para fazer à mão, no painel do Supabase:"
+  c_dim "    0. Authentication → Sign In / Providers → DESLIGUE \"Allow new users to sign up\""
+  c_dim "         (Supabase próprio: GOTRUE_DISABLE_SIGNUP=true)"
   c_dim "    1. Authentication → URL Configuration"
   c_dim "         Site URL:      ${APP_URL:-https://SEU_DOMINIO}"
   c_dim "         Redirect URLs: ${APP_URL:-https://SEU_DOMINIO}/auth/confirm"
@@ -293,6 +295,19 @@ atual="$(api GET "/projects/$REF/config/auth")"
 case "$atual" in
   *'"message"'*) instrua_e_saia "a API do Supabase recusou a leitura: $(json_str "$atual" message)";;
 esac
+
+# ── 3b. Cadastro público DESLIGADO ─────────────────────────────────────────
+#
+# O sistema é de uso de uma empresa só: conta nasce por convite (o servidor cria o usuário com a service role, que não
+# é afetada) e a primeira vem do bootstrap-owner. Sem isto, o provedor aceita cadastro direto com a anon key, que vai
+# para o navegador. PATCH próprio, para não depender de os modelos subirem.
+api PATCH "/projects/$REF/config/auth" "{\"disable_signup\": true}" >/dev/null || true
+if grep -qE '"disable_signup"[[:space:]]*:[[:space:]]*true' <<<"$(api GET "/projects/$REF/config/auth")"; then
+  c_grn "✓ cadastro público desligado no projeto Supabase (conferido)"
+else
+  c_ylw "⚠ NÃO consegui desligar o cadastro público. Desligue à mão no painel do Supabase:"
+  c_ylw "    Authentication → Sign In / Providers → \"Allow new users to sign up\" DESLIGADO"
+fi
 
 # ── 4. Site URL e Redirect URLs: acrescentar, nunca substituir ─────────────
 #
