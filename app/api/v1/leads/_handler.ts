@@ -246,8 +246,8 @@ export async function createLeadHandler(
     /** Interno (webhook inbound) — idempotência via uniq_crm_leads_org_source_external. */
     external_id?: string;
   },
-  /** Só o cadastro COMPOSTO (pessoa/empresa/participantes) usa: papel da sessão e `Idempotency-Key`. */
-  opts?: { papel?: Role; idempotencyKey?: string | null },
+  /** Só o cadastro COMPOSTO (pessoa/empresa/participantes) usa: o papel da sessão. */
+  opts?: { papel?: Role },
 ): Promise<Record<string, unknown>> {
   // Validate stage belongs to pipeline within active org.
   const { data: stage, error: stageErr } = await supabase
@@ -336,7 +336,6 @@ export async function createLeadHandler(
             position_in_stage: nextPos,
           },
           entrada: { person: input.person, company: input.company, participants: input.participants },
-          idempotencyKey: opts.idempotencyKey,
         });
         return supabase.from("crm_leads").select(LEAD_COLS).eq("id", resultadoComposto.lead_id).single();
       })()
@@ -378,7 +377,6 @@ export async function createLeadHandler(
   }
 
   const compostoFeito = resultadoComposto as ResultadoDoNegocio | null;
-  if (compostoFeito?.replay) return { ...(lead as Record<string, unknown>), idempotent_replay: true };
 
   const a = actorAuditPayload(ctx.actor);
   await createAdminClient()

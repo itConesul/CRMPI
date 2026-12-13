@@ -19,6 +19,11 @@ const id = (bloco: string, n: number) => `0270aaaa-${bloco}-4000-8000-0000000000
 const ORG = id("0000", 1);
 const ORG_B = id("0000", 2);
 const ATOR = id("1111", 1);
+const AG_COM_ACESSO = id("1111", 2); // agent com acesso ao funil
+const AG_SEM_ACESSO = id("1111", 3); // agent SEM acesso ao funil
+const VIEWER = id("1111", 4);
+const DE_FORA = id("1111", 5); // admin só da ORG_B: não é membro da ORG
+const ORFAO = id("3333", 4); // pessoa sem negócio, criada pelo ATOR: só gerente, admin e o criador a enxergam
 const PESSOA = id("3333", 1);
 const OUTRA = id("3333", 2);
 const PESSOA_FORA = id("3333", 3);
@@ -43,10 +48,10 @@ const NEGOCIO = (extra: Record<string, unknown> = {}) =>
   JSON.stringify({ pipeline_id: FUNIL, stage_id: ETAPA, title: "Negócio", position_in_stage: 1000, ...extra });
 
 /** Chama a função e devolve o JSON de resposta. Dollar-quoting evita escapar aspas. */
-function criar(opts: { negocio?: string; pessoa?: unknown; empresa?: unknown; participantes?: unknown[]; org?: string }) {
+function criar(opts: { negocio?: string; pessoa?: unknown; empresa?: unknown; participantes?: unknown[]; org?: string; ator?: string }) {
   const j = (v: unknown) => `$j$${JSON.stringify(v)}$j$::jsonb`;
   const out = sql(`select public.fn_criar_negocio(
-    '${opts.org ?? ORG}', '${ATOR}', $j$${opts.negocio ?? NEGOCIO()}$j$::jsonb,
+    '${opts.org ?? ORG}', '${opts.ator ?? ATOR}', $j$${opts.negocio ?? NEGOCIO()}$j$::jsonb,
     ${opts.pessoa === undefined ? "null" : j(opts.pessoa)},
     ${opts.empresa === undefined ? "null" : j(opts.empresa)},
     ${j(opts.participantes ?? [])}
@@ -61,6 +66,13 @@ function criar(opts: { negocio?: string; pessoa?: unknown; empresa?: unknown; pa
   };
 }
 
+const interruptor = (ligado: boolean) =>
+  sql(
+    ligado
+      ? `update public.organizations set settings = jsonb_set(coalesce(settings,'{}'::jsonb), '{unit_access}', '{"enabled": true}'::jsonb) where id = '${ORG}'`
+      : `update public.organizations set settings = coalesce(settings,'{}'::jsonb) - 'unit_access' where id = '${ORG}'`,
+  );
+
 const conta = (consulta: string) => Number(sql(consulta).trim());
 const contatos = () => conta(`select count(*) from public.contacts where organization_id = '${ORG}'`);
 const empresas = () => conta(`select count(*) from public.crm_companies where organization_id = '${ORG}'`);
@@ -68,18 +80,26 @@ const negocios = () => conta(`select count(*) from public.crm_leads where organi
 
 beforeAll(() => {
   sql(`
-    insert into auth.users (id, email) values ('${ATOR}', 'criar@invariant.test') on conflict do nothing;
+    insert into auth.users (id, email) values
+      ${[ATOR, AG_COM_ACESSO, AG_SEM_ACESSO, VIEWER, DE_FORA].map((u, i) => `('${u}', 'criar-${i}@invariant.test')`).join(", ")} on conflict do nothing;
     insert into public.organizations (id, slug, legal_name, display_name, settings) values
       ('${ORG}', 'criar-inv', 'Criar', 'Criar', '{"visibility_mode": "all"}'::jsonb),
       ('${ORG_B}', 'criar-inv-b', 'Outra', 'Outra', '{"visibility_mode": "all"}'::jsonb) on conflict do nothing;
+    insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
+      ('${ATOR}', '${ORG}', 'admin', now()), ('${AG_COM_ACESSO}', '${ORG}', 'agent', now()),
+      ('${AG_SEM_ACESSO}', '${ORG}', 'agent', now()), ('${VIEWER}', '${ORG}', 'viewer', now()),
+      ('${DE_FORA}', '${ORG_B}', 'admin', now()) on conflict do nothing;
     insert into public.crm_companies (id, organization_id, name) values
       ('${EMPRESA}', '${ORG}', 'Empresa A'), ('${EMPRESA_FORA}', '${ORG_B}', 'Empresa de fora') on conflict do nothing;
     insert into public.contacts (id, organization_id, display_name) values
       ('${PESSOA}', '${ORG}', 'Pessoa'), ('${OUTRA}', '${ORG}', 'Outra pessoa'), ('${PESSOA_FORA}', '${ORG_B}', 'Pessoa de fora') on conflict do nothing;
+    insert into public.contacts (id, organization_id, display_name, created_by_user_id) values
+      ('${ORFAO}', '${ORG}', 'Pessoa órfã', '${ATOR}') on conflict do nothing;
     insert into public.crm_pipelines (id, organization_id, name, slug) values
       ('${FUNIL}', '${ORG}', 'Funil', 'funil-criar'), ('${FUNIL_B}', '${ORG_B}', 'Funil B', 'funil-criar-b') on conflict do nothing;
     insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position) values
       ('${ETAPA}', '${ORG}', '${FUNIL}', 'Entrada', 'entrada-criar', 1), ('${ETAPA_B}', '${ORG_B}', '${FUNIL_B}', 'Entrada B', 'entrada-criar-b', 1) on conflict do nothing;
+    insert into public.user_pipeline_access (organization_id, pipeline_id, user_id) values ('${ORG}', '${FUNIL}', '${AG_COM_ACESSO}') on conflict do nothing;
   `);
 });
 
@@ -186,7 +206,7 @@ describe("o banco recusa o que é de outra organização", () => {
   });
 
   it("funil de outra organização é recusado", () => {
-    expect(erroDe(`select public.fn_criar_negocio('${ORG}', '${ATOR}', $j$${NEGOCIO({ pipeline_id: FUNIL_B, stage_id: ETAPA_B })}$j$::jsonb)`)).toContain("stage_pipeline_mismatch");
+    expect(erroDe(`select public.fn_criar_negocio('${ORG}', '${ATOR}', $j$${NEGOCIO({ pipeline_id: FUNIL_B, stage_id: ETAPA_B })}$j$::jsonb)`)).toContain("not_found");
   });
 });
 
@@ -197,5 +217,77 @@ describe("quem pode executar", () => {
     expect(pode("anon")).toBe("false");
     expect(pode("authenticated")).toBe("false");
     expect(pode("service_role")).toBe("true");
+  });
+});
+
+/**
+ * SEGUNDA TRAVA (padrão do G5): a função se defende SOZINHA. Estes casos chamam `fn_criar_negocio` direto, sem a rota, que é
+ * a primeira trava. Se a rota um dia esquecer a conferência (ou for chamada por outro caminho), o banco recusa do mesmo jeito.
+ * Sabotagem (à mão, ver o PR): remover o bloco "SEGUNDA TRAVA" da função reprova estes casos.
+ */
+describe("segunda trava: a função recusa sozinha, sem a rota", () => {
+  type Pedido = { ator: string; pessoa?: unknown; empresa?: unknown; participantes?: unknown[] };
+
+  const recusa = (p: Pedido) => {
+    const antesC = contatos();
+    const antesE = empresas();
+    const antesN = negocios();
+    const e = erroDe(`select public.fn_criar_negocio('${ORG}', '${p.ator}', $j$${NEGOCIO()}$j$::jsonb,
+      $j$${JSON.stringify(p.pessoa ?? { new: { name: "Barrada" } })}$j$::jsonb,
+      $j$${JSON.stringify(p.empresa ?? { new: { name: "Empresa barrada" } })}$j$::jsonb,
+      $j$${JSON.stringify(p.participantes ?? [])}$j$::jsonb)`);
+    expect([contatos(), empresas(), negocios()]).toEqual([antesC, antesE, antesN]);
+    return e;
+  };
+
+  it("quem não é membro da organização, e o viewer, são recusados sem criar nada", () => {
+    expect(recusa({ ator: DE_FORA })).toContain("not_found");
+    expect(recusa({ ator: VIEWER })).toContain("not_found");
+  });
+
+  it("ator que não existe, ou membro revogado, é recusado", () => {
+    expect(recusa({ ator: id("1111", 9) })).toContain("not_found");
+    sql(`update public.user_organizations set revoked_at = now() where user_id = '${AG_COM_ACESSO}' and organization_id = '${ORG}'`);
+    try {
+      expect(recusa({ ator: AG_COM_ACESSO })).toContain("not_found");
+    } finally {
+      sql(`update public.user_organizations set revoked_at = null where user_id = '${AG_COM_ACESSO}' and organization_id = '${ORG}'`);
+    }
+  });
+
+  it("agent SEM acesso ao funil é recusado, e com acesso entra", () => {
+    interruptor(true);
+    try {
+      expect(recusa({ ator: AG_SEM_ACESSO })).toContain("not_found");
+      const r = criar({ ator: AG_COM_ACESSO, pessoa: { new: { name: "Com acesso" } } });
+      expect(r.contact_created).toBe(true);
+    } finally {
+      interruptor(false);
+    }
+  });
+
+  it("pessoa e participante fora do alcance do ator são recusados (a definer não passa pela RLS)", () => {
+    // A regra de alcance do contato só vale com o acesso por unidade ligado (desligado, todo membro vê todo contato).
+    interruptor(true);
+    try {
+      // O órfão só é visto por gerente, admin e quem o criou: o agent com acesso ao funil NÃO o enxerga.
+      expect(recusa({ ator: AG_COM_ACESSO, pessoa: { contact_id: ORFAO }, empresa: { new: { name: "Barrada 2" } } })).toContain("not_found");
+      expect(recusa({ ator: AG_COM_ACESSO, pessoa: { contact_id: PESSOA }, participantes: [{ contact_id: ORFAO }] })).toContain("not_found");
+      // Quem o criou (admin) a vê e vincula.
+      expect(criar({ ator: ATOR, pessoa: { contact_id: ORFAO } }).contact_id).toBe(ORFAO);
+    } finally {
+      interruptor(false);
+    }
+  });
+
+  it("o ator fixado vale só até o fim da transação: não vaza para o comando seguinte", () => {
+    const saida = sql(`select public.fn_criar_negocio('${ORG}', '${ATOR}', $j$${NEGOCIO()}$j$::jsonb, $j$${JSON.stringify({ contact_id: PESSOA })}$j$::jsonb)::text;
+      select 'sub=[' || coalesce(current_setting('request.jwt.claim.sub', true), '') || ']';`);
+    expect(saida).toContain("sub=[]");
+  });
+
+  it("o ator fixado é o autor registrado no negócio", () => {
+    const r = criar({ ator: ATOR, pessoa: { contact_id: PESSOA } });
+    expect(sql(`select created_by_user_id::text from public.crm_leads where id = '${r.lead_id}'`)).toContain(ATOR);
   });
 });

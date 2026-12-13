@@ -42,16 +42,11 @@ export interface ResultadoDoNegocio {
   /** A pessoa "nova" já existia (corrida ou cadastro paralelo) e foi reaproveitada em vez de duplicada. */
   person_reused: boolean;
   company_reused: boolean;
-  /** Mesma `Idempotency-Key` de uma chamada anterior: nada foi criado, é o negócio de antes. */
-  replay: boolean;
 }
 
 const t = (ctx: ContextoDoNegocio, pt: string) => traduzir(pt, ctx.idioma ?? "pt-BR");
 const erro = (ctx: ContextoDoNegocio, status: number, code: string, pt: string) =>
   new ApiError(status, code, undefined, ctx.requestId, t(ctx, pt));
-
-/** A chave do cliente vira `external_id`: reaproveita o índice único (organização, source, external_id) sem tabela nova. */
-export const PREFIXO_IDEMPOTENCIA = "idem:";
 
 function violaIndice(err: { code?: string; message?: string; details?: string } | null, indice: string): boolean {
   return err?.code === "23505" && `${err.message ?? ""} ${err.details ?? ""}`.includes(indice);
@@ -110,7 +105,6 @@ export async function criarNegocioComposto(args: {
   /** Já validado e com dono/posição resolvidos pelo handler (o mesmo caminho do cadastro simples). */
   negocio: Record<string, unknown>;
   entrada: Pick<CreateLeadInput, "person" | "company" | "participants">;
-  idempotencyKey?: string | null;
 }): Promise<ResultadoDoNegocio> {
   const { supabase, admin, ctx, entrada } = args;
   const negocio = { ...args.negocio };
@@ -134,8 +128,6 @@ export async function criarNegocioComposto(args: {
       throw erro(ctx, 404, "not_found", "Pessoa não encontrada.");
     }
   }
-
-  if (args.idempotencyKey) negocio.external_id = `${PREFIXO_IDEMPOTENCIA}${args.idempotencyKey}`;
 
   let pessoa: Record<string, unknown> | undefined = entrada.person
     ? "contact_id" in entrada.person
@@ -174,27 +166,9 @@ export async function criarNegocioComposto(args: {
         participant_ids: ((r.participant_ids as string[] | null) ?? []).map(String),
         person_reused: personReused,
         company_reused: companyReused,
-        replay: false,
       };
     }
     const e = error as { code?: string; message?: string; details?: string };
-
-    // Mesma Idempotency-Key: devolve o negócio de antes, sem criar nada (a função inteira foi desfeita).
-    if (args.idempotencyKey && violaIndice(e, "uniq_crm_leads_org_source_external")) {
-      const { data: existente } = await supabase
-        .from("crm_leads")
-        .select("id, contact_id, company_id")
-        .eq("organization_id", ctx.organizationId)
-        .eq("source", String(negocio.source ?? "manual"))
-        .eq("external_id", String(negocio.external_id))
-        .maybeSingle();
-      if (!existente) throw erro(ctx, 409, "idempotency_conflict", "Esta chave de idempotência já foi usada por outra pessoa.");
-      const l = existente as { id: string; contact_id: string | null; company_id: string | null };
-      return {
-        lead_id: l.id, contact_id: l.contact_id, company_id: l.company_id, contact_created: false, company_created: false,
-        participant_ids: [], person_reused: false, company_reused: false, replay: true,
-      };
-    }
 
     // Corrida na pessoa nova: reaproveita a existente (visível) ou recusa sem dizer quem é (fora do alcance).
     if (tentativa === 0 && colisaoDeContato(e) && entrada.person && "new" in entrada.person) {

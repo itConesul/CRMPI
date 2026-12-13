@@ -7,10 +7,12 @@
 -- `security definer`, e por que NÃO `invoker` (a preferência): participantes são escrita só do servidor por desenho da T1
 -- (`crm_lead_participants` não tem política de escrita para `authenticated`, e um invariante vigia isso). Um invoker com o
 -- cliente de sessão não conseguiria inserir o participante na mesma transação.
--- O que contém o raio da definer: só `service_role` executa; NÃO lê organização nem ator de lugar nenhum além dos dois
--- argumentos, que a rota resolve da SESSÃO (cookie/JWT) e nunca do corpo; e tudo que ela referencia é conferido contra
--- `p_org` aqui dentro, porque a RLS não se aplica a uma definer. A autorização (papel e visibilidade do funil) é da rota,
--- que roda antes com o cliente de sessão.
+-- O que contém o raio da definer, em DUAS travas independentes (a mesma ideia do G5, `fn_ganhar_com_dados`):
+--   1) a rota (`lib/leads/criar-negocio.ts`) resolve organização e ator da SESSÃO e confere o alcance com o cliente de sessão;
+--   2) esta função NÃO confia na rota: confere que `p_actor` é membro ativo de `p_org` com papel >= agent, fixa o ator
+--      (`set_config('request.jwt.claim.sub', ..., true)`, só depois da identidade e só até o fim da transação) e reavalia
+--      `fn_can_view_pipeline`, `fn_can_view_lead` e `fn_can_view_contact` COMO esse ator. Sem acesso: `not_found`, sem revelar.
+-- Só `service_role` executa. Tudo que ela referencia é conferido contra `p_org`, porque a RLS não se aplica a uma definer.
 
 create or replace function public.fn_criar_negocio(
   p_org           uuid,
@@ -33,9 +35,35 @@ declare
   v_part_ids      uuid[] := '{}';
   v_pipeline      uuid := (p_negocio->>'pipeline_id')::uuid;
   v_stage         uuid := (p_negocio->>'stage_id')::uuid;
+  v_dept          uuid;
 begin
   if p_org is null or p_actor is null or p_negocio is null then
     raise exception 'criar_negocio_argumentos_obrigatorios' using errcode = '22023';
+  end if;
+
+  -- ---- SEGUNDA TRAVA (padrão do G5): a função se defende sozinha, sem depender da rota que a chamou. ----
+  -- 1º, identidade, ANTES de qualquer set_config: `p_actor` é membro ativo de `p_org` com papel de escrita (>= agent).
+  -- `p_org` e `p_actor` são PARÂMETROS e só valem porque a rota os resolveu da sessão; aqui se confere, sem confiar.
+  if not exists (
+    select 1 from public.user_organizations m
+     where m.user_id = p_actor and m.organization_id = p_org and m.revoked_at is null and m.role in ('agent', 'manager', 'admin')
+  ) then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+
+  -- 2º, só DEPOIS da identidade: fixa o ator. `is_local = true` (morre com a transação, nunca fica na conexão do pool) e só
+  -- `claim.sub`: é o que `auth.uid()` lê primeiro, então os predicados abaixo (`fn_can_view_*`, `fn_role_at_least`) avaliam
+  -- ESTE ator, e os gatilhos que a transação dispara atribuem a mudança a ele.
+  perform set_config('request.jwt.claim.sub', p_actor::text, true);
+
+  -- 3º, o predicado de `crm_leads_insert`: funil da organização e visível a este ator e, abaixo de gerente, dono visível.
+  select p.department_id into v_dept from public.crm_pipelines p where p.id = v_pipeline and p.organization_id = p_org;
+  if not found or not public.fn_can_view_pipeline(p_org, v_pipeline, v_dept) then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  if not public.fn_role_at_least(p_org, 'manager')
+     and not public.fn_can_view_lead(p_org, (p_negocio->>'owner_user_id')::uuid, v_pipeline) then
+    raise exception 'not_found' using errcode = 'P0002';
   end if;
 
   -- Funil e etapa: DA organização e um DENTRO do outro (a definer não passa pela RLS).
@@ -54,6 +82,10 @@ begin
        where c.id = v_contact and c.organization_id = p_org and c.is_merged_into is null and not c.is_anonymized
     ) then
       raise exception 'contact_not_found' using errcode = 'P0002';
+    end if;
+    -- A definer não passa pela RLS: quem a aplica é este predicado, com o ator já fixado (`tenant_isolation_contacts_*`).
+    if not public.fn_can_view_contact(p_org, v_contact) then
+      raise exception 'not_found' using errcode = 'P0002';
     end if;
   elsif p_pessoa ? 'new' then
     insert into public.contacts (organization_id, name, display_name, email, phone_number, cpf_hash, cpf_encrypted, source, created_by_user_id)
@@ -122,6 +154,9 @@ begin
   -- organização; a principal como participante é recusada aqui.
   for v_part in select * from jsonb_array_elements(coalesce(p_participantes, '[]'::jsonb)) loop
     v_part_contact := (v_part->>'contact_id')::uuid;
+    if not public.fn_can_view_contact(p_org, v_part_contact) then
+      raise exception 'not_found' using errcode = 'P0002';
+    end if;
     if v_part_contact is not distinct from v_contact then
       raise exception 'participant_is_principal' using errcode = '23514';
     end if;

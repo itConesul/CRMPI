@@ -1,7 +1,7 @@
 /**
  * Cadastro COMPOSTO do negócio (spec negocio-como-centro, T2b) — o que a rota decide ANTES e DEPOIS de `fn_criar_negocio`.
  * A atomicidade em si é do banco (`tests/invariants/negocio-criar.test.ts`); aqui estão as decisões de código:
- * corrida de CPF (23505 → reaproveita a pessoa visível; fora do alcance → 409), idempotência, alcance e LGPD.
+ * corrida de CPF (23505 → reaproveita a pessoa visível; fora do alcance → 409), alcance e LGPD.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
@@ -222,23 +222,6 @@ describe("corrida de CPF (condição b)", () => {
     });
     expect(r.company_reused).toBe(true);
     expect(chamadas[1]!.p_empresa).toEqual({ company_id: EMPRESA });
-  });
-});
-
-describe("idempotência (CA-9)", () => {
-  it("a chave vira external_id com prefixo; repetir devolve o negócio de antes sem criar outro", async () => {
-    const chave = "0270cccc-0000-4000-8000-000000000001";
-    const { client, chamadas } = admin([
-      { error: { code: "23505", message: 'violates unique constraint "uniq_crm_leads_org_source_external"' } },
-    ]);
-    const r = await criarNegocioComposto({
-      supabase: sessao({ visiveis: funilVisivel, lead: { id: "L-ANTIGO", contact_id: PESSOA, company_id: null } }),
-      admin: client, ctx: ctx(), negocio: NEGOCIO, entrada: { person: { contact_id: PESSOA } }, idempotencyKey: chave,
-    });
-    expect(r.replay).toBe(true);
-    expect(r.lead_id).toBe("L-ANTIGO");
-    expect((chamadas[0]!.p_negocio as { external_id: string }).external_id).toBe(`idem:${chave}`);
-    expect(chamadas).toHaveLength(1);
   });
 });
 
