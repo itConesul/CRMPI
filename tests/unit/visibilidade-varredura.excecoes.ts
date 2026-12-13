@@ -87,6 +87,7 @@ export const GLOBS: readonly EntradaPorGlob[] = [
   { prefixo: "lib/event-log/", categoria: "sistema", motivo: "fila de eventos: consumida por worker" },
   { prefixo: "lib/dev/", categoria: "sistema", motivo: "ferramenta de desenvolvimento local, fora do caminho de produção" },
   { prefixo: "lib/leads/nascimento-do-lead.ts", categoria: "sistema", motivo: "nascimento do lead: roda na ingestão da mensagem (webhook), sem pessoa; lê a conversa só para achar o número e a entrada dele (spec 263, PR6)" },
+  { prefixo: "lib/mensagens-agendadas/portas.ts", categoria: "sistema", motivo: "disparador de mensagem agendada (#71, spec B): roda por cron, sem pessoa; lê a conversa pela organização da PRÓPRIA linha agendada e, antes de enviar, reaplica podeVerConversa ao autor (autorAindaAtende, CA-35)" },
   { prefixo: "lib/lgpd/export-collector.ts", categoria: "sistema", motivo: "exportação do titular (LGPD), executada pelo job de LGPD; `02-design.md` §1 da T3.4 já a classificou assim" },
   { prefixo: "app/api/v1/admin/", categoria: "plataforma", motivo: "`requirePlatformAdmin`: a função SQL já devolve `true` para platform admin" },
 ];

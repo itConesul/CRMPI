@@ -15,10 +15,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAttendantEligible, OPEN_LOAD_STATUSES } from "./eligibility";
 import type { RoutingCandidate } from "./decide";
 import { carregarExpediente } from "@/lib/expediente/carregar";
+import { carregarContexto } from "@/lib/visibilidade/carregar";
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 
 export type RoutingScope =
-  | { kind: "conversation_channel"; channelSessionId: string }
+  /**
+   * `departmentId` é o departamento da CONVERSA e é OBRIGATÓRIO (`null` = conversa sem departamento): quem chama sem
+   * informá-lo não compila, em vez de cair sem aviso no departamento do número (spec 68, PRD-02).
+   */
+  | { kind: "conversation_channel"; channelSessionId: string; departmentId: string | null }
   | { kind: "organization_summary" };
 export class InvalidRoutingChannel extends Error {
   constructor() { super("routing_channel_invalid"); }
@@ -39,10 +44,17 @@ export async function loadEligibleAttendants(
     if (!channel) throw new InvalidRoutingChannel();
     // O número pertence a um departamento (spec 263, PR2): o rodízio só considera quem é DESSE departamento. Departamento
     // sem ninguém disponível devolve vazio: a conversa fica na fila em vez de ir para quem não é do setor.
-    const departamentoDoNumero = (channel as { department_id?: string | null }).department_id ?? null;
-    if (departamentoDoNumero) {
+    let departamentoQueVale = (channel as { department_id?: string | null }).department_id ?? null;
+    // Spec 68 (Q-3): com o isolamento ligado, o departamento da CONVERSA substitui o do número — é ele que decide quem
+    // a vê (#67). Substitui, não soma: somar deixaria elegível só quem é dos dois. O interruptor só é lido quando a
+    // conversa tem departamento, e uma falha de leitura lança (RNF-02): o distribuidor reagenda em vez de chutar.
+    if (scope.departmentId) {
+      const contexto = await carregarContexto(supabase, organizationId);
+      if (contexto.setorLigado) departamentoQueVale = scope.departmentId;
+    }
+    if (departamentoQueVale) {
       const { data: doSetor, error: setorError } = await supabase.from("department_members")
-        .select("user_id").eq("organization_id", organizationId).eq("department_id", departamentoDoNumero);
+        .select("user_id").eq("organization_id", organizationId).eq("department_id", departamentoQueVale);
       if (setorError) throw new Error(setorError.message);
       allowed = new Set(((doSetor ?? []) as Array<{ user_id: string }>).map((m) => m.user_id));
       if (allowed.size === 0) return [];

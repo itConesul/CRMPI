@@ -494,6 +494,10 @@ export const AUDIT_ACTIONS = [
   "crm_task.updated",
   "crm_task.deleted",
   "organization.switched",
+  // #71, spec B: criar e cancelar mensagem agendada; o disparador audita só a rodada que teve efeito.
+  "scheduled_message.created",
+  "scheduled_message.cancelled",
+  "scheduled_message.dispatch_run",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */

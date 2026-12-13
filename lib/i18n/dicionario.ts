@@ -4499,6 +4499,31 @@ export const DICIONARIO: Traducoes = {
   Janela: { es: "Ventana" },
   "Lembrete ativo": { es: "Recordatorio activo" },
   "Cancelar lembrete": { es: "Cancelar recordatorio" },
+  // Mensagem agendada (#71, spec B): tela e frases das rotas.
+  "Agendar envio": { es: "Programar envío" },
+  "A mensagem sai no horário escolhido, mesmo com o navegador fechado.": {
+    es: "El mensaje sale a la hora elegida, incluso con el navegador cerrado.",
+  },
+  "Data e hora": { es: "Fecha y hora" },
+  Fuso: { es: "Zona horaria" },
+  Agendar: { es: "Programar" },
+  "Mensagens agendadas": { es: "Mensajes programados" },
+  "1 mensagem agendada": { es: "1 mensaje programado" },
+  "mensagens agendadas": { es: "mensajes programados" },
+  "Este contato foi anonimizado: não é possível agendar mensagem.": {
+    es: "Este contacto fue anonimizado: no es posible programar mensajes.",
+  },
+  "Escolha uma data e hora no futuro.": { es: "Elige una fecha y hora en el futuro." },
+  "Esse horário está fora da janela de envio do número.": {
+    es: "Ese horario está fuera de la ventana de envío del número.",
+  },
+  "A janela de 24h estará fechada nesse horário: só um modelo aprovado sai daqui.": {
+    es: "La ventana de 24h estará cerrada a esa hora: solo sale una plantilla aprobada.",
+  },
+  "Mensagem agendada não encontrada.": { es: "Mensaje programado no encontrado." },
+  "Esta mensagem já foi enviada ou está sendo enviada.": {
+    es: "Este mensaje ya fue enviado o se está enviando.",
+  },
   "Em 1 hora": { es: "En 1 hora" },
   "Em 3 horas": { es: "En 3 horas" },
   "Em 24 horas": { es: "En 24 horas" },

@@ -94,6 +94,10 @@ export const ApiErrorCodes = {
   unprocessable_entity: "unprocessable_entity",
   /** Janela de 24 h fechada: só modelo aprovado sai (#71, RF-05). */
   outside_messaging_window: "outside_messaging_window",
+  /** Mensagem agendada (#71, spec B): o instante não é futuro ou não é uma data. */
+  scheduled_for_invalid: "scheduled_for_invalid",
+  /** Mensagem agendada: o horário cai fora da janela de envio do número; `details.next_opening` traz a abertura. */
+  outside_send_window: "outside_send_window",
   channel_without_session: "channel_without_session", // operação de sessão (reiniciar, parear) pedida a canal que não tem sessão no transporte — o oficial
   invalid_state_transition: "invalid_state_transition",
   invalid_owner: "invalid_owner", // novo dono não é membro ativo agent+ da org (bulk assign, G3-04)

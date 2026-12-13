@@ -11,6 +11,7 @@ import {
 } from "react";
 import { PaperPlaneTilt } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
+import { AgendarButton } from "@/components/inbox/composer/AgendarButton";
 import { AttachMenu } from "@/components/inbox/composer/AttachMenu";
 import { AttachmentPreviewDialog } from "@/components/inbox/composer/AttachmentPreviewDialog";
 import { ContactPickerDialog } from "@/components/inbox/composer/ContactPickerDialog";
@@ -482,6 +483,20 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             disabled={mode === "note" ? isDisabled : respostaBarrada}
             aria-label={t("Mensagem")}
           />
+          {/* Agendar só vale para o que SAI: a nota interna não vai ao cliente, e a variável por preencher
+              impediria o envio do mesmo jeito (a rota também recusa). Com uma mensagem citada o botão some: a agendada
+              não carrega a citação, e agendar descartaria a escolha sem avisar, deixando a citação armada para a próxima. */}
+          {mode === "reply" && !respondendo && text.trim() && (
+            <AgendarButton
+              conversationId={conversationId}
+              texto={text}
+              disabled={respostaBarrada || porPreencher.length > 0}
+              onAgendada={() => {
+                setText("");
+                requestAnimationFrame(() => autoresize());
+              }}
+            />
+          )}
           {text.trim() || mode === "note" ? (
             <Button
               type="button"

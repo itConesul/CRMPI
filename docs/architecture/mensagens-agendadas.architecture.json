@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "Mensagens agendadas", "subtitle": "O atendente agenda a resposta; o servidor a envia na hora, com o navegador fechado, e confere de novo o que pode ter mudado (#71, spec B)", "output": "mensagens-agendadas.html", "quality_profile": "standard" },
+  "lanes": [
+    { "id": "pessoas", "label": "Quem atende" },
+    { "id": "servidor", "label": "Servidor" },
+    { "id": "banco", "label": "Persistência" },
+    { "id": "operacao", "label": "Operação" }
+  ],
+  "mainPath": ["botao", "rotacriar", "tabela", "cron", "disparador", "portas", "envio", "canal"],
+  "nodes": [
+    { "id": "botao", "lane": "pessoas", "col": 1, "type": "frontend", "label": "Composer: AgendarButton (data e hora com o fuso do navegador à vista)" },
+    { "id": "banner", "lane": "pessoas", "col": 1, "type": "frontend", "label": "Inbox: MensagensAgendadasBanner (pendentes da conversa, hora com fuso, cancelar); some quando não há nenhuma" },
+    { "id": "hook", "lane": "pessoas", "col": 2, "type": "lib", "label": "useMensagensAgendadas / useCriar / useCancelar (react-query)" },
+    { "id": "rotacriar", "lane": "servidor", "col": 3, "type": "route", "label": "GET/POST /api/v1/conversations/[id]/scheduled-messages (recusa horário passado, texto vazio, variável por preencher, fora da janela)" },
+    { "id": "rotacancelar", "lane": "servidor", "col": 3, "type": "route", "label": "DELETE /api/v1/conversations/[id]/scheduled-messages/[scheduledId] (409 se já em envio)" },
+    { "id": "tabela", "lane": "banco", "col": 4, "type": "table", "label": "scheduled_messages (RLS por conversa visível; escrita só pelo servidor; anonimização do contato cancela as pendentes)" },
+    { "id": "scheduler", "lane": "servidor", "col": 4, "type": "service", "label": "scheduler: docker/scheduler/entrypoint.sh chama o cron a cada minuto" },
+    { "id": "cron", "lane": "servidor", "col": 5, "type": "route", "label": "POST /api/v1/cron/scheduled-messages (Bearer do cron; audita só quando houve efeito)" },
+    { "id": "disparador", "lane": "servidor", "col": 6, "type": "lib", "label": "dispararAgendadas: reivindica a linha (pending→sending), reconfere, envia, registra o desfecho" },
+    { "id": "portas", "lane": "servidor", "col": 6, "type": "lib", "label": "portasDeProducao: bloqueio, anonimização, canal arquivado, janela de 24 h, janela do número, autor ainda vê a conversa" },
+    { "id": "envio", "lane": "servidor", "col": 7, "type": "service", "label": "sendMessageHandler (ator user = o autor; id da mensagem = id da agendada)" },
+    { "id": "canal", "lane": "operacao", "col": 8, "type": "external", "label": "Canal (WAHA ou Meta Cloud)" },
+    { "id": "mensagens", "lane": "banco", "col": 8, "type": "table", "label": "messages (a agendada vira sent, ligada à mensagem)" },
+    { "id": "aviso", "lane": "banco", "col": 7, "type": "table", "label": "agent_inbox_items (kind message_send_stuck, com a conversa) para falha e cancelamento por resposta do cliente" },
+    { "id": "central", "lane": "operacao", "col": 8, "type": "frontend", "label": "Central de avisos" },
+    { "id": "audit", "lane": "banco", "col": 7, "type": "table", "label": "api_audit_log: scheduled_message.created / cancelled / dispatch_run" }
+  ],
+  "edges": [
+    { "id": "e1", "from": "botao", "to": "hook", "label": "agendar o texto do campo" },
+    { "id": "e2", "from": "banner", "to": "hook", "label": "listar e cancelar" },
+    { "id": "e3", "from": "hook", "to": "rotacriar", "label": "POST e GET" },
+    { "id": "e4", "from": "hook", "to": "rotacancelar", "label": "DELETE" },
+    { "id": "e5", "from": "rotacriar", "to": "tabela", "label": "insere pending" },
+    { "id": "e6", "from": "rotacancelar", "to": "tabela", "label": "pending → cancelled" },
+    { "id": "e7", "from": "tabela", "to": "banner", "label": "pendentes da conversa" },
+    { "id": "e8", "from": "scheduler", "to": "cron", "label": "1× por minuto" },
+    { "id": "e9", "from": "cron", "to": "disparador", "label": "executa a rodada" },
+    { "id": "e10", "from": "tabela", "to": "disparador", "label": "vencidas; as presas em sending há mais de 5 min viram falha" },
+    { "id": "e11", "from": "disparador", "to": "portas", "label": "reconfere antes de cada envio" },
+    { "id": "e12", "from": "disparador", "to": "envio", "label": "envia como o autor" },
+    { "id": "e13", "from": "envio", "to": "canal", "label": "sendText" },
+    { "id": "e14", "from": "envio", "to": "mensagens", "label": "grava a mensagem" },
+    { "id": "e15", "from": "disparador", "to": "tabela", "label": "sent, failed ou cancelled, com o motivo" },
+    { "id": "e16", "from": "portas", "to": "aviso", "label": "avisa o que não saiu" },
+    { "id": "e17", "from": "aviso", "to": "central", "label": "mostra, com a conversa" },
+    { "id": "e18", "from": "rotacriar", "to": "audit", "label": "audita a criação" },
+    { "id": "e19", "from": "rotacancelar", "to": "audit", "label": "audita o cancelamento" },
+    { "id": "e20", "from": "cron", "to": "audit", "label": "audita a rodada só se houve efeito" },
+    { "id": "e21", "from": "mensagens", "to": "banner", "label": "a conversa passa a mostrar a mensagem enviada" }
+  ],
+  "notLinked": [
+    { "from": "disparador", "to": "reenvio automático", "why": "o que não pôde sair vira falha com aviso e não é reenviado: envio em dobro é pior que envio nenhum (RF-16)" },
+    { "from": "botao", "to": "agendar mídia, modelo ou nota interna", "why": "esta entrega agenda só texto; o botão fica ausente em nota interna e desligado com variável por preencher" },
+    { "from": "tabela", "to": "Realtime", "why": "o banner relê a lista ao agendar e cancelar; não há assinatura em tempo real das mudanças feitas pelo cron" }
+  ]
+}
