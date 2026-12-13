@@ -13,9 +13,9 @@ Notas de ordem:
 - **T1 primeiro:** é `[P0]` de primeira impressão (o `agent` não consegue entrar no rodízio) e depende do
   heartbeat (#310) estar na `develop`.
 - **T2** começa lendo `useConversationsRealtime` (ver "NÃO VERIFICADO" em `02-design.md`).
-- **T3** começa lendo `fn_conversation_assign` inteira e `GET /api/v1/departments`; a decisão Q-1 precisa estar
-  tomada. Se a escolha for a função atômica, a T3 para e abre a proposta de schema na #68 antes de qualquer
-  arquivo de migration.
+- **T3** começa lendo `fn_conversation_assign` inteira e `GET /api/v1/departments`. A Q-1 está decidida (função
+  atômica, 2026-12-13), então a T3 **abre primeiro a proposta de schema na #68** (assinatura, grants, política) e só
+  escreve a migration depois da aprovação do dono. Traz a tripla completa, `test:db` local e `database.types.ts`.
 
 Cada tarefa traz: fragmento `.changes/` (`capacidade_nova`), caso em `docs/testing/user-journey-map.md`, spec
 Playwright com evidência, e o mapa vivo quando a peça ganha aresta.

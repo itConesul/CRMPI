@@ -10,7 +10,7 @@ pr-impl: "-"
 # Operador, tempo de espera e transferência por setor (PRD-02, spec B)
 
 **Issue:** [#68](https://github.com/itConesul/CRMPI/issues/68)
-**Estado:** `rascunho`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `aprovada`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Medido em:** `14209ed`
 
 ## Resumo
@@ -23,8 +23,8 @@ Fecha o que a spec A deixou na #68, em três entregas independentes:
 3. **Um gerente transfere a conversa para um setor.** Transferir para um colega, com motivo na timeline,
    **já existe** e só ganha prova.
 
-**Sem mudança de schema** no recorte recomendado. A Q-1 apresenta a alternativa que exigiria migration, que
-só segue com a aprovação da regra da issue #68.
+**Schema só na T3:** a transferência para setor usa uma função atômica no banco (decisão do dono, Q-1, 2026-12-13), que
+só segue com a proposta de schema aprovada na issue #68. T1 e T2 não mudam schema.
 
 ## Documentos
 | Arquivo | Conteúdo |
@@ -40,7 +40,7 @@ só segue com a aprovação da regra da issue #68.
 - [ ] Toda afirmação sobre o código existente cita arquivo e foi verificada
 - [ ] Todo critério de aceite tem dono de prova em `03-testes.md`
 - [ ] Fora de escopo está explícito
-- [ ] Impacto em schema, RLS, API e `.changes/` declarado
+- [x] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] Perguntas Q-1 a Q-5 decididas no review
-- [ ] Revisor registrou a aprovação em `05-revisao.md`
+- [x] Perguntas Q-1 a Q-5 decididas no review
+- [x] Revisor registrou a aprovação em `05-revisao.md`

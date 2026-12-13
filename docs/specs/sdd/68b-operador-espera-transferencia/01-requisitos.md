@@ -47,7 +47,7 @@ mandar a conversa para o setor certo.
 | RF-13 | A transferência para setor só é oferecida com o isolamento por departamento ligado. | acréscimo: desligado, vale o departamento do número (`lib/routing/eligibles.ts:47`) e a troca não mudaria quem recebe |
 | RF-14 | A transferência para setor deixa um registro na timeline (com o motivo) e uma entrada de audit. | #68 |
 | RF-15 | Se o departamento de destino não tem ninguém disponível, a conversa espera na fila e o gerente é avisado na própria tela, antes de confirmar. | spec A, RF-03 |
-| RNF-01 | Nenhuma mudança de schema, função ou política no recorte recomendado. | decisão desta spec (Q-1) |
+| RNF-01 | T1 e T2 não mudam schema, função nem política. A T3 traz UMA função nova no banco, `fn_conversation_transfer_department` (troca o setor, libera o dono e grava o evento numa transação), com a tripla de schema completa. | decisão do dono (Q-1, 2026-12-13) |
 | RNF-02 | `organization_id` e o usuário vêm da sessão, nunca do corpo. | `CLAUDE.md` |
 
 ## Critérios de aceite
@@ -66,16 +66,16 @@ mandar a conversa para o setor certo.
 | CA-11 | RF-12 | integração | Gerente transfere conversa de A (com dono de A) para B; ela passa a ter departamento B e nenhum dono; a rodada seguinte a entrega a um membro de B. |
 | CA-12 | RF-12 | unitário | `agent` chamando a transferência para setor recebe 403 e nada muda. |
 | CA-13 | RF-12 | unitário | Setor que não existe, ou de outra organização: 404/422 e nada muda. |
-| CA-14 | RF-12 | unitário | Se a liberação do dono falha depois de trocar o setor, o setor é devolvido ao anterior e a resposta é erro. |
+| CA-14 | RF-12 | integração | Se a liberação do dono falha dentro da função, a transação inteira é desfeita: setor e dono ficam como estavam e a resposta é erro. Não existe estado parcial. |
 | CA-15 | RF-13 | unitário | Com o isolamento desligado, a opção de setor não aparece e a rota recusa. |
 | CA-16 | RF-14 | unitário | A transferência para setor grava a atividade com o motivo e o audit `conversation.transferred` com `to_department_id`. |
 | CA-17 | RF-15 | tela | Setor sem ninguém disponível: o diálogo avisa antes de confirmar; confirmando, a conversa vai para a fila. |
 
 ## Riscos
-- **Troca de setor e liberação não são atômicas** (sem migration). A ordem é fixa: troca o setor, depois libera
-  o dono. Se a segunda falha, o código desfaz a primeira (CA-14). Se o desfazer também falha, a conversa fica no
-  setor novo com o dono antigo, visível a gerente: estado recuperável, não perdido. A alternativa atômica exige
-  função nova no banco (Q-1).
+- **A transferência para setor é atômica, e por isso é schema.** Decisão do dono (Q-1): a troca de setor e a
+  liberação do dono acontecem numa função só, numa transação, para nunca existir setor novo com o dono antigo (furo
+  de visibilidade). Custo: a T3 depende de migration, apêndice no `baseline.sql`, linha no MANIFEST e da proposta de
+  schema aprovada na #68.
 - **Dono antigo perde a conversa de vista.** Com o isolamento ligado, quem não é do setor novo deixa de vê-la
   quando o setor muda (`fn_can_view_conversation`). É a intenção, e o diálogo diz isso.
 - **Espera na Fila × espera em "Minhas":** a mesma conversa pode estar vermelha nas duas visões. É o mesmo dado.
@@ -84,7 +84,7 @@ mandar a conversa para o setor certo.
 ## Perguntas em aberto
 | ID | Pergunta | Recomendação |
 |---|---|---|
-| Q-1 | Transferir para setor: duas gravações com ordem fixa e desfazer (sem schema) ou função atômica no banco (exige migration e aprovação do schema na #68)? | Sem schema agora. A falha parcial é rara, visível e recuperável; a função atômica pode vir depois sem mudar a tela |
+| Q-1 | Transferir para setor: duas gravações com ordem fixa e desfazer (sem schema) ou função atômica no banco (exige migration e aprovação do schema na #68)? | Sem schema agora. A falha parcial é rara, visível e recuperável; a função atômica pode vir depois sem mudar a tela | **Decidido pelo dono em 2026-12-13: função atômica no banco** (diverge da recomendação acima; ver `05-revisao.md`). |
 | Q-2 | Os limiares 5/15 min são configuráveis nesta entrega? | Não: constantes nomeadas no código. Tornar configurável é uma entrega pequena à parte (`settings.routing`, sem migration) quando alguém pedir |
 | Q-3 | Entra o detector de inatividade da spec 04 §8.2 (15 min sem mouse/teclado vira Offline)? | Não. O auto-offline por aba fechada já existe; mudar o sentido de "Online" para "está mexendo agora" é decisão de produto |
 | Q-4 | A espera conta só conversa com humano no comando (ou na Fila)? | Sim: o cliente que fala com o robô não está esperando um atendente |

@@ -32,7 +32,7 @@ mudar o departamento de uma conversa.
 `last_outbound_at` novo sem recarregar). O item T2 começa por essa leitura; se não mesclar, o ajuste é parte da T2.
 
 ## 2. Decisão de design
-Três entregas, três PRs, nenhuma depende da outra. Todas sem schema.
+Três entregas, três PRs, nenhuma depende da outra. T1 e T2 sem schema; a T3 traz a função atômica de transferência (Q-1).
 
 ### 2.1 Controle de presença (T1)
 Um item no `UserMenu`, acima de "sair": **Online / Offline**, com a bolinha de estado no avatar. Em toda tela,
@@ -82,17 +82,18 @@ Caminho do setor (`to_department_id`):
 3. O departamento existe, é da organização e está ativo (`departments`, filtrado por `organization_id`); senão
    404/422 (CA-13).
 4. Lê a conversa (client de sessão, RLS) para ter `assigned_to_user_id` e o setor anterior.
-5. **Troca o setor primeiro:** `update conversations set department_id = X` (client de sessão; a trava de setor
-   passa porque é manager+). Conversa que o gerente não enxerga: a RLS devolve vazio → 404.
-6. **Depois libera o dono:** `fn_conversation_assign(..., p_to_user_id => null, p_reason => 'release')`, que grava
-   o evento e dispara `trg_routing_assignment_changed`; a distribuição da spec A escolhe entre os membros de X.
-   Se a conversa já estava sem dono, este passo é pulado e o pedido de distribuição é feito pela mesma função
-   que o trigger usa. **NÃO VERIFICADO:** se `fn_conversation_assign` aceita `p_to_user_id = null` com
-   `reason='release'`; o trecho lido (`baseline.sql`, `if p_to_user_id is not null then`) indica que sim. A T3
-   confirma lendo a função inteira antes de codar; se não aceitar, a rota `release` existente
-   (`app/api/v1/conversations/[id]/release`) é o caminho.
-7. **Falha no passo 6:** devolve o setor anterior (`update ... set department_id = <anterior>`) e responde 500
-   (CA-14). Se o desfazer falha, loga com `requestId` e responde 500 com a mensagem de estado parcial.
+5. **Chama `fn_conversation_transfer_department`** (Q-1: atômica). Numa transação só ela confere a organização e que o
+   chamador é manager+, troca `department_id` para X, libera o dono e grava o evento de atribuição, de modo que
+   `trg_routing_assignment_changed` e a distribuição da spec A escolham entre os membros de X. Conversa que o
+   gerente não enxerga: a rota lê antes com o cliente de sessão (RLS) e devolve 404.
+6. **Se a função falha em qualquer ponto**, a transação inteira é desfeita (CA-14): setor e dono ficam como
+   estavam, a rota responde erro, e não existe "estado parcial" a tratar no código. A função é `security definer`,
+   só `service_role`, com os DOIS revokes (`from public, anon`); a rota resolve ator e organização de fonte
+   confiável, nunca do corpo. **NÃO VERIFICADO:** como `fn_conversation_assign` trata `p_to_user_id = null` com
+   `reason='release'` (o trecho lido, `if p_to_user_id is not null then`, indica que aceita); a T3 lê a função
+   inteira antes de escrever a nova, e reaproveita o corpo dela em vez de duplicar regra.
+7. **Setor igual ao atual** não é transferência: a função devolve a conversa sem mudar nada, e a rota responde 200
+   com `changed: false`.
 8. **Registro:** `registrarTrocaDeComando` com `tipo: "conversation_transferred"`, motivo canônico em português
    ("Transferiu a conversa para o setor Financeiro: motivo") e `payload: { to_department_id }` (RF-14);
    `audit("conversation.transferred", metadata: { to_department_id, from_department_id, note })`.
@@ -108,17 +109,18 @@ pelo `GET /api/v1/attendants/availability` (cruzando no cliente); sem consulta n
 **NÃO VERIFICADO:** se `GET /api/v1/departments` devolve o que o diálogo precisa (id, nome, se está ativo).
 
 ## 3. Schema, RLS, API e `.changes/`
-- **Schema/RLS:** nenhuma mudança (RNF-01). Sem migration, sem apêndice no `baseline.sql`, sem linha no MANIFEST.
+- **Schema/RLS:** T1 e T2, nenhuma mudança. **T3:** a função `fn_conversation_transfer_department`, pela tripla completa (migration com o próximo número livre, apêndice idempotente no `baseline.sql` ANTES do bloco de varredura anon, linha no MANIFEST) e `lib/database.types.ts` regenerado. Nenhuma tabela nova.
 - **API:** `transferConversationSchema` aceita `to_department_id`; resposta e status existentes mantidos para o
   caso do colega. Documento `docs/specs/` da API atualizado se o contrato estiver descrito lá.
 - **`.changes/`:** T1 `capacidade_nova`; T2 `capacidade_nova`; T3 `capacidade_nova`. Nenhuma `exige_acao`.
 - **Audit:** T1 pelo PATCH existente; T3 novo `to_department_id` na ação existente. Nada auditado por minuto.
 - **Rate limit / Zod:** a rota já valida o corpo com Zod; sem rota pública nova.
 
-## 4. Alternativa descartada (por ora)
-Função `fn_conversation_transfer_department` atômica (troca setor, libera dono e grava o evento numa transação).
-É melhor tecnicamente, mas é schema: pela regra da #68 exige proposta no issue e aprovação do dono antes de
-qualquer migration. Fica como Q-1; a tela e a rota não mudariam de contrato, só o miolo.
+## 4. Alternativa descartada
+Duas gravações com ordem fixa (troca o setor, depois libera o dono) e desfazer em código. Dispensava schema, mas
+deixava uma janela, rara porém real, com o setor novo e o dono antigo, que é furo de visibilidade num produto que
+prioriza a regra organização → unidade → departamento → funil. O dono escolheu a função atômica em 2026-12-13 (Q-1).
+Pela regra da #68, a migration só começa com a proposta de schema aprovada no issue.
 
 ## 5. Prova pela tela
 Cada entrega tem spec Playwright, em ambiente fresco estilo VPS (banco do `baseline.sql` + `bootstrap-owner`,

@@ -14,7 +14,8 @@
 | RF-10 | CA-09 | unitário | `lib/inbox/espera.test.ts` | T2 | - | pendente |
 | RF-11 | CA-10 | tela | `tests/e2e/transferir-conversa.spec.ts` | T3 | `.superpowers/evidence/` | pendente |
 | RF-12 | CA-11 | integração | `tests/invariants/transferencia-para-setor.test.ts` | T3 | `pnpm test:db` | pendente |
-| RF-12 | CA-12, CA-13, CA-14 | unitário | `app/api/v1/conversations/[id]/transfer/route.setor.test.ts` | T3 | - | pendente |
+| RF-12 | CA-12, CA-13 | unitário | `app/api/v1/conversations/[id]/transfer/route.setor.test.ts` | T3 | - | pendente |
+| RF-12 | CA-14 | integração | `tests/invariants/transferencia-para-setor.test.ts` (falha forçada dentro da função: setor e dono intactos) | T3 | `pnpm test:db` | pendente |
 | RF-13 | CA-15 | unitário | `app/api/v1/conversations/[id]/transfer/route.setor.test.ts` | T3 | - | pendente |
 | RF-14 | CA-16 | unitário | `app/api/v1/conversations/[id]/transfer/route.setor.test.ts` | T3 | - | pendente |
 | RF-15 | CA-17 | tela | `tests/e2e/transferir-conversa.spec.ts` | T3 | `.superpowers/evidence/` | pendente |
@@ -22,7 +23,7 @@
 Cada teste é visto vermelho antes do código e vermelho de novo sob **sabotagem que de fato altera o resultado**:
 - T1: trocar `isHeartbeatStale` por `false` faz CA-02 falhar.
 - T2: inverter a comparação `last_inbound_at > last_outbound_at`, e mover uma fronteira de 5 para 6, fazem CA-05/CA-06 falharem.
-- T3: inverter a ordem (liberar antes de trocar o setor) faz CA-11 e CA-14 falharem; remover o `requireRole("manager")` faz CA-12 falhar.
+- T3: tirar a transação da função (gravar o setor e deixar a liberação falhar sem desfazer) faz CA-14 falhar; trocar o setor sem liberar o dono faz CA-11 falhar; remover o `requireRole("manager")` faz CA-12 falhar.
 
 ## Prova pela tela
 Obrigatória nas três (as três tocam UI). Ambiente fresco estilo VPS:
