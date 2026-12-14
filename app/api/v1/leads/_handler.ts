@@ -335,7 +335,13 @@ export async function createLeadHandler(
             custom_fields: input.custom_fields ?? {},
             position_in_stage: nextPos,
           },
-          entrada: { person: input.person, company: input.company, participants: input.participants },
+          // `contact_id` do topo é a forma antiga de dizer "a pessoa deste negócio": junto de `company`/`participants` ele
+          // ENTRA como `person` (o schema só o proíbe COM `person`). Sem isto o negócio nasceria sem a pessoa, em silêncio.
+          entrada: {
+            person: input.person ?? (input.contact_id ? { contact_id: input.contact_id } : undefined),
+            company: input.company,
+            participants: input.participants,
+          },
         });
         return supabase.from("crm_leads").select(LEAD_COLS).eq("id", resultadoComposto.lead_id).single();
       })()
