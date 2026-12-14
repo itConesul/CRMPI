@@ -1,7 +1,7 @@
 # Hierarquia e acesso — a regra do piloto
 
 **Para quem é:** quem opera a instalação (dono, administrador). Não precisa ler código.
-**Estado:** RASCUNHO para aprovação do dono. Nada aqui muda o sistema; descreve o que a regra faz e onde ela
+**Estado:** decisões do dono registradas em 2026-12-14 (seção 7.0); em revisão. Nada aqui muda o sistema; descreve o que a regra faz e onde ela
 diverge do que foi decidido. Derivado da spec 263 (`docs/specs/sdd/263-unidades-departamentos-funis/02-design.md` §4) e
 conferido **linha a linha contra o `supabase/baseline.sql`** (o que o banco faz de verdade) em 2026-12-14.
 
@@ -190,6 +190,14 @@ pendências, e o sistema volta ao comportamento antigo imediatamente. Os cadastr
    departamento ou à unidade de onde ele veio. Aviso de operação sem origem: só admin.
 3. **Sair já correto, sem esconder nada (D-1, D-2, D-3, D-6, D-7, D-11).** Nenhum recurso é desligado para não-admin para
    "passar": cada divergência é corrigida para respeitar a hierarquia (inclui o relatório de atividades, D-2).
+
+4. **A regra de conversa SUBSTITUI a de membro do departamento.** Acesso ao funil de entrada do número dá a conversa, sem
+   exigir ser membro do departamento. O departamento segue como organização (equipe, rodízio), não como chave de acesso. A
+   conversa fica no funil de entrada do número, mesmo que o negócio passe depois para outro funil.
+5. **Token de API/MCP não é usado no piloto** (D-5). O P1c segue na ordem e é feito, mas não bloqueia o piloto; se alguém
+   precisar de token antes, ele sobe para o primeiro lugar.
+6. **Mantidos como estão:** contato órfão visível a gerente e admin e a quem o cadastrou (D-8); leitor vê todos os negócios dos
+   funis liberados (D-10). **Depois do piloto:** `pipeline_moved_department` e o aviso de "gerente perdeu a unidade" (D-9).
 
 As seções abaixo guardam a análise original. Onde uma recomendação diz "esconder" ou "só admin", vale a decisão acima.
 
