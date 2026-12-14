@@ -46,11 +46,6 @@ const PARES = [
     action: "app/actions/auth/requestPasswordReset.ts",
     template: "supabase/templates/recovery.html",
   },
-  {
-    fluxo: "signup",
-    action: "app/actions/auth/signUp.ts",
-    template: "supabase/templates/confirmation.html",
-  },
 ] as const;
 
 describe("o link do e-mail de auth tem UMA query só", () => {

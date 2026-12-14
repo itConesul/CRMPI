@@ -50,7 +50,10 @@ additional_redirect_urls = [
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
-enable_signup = true # Signup self-service (/signup) — provisiona tenant em /auth/confirm
+# NÃO existe cadastro público: contas nascem por convite (o servidor cria o usuário) e a primeira vem do
+# scripts/bootstrap-owner.ts. Não religue. `[auth.email] enable_signup` abaixo fica `true`: `false` lá desliga o LOGIN
+# por e-mail, não só o cadastro.
+enable_signup = false
 
 [auth.email]
 enable_signup = true

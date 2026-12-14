@@ -345,7 +345,7 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
    * O suíte inteiro não exercitava esse estado: o seed CRIA a conta do
    * convidado de propósito, que é justamente o que esconde o defeito.
    */
-  test("10. sem conta → vai direto ao cadastro e leva o convite junto", async ({ page }) => {
+  test("10. sem conta → define a senha na própria tela do convite", async ({ page }) => {
     // Um e-mail que NÃO tem conta: o seed cria a do convidado, que é justamente
     // o que escondia este estado.
     const valid = signInviteToken({
@@ -356,35 +356,28 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
 
-    // Issue #52: o sistema vê que não há conta e abre o cadastro sozinho — sem
-    // clicar em "Ainda não tenho conta".
+    // Issue #52: o sistema vê que não há conta e já oferece criar a senha, ali mesmo. Não existe cadastro público.
     await page.goto(`/team/accept-invite/${valid}`);
-
-    // O token viaja: é ele que faz a conta nova nascer amarrada a este convite
-    // em vez de ganhar uma organização própria.
-    await expect(page).toHaveURL(new RegExp(`/signup\\?invite=${encodeURIComponent(valid)}`));
+    await expect(page.getByRole("button", { name: /criar senha e entrar/i })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp("/team/accept-invite/"));
   });
 
-  test("11. o signup com convite não pede empresa, e trava o e-mail", async ({ page }) => {
-    // Pedir "Nome da empresa" aqui seria mandar a pessoa batizar a organização
-    // de outra gente; deixar o e-mail editável levaria a preencher tudo e
-    // receber divergência no fim.
+  test("11. link antigo de /signup com convite cai no aceite, sem pedir empresa e com o e-mail travado", async ({ page }) => {
     const valid = signInviteToken({
       invite_id: randomUUID(),
-      email: inv.invitee_email,
+      email: `sem-conta-${randomUUID()}@example.test`,
       organization_id: inv.org_id,
       role: "agent",
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
 
     await page.goto(`/signup?invite=${encodeURIComponent(valid)}`);
+    await expect(page).toHaveURL(new RegExp("/team/accept-invite/"));
     await expect(page.getByLabel("Nome da empresa")).toHaveCount(0);
-    const email = page.getByLabel("Email");
-    await expect(email).toHaveValue(inv.invitee_email);
-    await expect(email).toHaveAttribute("readonly", /.*/);
+    await expect(page.getByLabel("Email")).toHaveAttribute("readonly", /.*/);
   });
 
-  test("12. convite expirado no signup avisa, em vez de abrir empresa nova", async ({ page }) => {
+  test("12. convite expirado avisa e não oferece criar conta", async ({ page }) => {
     const expirado = signInviteToken({
       invite_id: randomUUID(),
       email: inv.invitee_email,
@@ -394,12 +387,8 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
     });
 
     await page.goto(`/signup?invite=${encodeURIComponent(expirado)}`);
-    // `.first()`: o Next monta um `<div role="alert" id="__next-route-announcer__">`
-    // vazio em toda navegação de cliente, então `getByRole("alert")` sozinho casa
-    // DOIS elementos e o strict mode reprova — sobre uma tela que está correta.
-    await expect(page.getByRole("alert").first()).toContainText(/expirou|não é mais válido/i);
-    // E cai no signup COMUM só depois do aviso — nunca em silêncio.
-    await expect(page.getByLabel("Nome da empresa")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Convite inválido ou expirado/i })).toBeVisible();
+    await expect(page.getByLabel(/senha/i)).toHaveCount(0);
   });
 });
 
