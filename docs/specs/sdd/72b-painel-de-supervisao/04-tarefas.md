@@ -1,6 +1,6 @@
 # 04 — Tarefas
 
-**Ordem e portão:** **T0 não começa antes da aprovação de schema (Q-7) registrada em `05-revisao.md` e na #72.**
+**Ordem e portão:** **T0 não começa antes da aprovação de schema (Q-7).** Ela está registrada em `05-revisao.md` e na #72 (Opção A, 2026-12-14); falta decidir Q-2 a Q-5, que definem o que a função calcula.
 T1 depende da T0; T2 da T1; T3 de todas. Um PR por tarefa, contra a `develop`, na ordem.
 
 | ID | Tarefa | Requisitos | Critérios | Feita |
