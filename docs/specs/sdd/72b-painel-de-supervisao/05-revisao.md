@@ -8,6 +8,7 @@
 | 2026-11-13 | Painel por RPC `SECURITY INVOKER` + Realtime, com porta em `lib/navigation/registry.ts` | idem |
 | 2026-12-08 | Duas specs: A (abas e etiquetas) e B (painel de supervisão) | #72, spec A (D1) |
 | 2026-12-08 | O painel precisa respeitar o alcance do gerente por unidade | `72-ciclo-de-vida-e-etiquetas/README.md` |
+| 2026-12-14 | **Q-7: Opção A.** Uma função de leitura `fn_painel_supervisao` (`SECURITY INVOKER`), sem tabela, coluna nem índice. A T0 pode começar quando o comentário de aprovação for postado na #72 (ver Aprovação) | cMoreiraSul, em conversa de sessão |
 
 ## Perguntas abertas
 A proposta de cada uma é o que a spec **escreve hoje**; o dono do produto confirma ou troca. Nenhuma foi decidida.
@@ -20,7 +21,7 @@ A proposta de cada uma é o que a spec **escreve hoje**; o dono do produto confi
 | Q-4 | "Online" | `attendant_availability.is_available` (o cron desliga após 15 min sem heartbeat) | Considerar também `last_heartbeat_at` recente, em minutos configuráveis | **aberta** |
 | Q-5 | Quem aparece na tabela | Toda pessoa `agent`+ no alcance de quem vê, mesmo sem conversa | Só quem tem conversa ou está Online | **aberta** |
 | Q-6 | Atualização ao vivo | Realtime em `conversations` (já publicada) + refetch de 30 s para presença e TME; **publicação não muda** | Publicar `attendant_availability` e `demandas` (muda o schema) | **aberta** |
-| **Q-7** | **Schema: a função de leitura `fn_painel_supervisao`** | **Opção A:** uma função `SECURITY INVOKER`, sem tabela, coluna nem índice (design §2). É a que a #72 decidiu | **Opção B:** nenhuma função; contadores por `count` como a rota de contadores e TME calculado em TypeScript lendo linhas. Sem aprovação de schema, mais lento e com lógica fora do banco | **aberta — é a aprovação que a #72 exige antes de qualquer migration** |
+| **Q-7** | **Schema: a função de leitura `fn_painel_supervisao`** | **Opção A:** uma função `SECURITY INVOKER`, sem tabela, coluna nem índice (design §2). É a que a #72 decidiu | **Opção B:** nenhuma função; contadores por `count` como a rota de contadores e TME calculado em TypeScript lendo linhas. Sem aprovação de schema, mais lento e com lógica fora do banco | **decidida em 2026-12-14: Opção A** (cMoreiraSul). Falta só registrar o comentário na #72 |
 | Q-8 | Os contadores levam à caixa de entrada | Sim, link para a aba correspondente (acréscimo de escopo) | Números sem link | **aberta** |
 
 ## Riscos que a spec declara
@@ -35,4 +36,6 @@ A proposta de cada uma é o que a spec **escreve hoje**; o dono do produto confi
 
 ## Aprovação
 - [ ] **Aprovada por:** ______ em ______ — implementação liberada
-- [ ] **Aprovação de schema (Q-7)** registrada em comentário na #72, por ______ em ______
+- [x] **Aprovação de schema (Q-7), Opção A**, por cMoreiraSul em 2026-12-14 (decisão dada em sessão)
+- [ ] **Comentário de aprovação postado na #72** (a regra da #72 pede o registro na própria issue). Pendente; a T0 não abre PR antes dele
+- [ ] Q-1 a Q-6 e Q-8 seguem **abertas**; a Opção A não as decide. A função só fica final depois de Q-2 a Q-5, porque elas definem o que ela calcula
