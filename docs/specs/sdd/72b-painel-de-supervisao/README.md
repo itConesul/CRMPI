@@ -1,6 +1,6 @@
 ---
 issue: 72
-status: rascunho
+status: aprovada
 branch-spec: docs/72b-spec-b-painel-de-supervisao
 pr-spec: https://github.com/itConesul/CRMPI/pull/325
 branch-impl: (nenhuma)
@@ -10,7 +10,7 @@ pr-impl: (nenhum)
 # Painel de supervisão ao vivo (PRD-06, spec B)
 
 **Issue:** [#72](https://github.com/itConesul/CRMPI/issues/72)
-**Estado:** `rascunho`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
+**Estado:** `aprovada`  <!-- rascunho | em-revisao | aprovada | implementando | concluida | substituida -->
 **Medido em:** `6c585ff` (`origin/develop`, 2026-12-14)
 **Depende de:** spec A ([`72-ciclo-de-vida-e-etiquetas`](../72-ciclo-de-vida-e-etiquetas/README.md)) e do heartbeat do atendente (#310) para o "Online" dizer a verdade.
 
@@ -43,5 +43,5 @@ de atendimento já existe como `demandas`. Nenhuma tabela nova.
 - [ ] Fora de escopo está explícito
 - [ ] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] Perguntas Q-1 a Q-8 decididas (**Q-7 é a aprovação de schema que a #72 exige**)
+- [x] Perguntas Q-1 a Q-8 decididas (**Q-7 é a aprovação de schema que a #72 exige**) — pelo dono do produto, em https://github.com/itConesul/CRMPI/issues/72#issuecomment-7704442558
 - [ ] Revisor registrou a aprovação em `05-revisao.md`
