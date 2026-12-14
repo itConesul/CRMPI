@@ -1,0 +1,249 @@
+# Hierarquia e acesso — a regra do piloto
+
+**Para quem é:** quem opera a instalação (dono, administrador). Não precisa ler código.
+**Estado:** RASCUNHO para aprovação do dono. Nada aqui muda o sistema; descreve o que a regra faz e onde ela
+diverge do que foi decidido. Derivado da spec 263 (`docs/specs/sdd/263-unidades-departamentos-funis/02-design.md` §4) e
+conferido **linha a linha contra o `supabase/baseline.sql`** (o que o banco faz de verdade) em 2026-12-14.
+
+**Legenda das células e dos casos**
+
+| Marca | Significa |
+|---|---|
+| ✅ | A spec e o código dizem a mesma coisa. |
+| ⚠️ D-n | O código diverge da spec ou do que faz sentido. Está listado na seção 7, com uma pergunta. |
+| ❓ | Li a regra, mas não a provei no banco. Vira caso de teste no P3a. |
+| **Prova** | Coluna que aponta o teste que vigia a linha. `M-nn` = caso novo do P3a (`tests/invariants/matriz-de-acesso.test.ts`); nome de arquivo = teste que já existe. |
+
+---
+
+## 1. O modelo, em português
+
+```
+Organização (Cone Sul)
+ ├─ Unidade (Cone Sul PI)            ← uma "empresa" dentro da organização
+ │   └─ Departamento (= equipe)      ← ex.: Comercial, Pós-venda
+ │        └─ Funil                   ← cada funil pertence a UM departamento
+ └─ Unidade (Montanes)
+     └─ Departamento …  └─ Funil …
+```
+
+- **Unidade** — Cone Sul e Montanes. Só o `admin` cria, renomeia ou apaga. Apagar uma unidade que ainda tem departamento é recusado.
+- **Departamento (= equipe)** — pertence a UMA unidade. Uma pessoa pode estar em VÁRIOS departamentos. Pertencer ao departamento dá acesso às **conversas** dele. **Não** dá acesso a funil nenhum.
+- **Funil** — pertence a UM departamento. A unidade do funil não é gravada: é a do departamento dele. Mudar o funil de departamento muda, na hora, quem o vê.
+- **Número de WhatsApp** — pertence a UM departamento. A conversa que chega nasce no departamento do número. O número também guarda o funil e a etapa de entrada (precisa ser um funil do mesmo departamento).
+- **Pessoa** — tem UM papel na organização e, conforme o papel, três cadastros que decidem o que ela alcança:
+
+| Cadastro | Onde se faz | Vale para |
+|---|---|---|
+| **Papel** (admin, gerente, atendente, leitor) | Equipe | todos |
+| **Unidades que gerencia** | Equipe › pessoa | só o **gerente** |
+| **Funis liberados** | Equipe › pessoa, ou "Quem acessa este funil" | **atendente** e **leitor** |
+| **Departamentos de que é membro** | Departamentos | atendente e leitor (conversas) |
+
+Nomes no sistema: papel `admin` = administrador, `manager` = gerente, `agent` = atendente, `viewer` = leitor.
+
+> **A regra só vale com o interruptor LIGADO** (seção 6). Desligado, o sistema se comporta como antes: todo membro vê a
+> organização inteira, limitado só pelo "modo de visibilidade" e pelo isolamento por departamento. **Hoje o interruptor está
+> desligado em toda instalação e o sistema se recusa a ligá-lo** enquanto houver pendência de segurança (seção 6).
+
+### Duas réguas que se somam
+1. **Alcance** (o que a pessoa *pode* alcançar): unidade → funil → negócio → contato. É o que este documento chama de "a regra".
+2. **Modo de visibilidade** (o que ela vê *dentro* do que alcança), configuração antiga da organização, `visibility_mode`:
+   `own_and_unassigned` (padrão: só os dela e os sem responsável), `all` (todos), `own` (só os dela). Vale para o **atendente**.
+   Gerente, admin e leitor **ignoram** esse modo nos negócios. As duas condições se somam (E).
+
+---
+
+## 2. A matriz papel × objeto (com o interruptor ligado)
+
+Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "Org" = organização inteira.
+
+### 2.1 Estrutura
+
+| Id | Objeto | admin | gerente | atendente | leitor | Código × spec | Prova |
+|---|---|---|---|---|---|---|---|
+| E1 | **Unidades** | vê e edita todas | vê as dela (e as sem unidade). **Não edita** | não lista | não lista | ✅ | M-01 · `unidades-estrutura` |
+| E2 | **Departamentos** | vê e edita todos | vê os das unidades dela + sem unidade. **Não edita** | vê os de que é membro | idem | ✅ | M-02 |
+| E3 | **Funis e etapas** | vê e edita todos | vê os funis dos departamentos das unidades dela, mais os **sem departamento** e os de departamento **sem unidade**. **Não edita** (nem cria funil) | vê **só os liberados** a ela (Funis liberados). **Não edita** | idem atendente | ✅ (só admin escreve: Q-7) | M-03 · `visibilidade-por-unidade` · `funil-criar-com-interruptor-ligado` |
+| E4 | **Número de WhatsApp / canal** | vê e edita | ❓ vê o canal; só admin edita | ❓ | ❓ | ❓ não confirmei a leitura de `channel_sessions` por papel | M-04 |
+| E5 | **Quem acessa o quê** (Funis liberados, Unidades que gerencia) | edita | lê o das unidades dela | lê o dela | lê o dela | ✅ | M-05 · `acesso-por-funil-estrutura` |
+
+### 2.2 Negócios e contatos
+
+| Id | Objeto | admin | gerente | atendente | leitor | Código × spec | Prova |
+|---|---|---|---|---|---|---|---|
+| N1 | **Negócio (card)** — ver | todos | todos os dos funis que ela alcança (E3) | os dos **funis liberados**, **e** dentro deles só o que o modo de visibilidade deixa (padrão: os dela + os sem responsável) | os dos funis liberados, **todos** (ignora o modo) | ✅ | M-06 · `visibilidade-por-unidade` |
+| N2 | **Negócio** — criar/editar/mover/ganhar/perder | sim | sim, nos funis que vê | sim, nos que vê (e que o modo deixa) | **não** (leitor não escreve) | ✅ | M-07 |
+| N3 | **Atividades, vínculos e notas do negócio** | herdam do negócio | herdam | herdam | herdam | ✅ (leitura). Escrita: ❓ | M-08 |
+| N4 | **Participantes do negócio** (pessoas ligadas ao negócio) | herdam do negócio | herdam | herdam | herdam | ⚠️ D-3: o contato do participante **não** vira visível por ser participante | M-09 |
+| N5 | **Contato** — ver | todos | os que têm negócio num funil que ela vê, **ou** conversa que ela vê; mais os **sem negócio nem conversa** (órfãos) | os que têm negócio num funil que ela vê (e o modo deixa), **ou** conversa que ela vê; órfão só se **ela mesma cadastrou** | idem atendente (sem o órfão: leitor não cadastra) | ⚠️ D-4 (conversa sem departamento) | M-10 · `contato-por-alcance` |
+| N6 | **Contato** — criar | sim | sim | sim (precisa cadastrar cliente novo) | ⚠️ D-11: a API recusa, o banco não | ⚠️ D-11 | M-11 · `contato-criar-com-interruptor-ligado` |
+| N7 | **Contato** — editar / apagar | edita e apaga | edita e apaga os que vê | edita os que vê; **não apaga** | ⚠️ D-11: a API recusa, o banco não | ⚠️ D-11 | M-12 |
+| N8 | **CPF/CNPJ de contato fora do alcance** | acha tudo | só responde "cliente já existe" (409 `contact_exists_out_of_scope`, sem nome, sem id) | idem | idem | ✅ na API de sessão. **MCP: pendente** (P1c) | M-13 · `contatos-cpf-fora-do-alcance` |
+| N9 | **Empresa do contato**, **pedidos**, **capturas de webhook** | ❓ | ⚠️ D-6: pedidos e capturas aparecem para a organização inteira | ⚠️ D-6 (pedidos) | ⚠️ D-6 (pedidos) | ⚠️ D-6 | M-14 |
+
+### 2.3 Conversas, tarefas, notificações, relatórios
+
+| Id | Objeto | admin | gerente | atendente | leitor | Código × spec | Prova |
+|---|---|---|---|---|---|---|---|
+| C1 | **Conversa e mensagens** — ver | todas | as dos departamentos das unidades dela, mais as de departamento **sem unidade** e as **sem departamento** | só as dos departamentos de que é **membro**, e dentro delas o que o modo deixa ver (as dela / sem responsável). Conversa **sem departamento** segue só o modo (⚠️ D-4) | as dos departamentos de que é membro (sem modo); sem departamento: todas | ⚠️ D-4 | M-15 · `visibilidade-por-unidade` |
+| C2 | **Notas internas da conversa** | herdam da conversa | herdam | herdam | herdam | ✅ | M-16 · `notas-internas-visibilidade-e-realtime` |
+| C3 | **Tarefa** (`crm_tasks`) | todas | ⚠️ D-1: **todas da organização** | ⚠️ D-1: todas da organização | ⚠️ D-1: lê todas | ⚠️ D-1 | M-17 |
+| C4 | **Compromisso da agenda** | todos | todos | os da conversa que ela vê; sem conversa: ❓ | idem | ❓ | M-18 |
+| C5 | **Notificação / Central de avisos** | tudo | avisos de conversa que ela vê; **todo** aviso do tipo "operação" (roteamento, envio travado, acesso removido…), ⚠️ D-7: de **qualquer unidade** | avisos de conversa que ela vê; avisos sem conversa de tipos "geral" são da organização inteira (⚠️ D-7) | idem | ⚠️ D-7 | M-19 · `acesso-removido-avisa-gerente` |
+| C6 | **Métricas por atendente / atrito** | todas | só o que a sessão dela enxerga | só o que ela enxerga | idem | ✅ (as funções rodam com a permissão de quem chama) | M-20 |
+| C7 | **Relatório de atividades** | tudo | ⚠️ D-2 | ⚠️ D-2 | ⚠️ D-2 | ⚠️ D-2: a função filtra só por organização | M-21 |
+| C8 | **Busca** (listas com campo de busca; a paleta de comandos só navega) | tudo | o que ela vê (as listas passam pela regra) | idem | idem | ✅ nas telas. Ferramenta de busca do MCP: pendente (P1c) | M-22 |
+| C9 | **Ferramenta MCP / token de API** | token da organização: tudo; token de departamentos: os departamentos dele | idem (o token não carrega papel nem pessoa) | idem | idem | ⚠️ D-5: o token **não conhece funil**, e hoje lê todos os negócios | M-23 |
+| C10 | **Agente de IA nativo** | — | — | — | — | ✅ lê tudo da organização por desenho; **escreve só nos funis marcados** (`pipeline_ids`). Fora do piloto isolar a leitura dele | M-24 |
+
+> **Plataforma (suporte):** o administrador da plataforma vê e edita tudo, em qualquer organização, como o `admin`. Não é um papel do cliente.
+
+---
+
+## 3. Os casos de borda
+
+O que o sistema faz **hoje** com o interruptor ligado. Quando diverge do que faz sentido, vai para a seção 7.
+
+| Id | Caso | O que acontece | Prova |
+|---|---|---|---|
+| B1 | **Funil sem departamento** (dado antigo ou funil novo ainda não encaixado) | Admin e **todo gerente** veem (falha aberta, para o dado antigo não sumir de quem gerencia). Atendente e leitor só com "Funis liberados". Consequência: um funil criado e esquecido fora de departamento fica visível a gerentes das DUAS unidades. | M-30 |
+| B2 | **Departamento sem unidade** | Mesmo tratamento: todo gerente vê o departamento, seus funis e suas conversas, até o admin ligá-lo a uma unidade. | M-31 |
+| B3 | **Gerente de duas unidades** | Vê a soma. O contato que tem negócio nas duas aparece uma vez, com os negócios das duas. | M-32 |
+| B4 | **Gerente sem nenhuma unidade** | Vê só o que não tem unidade (B1, B2) e nunca o de unidade. Para "nada", tira-se o papel de gerente. | M-33 · `visibilidade-por-unidade` |
+| B5 | **Atendente sem nenhum funil liberado** | Não vê funil, negócio nem contato por negócio. **Ainda vê** as conversas dos departamentos de que é membro (e, por elas, os contatos dessas conversas). O sistema mostra "membro sem funil liberado" na tela de Equipe. | M-34 |
+| B6 | **Contato com negócios nas duas unidades** | O gerente de cada unidade vê o contato e **só** os negócios e conversas da unidade dele. O atendente vê o contato se tem negócio num funil liberado a ele **ou** conversa que ele vê. | M-35 · `contato-por-alcance` |
+| B7 | **Conversa num número sem departamento** | ⚠️ D-4: a conversa nasce sem departamento e fica visível a **todo gerente** e, pelo modo de visibilidade, a **todo atendente e leitor** de qualquer unidade. Também torna o contato visível. | M-36 |
+| B8 | **Negócio que passou de um funil a outro** | O negócio **não muda de funil**. A passagem ("ganho em A cria card em B") cria um **negócio novo** em B, ligado ao de A. O de A continua ganho em A. Cada um segue a visibilidade do **seu** funil. Quem vê só B não vê A, e vice-versa; o vínculo só aparece a quem vê um dos dois. | M-37 · `passagem-entre-funis` |
+| B9 | **Funil que muda de departamento** | Os negócios acompanham o funil (nada é reescrito). Gerentes da unidade antiga perdem de vista, os da nova passam a ver. Não existe ainda o aviso `pipeline_moved_department` (pendência de acabamento). | M-38 |
+| B10 | **Participante do negócio** | ⚠️ D-3: o participante aparece na lista do negócio para quem vê o negócio, mas o **contato** dele só abre se a pessoa já teria acesso a ele por outro caminho. | M-39 |
+| B11 | **Atendente perde um funil em que tinha negócios** | Os negócios **não mudam de dono**. Ele deixa de vê-los. O gerente e o admin recebem um aviso com a contagem (`access_removed_with_cards`). | M-40 · `acesso-removido-avisa-gerente` |
+| B12 | **Gerente perde a unidade** | Perde de vista o que era da unidade. Os negócios em nome dele ficam. ⚠️ Não há aviso ao admin hoje (a spec prometia). | M-41 |
+| B13 | **Contato sem negócio nem conversa (órfão)** | Admin e **todo gerente** veem. O atendente vê o que ele mesmo cadastrou, até surgir um vínculo. ⚠️ D-8: um órfão é visível ao gerente das duas unidades. | M-42 |
+| B14 | **Pessoa fora da organização / papel removido** | Não vê nada. Convite revogado: não entra. | M-43 |
+| B15 | **Interruptor desligado depois de ligado** | Volta ao comportamento antigo na hora. Nada foi apagado nem reescrito; os cadastros (unidades, funis liberados) ficam guardados. | M-44 · `visibilidade-chave-desligada-igual-a-antes` |
+
+---
+
+## 4. Como uma pessoa passa a ter acesso (o que cada cadastro libera)
+
+| Quero que… | Cadastro que libera |
+|---|---|
+| …alguém administre tudo | Papel **admin** |
+| …alguém gerencie a Montanes | Papel **gerente** + Unidades que gerencia = Montanes |
+| …alguém trabalhe os negócios de um funil | Papel **atendente** + **Funis liberados** (um a um) |
+| …o mesmo atendente atenda as conversas do departamento | **Membro do departamento** (separado do funil) |
+| …alguém só acompanhe | Papel **leitor** + Funis liberados |
+| …alguém passe a receber conversas de um número | O número precisa ter **departamento**, e ela ser membro dele |
+
+**Atenção, a assimetria deliberada:** ser do departamento libera as **conversas**, mas não o **funil**. Um atendente do
+Comercial pode ver a conversa de um cliente sem ver o negócio dele, se não tiver o funil liberado. O convite do P2 deve
+pedir os dois.
+
+---
+
+## 5. O que cada papel vê ao entrar (resumo para o roteiro de conferência)
+
+- **Administrador:** tudo, nas duas unidades. Único que configura unidades, departamentos, funis, acessos e o interruptor.
+- **Gerente da Montanes:** a árvore da Montanes (departamentos, funis, negócios, conversas), os contatos ligados a ela e os
+  órfãos. Nada exclusivo da Cone Sul PI. Lê a estrutura; não a edita.
+- **Atendente com funis A e B:** só esses dois funis, e neles só os negócios que o modo de visibilidade deixa. As conversas
+  do departamento dele. Os contatos desses negócios e conversas.
+- **Leitor:** o mesmo alcance do atendente, em leitura, vendo todos os negócios dos funis liberados.
+
+---
+
+## 6. Ligar e desligar o interruptor
+
+**O que é:** `organizations.settings.unit_access.enabled`. Fábrica: **desligado**.
+
+**Hoje não dá para ligar.** O `PATCH /api/v1/settings/unit-access` responde `409 unit_access_blocked_by_pending_security`
+enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens (quatro hoje: token de API/MCP sem funil; os 61
+pontos da varredura; tabelas filhas de contato com política só por organização; a sobrecarga antiga de `fn_can_view_lead`).
+O P1 existe para esvaziá-la. As divergências D-1, D-2, D-6 e D-7 abaixo são **novas** e precisam entrar nessa lista (ou ser
+escondidas), senão a lista esvazia e o sistema liga com vazamento.
+
+**O assistente de ativação** (tela "Acesso por unidade", dentro de Configurações › Atendimento; a rota exata é conferida no P2):
+1. Mostra a **prévia**, sem ligar nada: quantas pessoas deixariam de ver quantos funis, negócios e contatos
+   (contagens por grupo; não é uma simulação linha a linha).
+2. Oferece o atalho **explícito** "liberar todos os funis atuais aos atendentes atuais", para ninguém ficar sem nada.
+3. Exige o **isolamento por departamento já ligado** (não liga sozinho).
+4. Liga com confirmação; registra no audit (`unit_access.changed`) com antes e depois.
+
+**O que acontece na hora de ligar:** atendente e leitor sem funil liberado deixam de ver funis e negócios; gerente sem
+unidade passa a ver só o dado sem unidade; contatos passam a ser vistos pelo vínculo. **Ninguém perde dado nem cadastro.**
+
+**Como desligar:** o mesmo botão (ou `PATCH` com `enabled=false`). **Desligar é sempre permitido**, não passa pela lista de
+pendências, e o sistema volta ao comportamento antigo imediatamente. Os cadastros ficam guardados para a próxima vez.
+
+---
+
+## 7. Divergências entre a spec, o código e o que faz sentido
+
+Cada item pede uma decisão. Minha recomendação vem primeiro; **nada será mudado sem a resposta**.
+
+**D-1 · Tarefa (`crm_tasks`) é visível à organização inteira.** O inventário 4a diz que ela "já segue conversa/lead por 0254".
+Conferi: **não segue**. A policy de leitura é só "é da organização". Com o interruptor ligado, o atendente da Cone Sul lê as
+tarefas (títulos, prazos, o que está escrito) de negócios da Montanes.
+→ *Recomendo:* tarefa herda do negócio a que está ligada; tarefa só de contato herda do contato; tarefa sem vínculo é de quem a
+criou, de quem recebeu e do gerente/admin. Entra no P1 e na lista de pendências.
+
+**D-2 · Relatório de atividades (`fn_activity_report`) filtra só por organização.** A função roda com permissão elevada e,
+pelo que li, não consulta funil nem unidade; qualquer papel (até o leitor) alcança a atividade de todos os negócios.
+→ *Recomendo:* para quem não é admin, **esconder** o relatório com o interruptor ligado no piloto, e corrigir depois
+(é recurso fora do piloto: relatórios avançados). Entra como pendência até esconder.
+
+**D-3 · Participante do negócio não torna o contato visível.** A regra de contato olha o negócio principal e a conversa, não
+os participantes. O atendente vê "Fulano (indicador)" na lista do negócio e leva 404 ao abrir.
+→ *Recomendo:* o contato de um participante é visível a quem vê o negócio. É uma linha a mais na regra do contato (P1).
+
+**D-4 · Conversa sem departamento atravessa unidades.** Número sem departamento gera conversa sem departamento; a regra manda
+mostrá-la a todo gerente e, pelo modo, a todo atendente e leitor, e ela ainda libera o contato. A spec chamou isso de
+"falha aberta" para dado antigo, mas no piloto é o caminho mais provável de vazamento.
+→ *Recomendo:* o assistente **não liga** enquanto houver número sem departamento, e, ligado, conversa sem departamento só
+para admin e gerente sem restrição de unidade... ou, mais simples, só para o admin. Preciso da sua escolha entre as duas.
+
+**D-5 · Token de API e MCP não conhecem funil.** Hoje lê todos os negócios da organização. É a pendência 1 já registrada;
+confirmo que o P1c a cobre, incluindo a busca de contato (que não aplica a regra do CPF) e `crm_list_leads`.
+→ *Pergunto:* até o P1c, o piloto **usa** token de API/MCP? Se não, posso revogar/esconder a criação de token para
+não-admin com o interruptor ligado, em vez de esperar.
+
+**D-6 · Pedidos (`orders`) e capturas de webhook são da organização inteira.** `orders`: qualquer membro lê. Capturas de
+webhook: qualquer gerente lê (de todas as unidades). `lgpd_requests` é só do admin, então **não** é vazamento (o inventário
+a listava como pendência).
+→ *Recomendo:* pedidos herdam do contato; capturas de webhook só para o admin no piloto. Tirar `lgpd_requests` da pendência 3.
+
+**D-7 · Central de avisos: o gerente vê os avisos de operação de todas as unidades.** Para os tipos "operação"
+(roteamento sem responsável, envio travado, acesso removido…), a regra é "gerente ou mais", **sem unidade**. Os outros
+tipos sem conversa são da organização inteira. A spec dizia "itens da unidade dele".
+→ *Recomendo:* o aviso carrega o departamento/funil de origem, e o gerente só recebe o da unidade dele; admin vê todos.
+Se o dono preferir o simples no piloto: avisos de operação só para o admin.
+
+**D-8 · Contato órfão visível a todo gerente.** Decidido (Q-6). Num piloto de duas empresas, um contato recém-importado
+(sem negócio) aparece para o gerente da outra unidade.
+→ *Recomendo manter* (é a decisão do dono e some quando surgir o primeiro negócio), mas confirmo, porque é o mesmo tipo de
+risco do D-4.
+
+**D-9 · Pendências de acabamento que afetam a conferência do piloto:** `pipeline_moved_department` e o aviso de "gerente
+perdeu a unidade" não existem (a spec os prometia: CA-11 parcial). Não vazam nada, mas o admin muda a estrutura sem aviso.
+→ *Recomendo:* ficam para depois do piloto; o P2 mostra a mudança na própria Central de gestão.
+
+**D-10 · O leitor ignora o modo de visibilidade e vê todos os negócios dos funis liberados.** É o que o código faz e o que a
+spec descreve (Q-5: "segue o acesso por funil"), mas é mais amplo que o atendente. Só confirmo que é a intenção.
+
+**D-11 · Leitor escreve contato no banco.** As policies de `contacts` (criar e editar) só exigem "é da organização", sem papel;
+quem barra o leitor é a rota da API. Um leitor com a chave de sessão falando direto com o banco criaria e editaria contatos
+que enxerga. Vale para qualquer interruptor, mas com o piloto o leitor passa a existir de verdade.
+→ *Recomendo:* policy de escrita de contato exige papel `agent` ou mais (uma migration pequena, no P1b).
+
+**Fora de questão (✅):** só o admin edita funil e acesso (Q-7); cadeia de passagem A→B→C permitida; atendente cadastra
+contato com o interruptor ligado; CPF fora do alcance responde só "já existe" na API de sessão.
+
+---
+
+## 8. Como este documento vira teste (P3c)
+
+Cada linha das tabelas 2.1 a 2.3 e 3 tem um **Id** (`E1`, `N5`, `B7`…) e uma coluna **Prova**. No P3a, cada Id vira um
+caso de `tests/invariants/matriz-de-acesso.test.ts` com o título começando pelo Id (`it("N5 …")`), e um teste de unidade
+confere que **todo Id deste arquivo tem caso** e **todo caso aponta para um Id** — a matriz e a prova não se afastam.
+Onde a coluna cita um teste que já existe, ele continua valendo e o caso novo cobre só o que faltava.
