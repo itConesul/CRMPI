@@ -28,6 +28,8 @@
   negócios já capturados **não** é copiado para `ads_campaign` automaticamente (seria inferência); fica como decisão futura.
 
 ### Vocabulário aberto (D3, D4)
+
+`source` é o canal técnico de entrada e a tela não o edita; `origin` é a origem comercial (do vendedor, ou mapeada do RD Station). Os dois têm `comment on column` na migration 0269.
 `organizations.settings.lead_vocabularies = { origin: string[], interest_area: string[] }`, lido por `lib/leads/vocabularios.ts`
 (constante compartilhada, nunca string literal no emissor), editado em Configurações por `admin`. Escrita da coluna valida
 contra a lista; leitura aceita qualquer valor. Mutação da lista gera audit.
