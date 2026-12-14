@@ -8553,6 +8553,10 @@ export type Database = {
           pipeline_id: string
         }[]
       }
+      fn_painel_supervisao: {
+        Args: { p_fila_inclui_automatico?: boolean; p_org: string }
+        Returns: Json
+      }
       fn_podar_fila_de_jobs: {
         Args: { p_limite?: number; p_retencao_dias?: number }
         Returns: number

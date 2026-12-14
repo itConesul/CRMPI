@@ -28,11 +28,31 @@ Todas decididas pelo dono do produto em 2026-12-14 ([comentário na #72](https:/
 1. **TME depende de janela de tempo, não de vínculo.** A resposta humana não carrega `demanda_id`; um bug na janela mistura sessões. CA-05, CA-06 e as sabotagens existem por isso.
 2. **"Online" mente sem o #310.** Ver design §2.
 3. **Alcance por unidade/departamento não foi verificado** em `fn_can_view_conversation`. O CA-10 é a prova; se ele falhar, a spec volta para o design em vez de a tela esconder o furo.
-4. **Custo da função em volume.** Sem índice novo nesta spec; se o `EXPLAIN` da T0 reprovar, para e volta aqui.
+4. **Custo da função em volume — medido na T0 (#333); a decisão de volume está escrita abaixo.** Massa sintética descartável (transação com rollback), Postgres 15 local no Docker/Windows, gerente com RLS. O papel `authenticated` tem `statement_timeout = 8s` (conferido em `pg_roles.rolconfig` do banco local; é o padrão do Supabase).
+
+   | Conversas na organização | Função inteira, como gerente | Sem RLS (superusuário) |
+   |---|---|---|
+   | 3 000 (606 sessões hoje) | **4,2 a 4,5 s** (2 chamadas) | não medido |
+   | 30 000 (6 006 sessões hoje) | **41 a 47 s** (5 chamadas) | 0,19 s |
+
+   **Causa isolada.** A política de leitura é uma só, `conversations_select` = `fn_can_view_conversation(...)`, avaliada **por linha**. Dentro dela o custo está em `fn_user_role_in_org(p_org)`: 30 000 chamadas custam **16,8 s** (0,56 ms cada) dos 22,3 s que a `fn_can_view_conversation` inteira gasta (75%). O resto é barato: a consulta em `user_organizations` leva 0,16 s para 30 000 chamadas; `fn_is_platform_admin`, 0,17 s; `fn_unit_access_on`, 0,16 s. O que pesa é `fn_support_context()` (0,27 ms por chamada dentro de outra função), e ele é **chamado duas vezes por `fn_user_role_in_org`**: o corpo faz `from (select public.fn_support_context() s) c` e referencia `s` duas vezes, e o planejador achata o subselect e duplica a chamada. Prova: o corpo copiado numa função de teste custa 16,7 s; com `offset 0` no subselect, 8,5 s (metade).
+
+   **Correção testada, não aplicada.** Trocar o corpo de `fn_user_role_in_org` por (a) `offset 0` no subselect e (b) um atalho que só chama `fn_support_context()` quando o usuário tem uma sessão de suporte aberta (`exists` em `platform_support_sessions`) devolve o **mesmo resultado** e custa **0,34 s** por 30 000 chamadas (50 vezes menos). Aplicada numa transação com rollback: `count(*)` de 30 000 conversas **24,9 s → 6,7 s**; a função do painel **43 s → 19 s** (30 000) e **4,3 s → 2,1 s** (3 000). **Em 30 000 ainda passaria dos 8 s**: sobra custo na política (cerca de 0,2 ms por linha fora do `fn_user_role_in_org`) e nas leituras de `messages` e `demandas`, que eu não isolei.
+
+   **Isto é proposta de schema** (muda uma função que toda a RLS de acesso usa). Pela regra da #72 ela precisa de proposta na #72 e aprovação do dono antes de qualquer migration. O plano está na #332 e na #72. **Não está neste PR.**
+
+   **Volume que o painel suporta (proposta, a confirmar pelo dono; a medição linear dá cerca de 1,4 ms por conversa da organização hoje):**
+   - **Hoje, sem a #332:** até cerca de **5 000 conversas** na organização, onde a chamada fica abaixo dos 8 s. É interpolação linear entre 3 000 e 30 000: **estimativa, não medida em 5 000**.
+   - **Com a correção acima:** até cerca de **12 000** (mesma interpolação, **estimativa**).
+   - **Acima disso:** a chamada estoura o `statement_timeout`. O painel **não mostra número parcial nem zero**: a rota devolve erro no mesmo formato das demais e a tela mostra o estado de erro com "tentar de novo" (RNF-04). Ele falha à vista em vez de mentir. A T1 e a T2 tratam e provam o timeout (critério novo a entrar na T1).
+   - **Refetch a cada 30 s:** com a chamada perto do limite, ela se repete sem terminar. A T2 não empilha chamadas: uma só em voo por vez (a medir na T2).
+
+   **Por que a T1 depende disto.** O revisor pediu que a T1 só comece com a #332 resolvida, ou com a causa isolada e o plano registrado. A causa está isolada e o plano está acima; a aprovação do plano é do dono.
 
 ## Comentários de review
 | Data | Revisor | Comentário | Resolução |
 |---|---|---|---|
+| 2026-12-14 | Sciuba (#333) | Pede mudanças: o `statement_timeout` de 8 s do `authenticated` faz o painel não carregar com 30 000 conversas (41 s); pede (a) #332 resolvida ou a causa isolada e o plano na #72, (b) medição como gerente em 3 000 e 30 000, (c) a decisão de volume no `05-revisao.md`; nota menor: dizer que a lista de operadores sem recorte por unidade é intencional | (a) causa isolada e plano testado, no risco 4 abaixo e na #332/#72 (aprovação do plano é do dono); (b) medido em 3 000 (4,2 a 4,5 s) e 30 000 (41 a 47 s); (c) volume proposto no risco 4, a confirmar pelo dono; nota menor: parágrafo em `02-design.md`, Operadores |
 | 2026-12-14 | Sciuba | A aprovação de schema da Q-7 foi dada pelo próprio autor; a #72 pede a do dono do produto, e o texto deve dizer isso. A spec segue em rascunho com Q-1 a Q-6 e Q-8 abertas | Texto corrigido neste arquivo: a Q-7 consta como proposta aceita pelo autor, **aguardando o dono**. As demais perguntas seguem abertas |
 
 ## Aprovação
