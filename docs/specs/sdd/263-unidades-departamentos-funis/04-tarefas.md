@@ -71,7 +71,7 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 | 4.5 | Invariantes `duas-unidades-nao-se-veem` e `acesso-por-funil` (com ramo negativo) | CA-1, CA-2, CA-3 | [x] (PR4b: `visibilidade-por-unidade.test.ts` cobre CA-1/2/3, Q-2/3/4/5/8) |
 | 4.6 | `unit-access-desligado-igual-a-hoje`: varredura de combinações; baseline install e update sobre banco antigo | CA-10 | [x] (PR4b: bloco "DESLIGADO" do mesmo arquivo e a suíte existente sem edição) |
 | 4.7 | Medição de desempenho; resultado em `03-testes.md` | RNF-2 | [ ] |
-| 4.8 | (PR4c) descartar a sobrecarga antiga | RNF-3 | [ ] |
+| 4.8 | (PR4c) descartar a sobrecarga antiga | RNF-3 | [x] (P1a do piloto: migration 0271; `fn-can-view-lead-sem-sobrecarga-antiga.test.ts`. Provado antes que a única chamadora era a própria de 3 argumentos) |
 
 ### PR5 — Contatos
 | # | Tarefa | Cobre | Feito |
@@ -123,7 +123,7 @@ O item 5 ficou fora da constante porque está inteiro como feito (#272 e #274).
 1. Token de API/MCP não conhece funil (Q-9), e a busca de contato por token não aplica a regra (5.3).
 2. Os 61 pontos da varredura de AST de card, funil e etapa (4.3, `06-inventario-4a.md`), classificados um a um; relatórios e conversões com client administrativo.
 3. Tabelas filhas de contato com política só por organização (lgpd_requests, orders, webhook_lead_captures e semelhantes): legíveis por quem não vê o contato.
-4. PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.
+4. ~~PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.~~ **Feito no P1a do piloto (migration 0271).** Saiu da constante `PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO`.
 5. As correções de RLS pedidas na revisão: ~~gerente cria funil~~ (corrigido no #272: a policy de SELECT lê o departamento da própria linha) e atendente cadastra contato com o interruptor ligado (`insert … returning`, #274), e o gerente editar funis (Q-7): **feito no #272**, com a chave ligada só o `admin` escreve em `crm_pipelines`; o gerente lê (`funil-criar-com-interruptor-ligado.test.ts`).
 
 **De ACABAMENTO — não bloqueiam a segurança, mas a experiência:**

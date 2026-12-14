@@ -26309,6 +26309,32 @@ revoke all on function public.fn_criar_negocio(uuid, uuid, jsonb, jsonb, jsonb, 
 grant execute on function public.fn_criar_negocio(uuid, uuid, jsonb, jsonb, jsonb, jsonb) to service_role;
 
 
+-- ---- descarta a sobrecarga de 2 argumentos de fn_can_view_lead (migration 0271) ----
+--
+-- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon. A de 3 argumentos fica autossuficiente e a de 2 é descartada. Ver 0271.
+--
+create or replace function public.fn_can_view_lead(p_org uuid, p_owner_user_id uuid, p_pipeline uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.fn_can_view_pipeline(p_org, p_pipeline)
+     and case
+           when public.fn_is_platform_admin() then true
+           when public.fn_user_role_in_org(p_org) is null then false
+           when public.fn_user_role_in_org(p_org) in ('viewer','manager','admin') then true
+           when p_owner_user_id = auth.uid() then true
+           else case coalesce(
+                  (select o.settings->>'visibility_mode' from public.organizations o where o.id = p_org),
+                  'own_and_unassigned')
+                when 'all' then true
+                when 'own_and_unassigned' then p_owner_user_id is null
+                else false
+              end
+         end;
+$$;
+revoke all on function public.fn_can_view_lead(uuid, uuid, uuid) from public, anon;
+grant execute on function public.fn_can_view_lead(uuid, uuid, uuid) to authenticated, service_role;
+
+drop function if exists public.fn_can_view_lead(uuid, uuid);
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
