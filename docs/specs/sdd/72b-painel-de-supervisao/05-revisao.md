@@ -8,21 +8,21 @@
 | 2026-11-13 | Painel por RPC `SECURITY INVOKER` + Realtime, com porta em `lib/navigation/registry.ts` | idem |
 | 2026-12-08 | Duas specs: A (abas e etiquetas) e B (painel de supervisão) | #72, spec A (D1) |
 | 2026-12-08 | O painel precisa respeitar o alcance do gerente por unidade | `72-ciclo-de-vida-e-etiquetas/README.md` |
-| 2026-12-14 | **Q-7: Opção A é a PROPOSTA do autor, e NÃO é decisão do dono do produto.** Uma função de leitura `fn_painel_supervisao` (`SECURITY INVOKER`), sem tabela, coluna nem índice. cMoreiraSul, autor desta spec, deu o aceite em sessão; a regra da #72 pede a aprovação **explícita do dono do produto**, que ainda não foi dada. A T0 segue **bloqueada quanto ao schema** até ela, e também depende de Q-2 a Q-5 | cMoreiraSul (aceite do autor), em conversa de sessão; a confirmar pelo dono |
+| 2026-12-14 | **Decisão do dono do produto (Sciuba): Q-7 Opção A aprovada e Q-1 a Q-6 e Q-8 aceitas como a spec propôs.** Função de leitura `fn_painel_supervisao` (`SECURITY INVOKER`), sem tabela, coluna nem índice. Exigências da T0: `search_path` fixo, `revoke execute ... from public, anon`, migration + apêndice no `baseline.sql` + MANIFEST; índice pedido pelo `EXPLAIN` volta à #72 como adendo, com nova aprovação. Substitui o aceite do autor (cMoreiraSul), que valia como proposta | [#72, comentário do dono](https://github.com/itConesul/CRMPI/issues/72#issuecomment-7704442558) |
 
-## Perguntas abertas
-A proposta de cada uma é o que a spec **escreve hoje**; o dono do produto confirma ou troca. Nenhuma foi decidida.
+## Perguntas e decisões
+Todas decididas pelo dono do produto em 2026-12-14 ([comentário na #72](https://github.com/itConesul/CRMPI/issues/72#issuecomment-7704442558)): **a proposta da spec foi aceita em cada uma**, sem troca por alternativa.
 
 | # | Pergunta | Proposta da spec | Alternativa | Status |
 |---|---|---|---|---|
-| Q-1 | Quem vê o painel? | `manager` e acima | Também `agent` (só as próprias linhas, RLS) | **aberta** |
-| Q-2 | O que é o TME? | Abertura da sessão (`demandas.aberta_em`) até a primeira resposta **de pessoa**; média das sessões abertas hoje com resposta | Média da vida da conversa (`avg_first_response_seconds`); ou incluir a espera atual das sessões ainda sem resposta | **aberta** |
-| Q-3 | "Finalizados hoje" | Conversas `closed`/`resolved` cuja `status_changed_at` é de hoje, no fuso da organização. **Limite:** arquivar no mesmo dia tira a conversa da conta | Contar por `demandas.fechada_em` (independe do arquivamento; **não verifiquei** se "Finalizar" o preenche) | **aberta** |
-| Q-4 | "Online" | `attendant_availability.is_available` (o cron desliga após 15 min sem heartbeat) | Considerar também `last_heartbeat_at` recente, em minutos configuráveis | **aberta** |
-| Q-5 | Quem aparece na tabela | Toda pessoa `agent`+ no alcance de quem vê, mesmo sem conversa | Só quem tem conversa ou está Online | **aberta** |
-| Q-6 | Atualização ao vivo | Realtime em `conversations` (já publicada) + refetch de 30 s para presença e TME; **publicação não muda** | Publicar `attendant_availability` e `demandas` (muda o schema) | **aberta** |
-| **Q-7** | **Schema: a função de leitura `fn_painel_supervisao`** | **Opção A:** uma função `SECURITY INVOKER`, sem tabela, coluna nem índice (design §2). É a que a #72 decidiu | **Opção B:** nenhuma função; contadores por `count` como a rota de contadores e TME calculado em TypeScript lendo linhas. Sem aprovação de schema, mais lento e com lógica fora do banco | **proposta A, aceita pelo autor (cMoreiraSul) em 2026-12-14; aguarda a aprovação do dono do produto** (comentário na #72 registra o aceite do autor, não a decisão do dono) |
-| Q-8 | Os contadores levam à caixa de entrada | Sim, link para a aba correspondente (acréscimo de escopo) | Números sem link | **aberta** |
+| Q-1 | Quem vê o painel? | `manager` e acima | Também `agent` (só as próprias linhas, RLS) | **decidida (dono, 2026-12-14): proposta aceita** |
+| Q-2 | O que é o TME? | Abertura da sessão (`demandas.aberta_em`) até a primeira resposta **de pessoa**; média das sessões abertas hoje com resposta | Média da vida da conversa (`avg_first_response_seconds`); ou incluir a espera atual das sessões ainda sem resposta | **decidida (dono, 2026-12-14): proposta aceita** |
+| Q-3 | "Finalizados hoje" | Conversas `closed`/`resolved` cuja `status_changed_at` é de hoje, no fuso da organização. **Limite:** arquivar no mesmo dia tira a conversa da conta | Contar por `demandas.fechada_em` (independe do arquivamento; **não verifiquei** se "Finalizar" o preenche) | **decidida (dono, 2026-12-14): proposta aceita** |
+| Q-4 | "Online" | `attendant_availability.is_available` (o cron desliga após 15 min sem heartbeat) | Considerar também `last_heartbeat_at` recente, em minutos configuráveis | **decidida (dono, 2026-12-14): proposta aceita** |
+| Q-5 | Quem aparece na tabela | Toda pessoa `agent`+ no alcance de quem vê, mesmo sem conversa | Só quem tem conversa ou está Online | **decidida (dono, 2026-12-14): proposta aceita** |
+| Q-6 | Atualização ao vivo | Realtime em `conversations` (já publicada) + refetch de 30 s para presença e TME; **publicação não muda** | Publicar `attendant_availability` e `demandas` (muda o schema) | **decidida (dono, 2026-12-14): proposta aceita** |
+| **Q-7** | **Schema: a função de leitura `fn_painel_supervisao`** | **Opção A:** uma função `SECURITY INVOKER`, sem tabela, coluna nem índice (design §2). É a que a #72 decidiu | **Opção B:** nenhuma função; contadores por `count` como a rota de contadores e TME calculado em TypeScript lendo linhas. Sem aprovação de schema, mais lento e com lógica fora do banco | **decidida (dono, 2026-12-14): Opção A aprovada**, com as exigências da linha de decisão acima |
+| Q-8 | Os contadores levam à caixa de entrada | Sim, link para a aba correspondente (acréscimo de escopo) | Números sem link | **decidida (dono, 2026-12-14): proposta aceita** |
 
 ## Riscos que a spec declara
 1. **TME depende de janela de tempo, não de vínculo.** A resposta humana não carrega `demanda_id`; um bug na janela mistura sessões. CA-05, CA-06 e as sabotagens existem por isso.
@@ -36,7 +36,6 @@ A proposta de cada uma é o que a spec **escreve hoje**; o dono do produto confi
 | 2026-12-14 | Sciuba | A aprovação de schema da Q-7 foi dada pelo próprio autor; a #72 pede a do dono do produto, e o texto deve dizer isso. A spec segue em rascunho com Q-1 a Q-6 e Q-8 abertas | Texto corrigido neste arquivo: a Q-7 consta como proposta aceita pelo autor, **aguardando o dono**. As demais perguntas seguem abertas |
 
 ## Aprovação
-- [ ] **Aprovada por:** ______ em ______ — implementação liberada
-- [ ] **Aprovação de schema (Q-7) pelo dono do produto** — pendente. O que existe é o aceite da Opção A pelo **autor** (cMoreiraSul, 2026-12-14, em sessão), que não substitui a aprovação que a #72 exige
-- [x] Comentário postado na #72 registrando o aceite do autor: https://github.com/itConesul/CRMPI/issues/72#issuecomment-7702953744 (2026-12-14). **Ele registra quem aceitou (o autor), não a decisão do dono**; a regra de schema da #72 só se cumpre quando o dono responder
-- [ ] Q-1 a Q-6 e Q-8 seguem **abertas**; a Opção A não as decide. A função só fica final depois de Q-2 a Q-5, porque elas definem o que ela calcula
+- [x] **Aprovação de schema (Q-7), Opção A, pelo dono do produto** (Sciuba, 2026-12-14): https://github.com/itConesul/CRMPI/issues/72#issuecomment-7704442558. A regra da #72 está cumprida. O aceite anterior do autor (cMoreiraSul), registrado em https://github.com/itConesul/CRMPI/issues/72#issuecomment-7702953744, valia só como proposta e foi substituído por esta
+- [x] **Q-1 a Q-6 e Q-8 decididas** pelo dono, no mesmo comentário: a proposta da spec foi aceita em todas
+- [x] **Aprovada por:** Sciuba (dono do produto), em 2026-12-14 — implementação liberada, começando pela T0 (a decisão e a aprovação do PR #325 estão no comentário acima e na revisão do #325)

@@ -1,6 +1,6 @@
 # 04 — Tarefas
 
-**Ordem e portão:** **T0 não começa antes da aprovação de schema (Q-7).** Ela está registrada em `05-revisao.md` e na #72 (Opção A, 2026-12-14); falta decidir Q-2 a Q-5, que definem o que a função calcula.
+**Ordem e portão:** a aprovação de schema (Q-7) foi dada pelo dono do produto em 2026-12-14 (Opção A) e Q-1 a Q-8 estão decididas, tudo em `05-revisao.md` e na [#72](https://github.com/itConesul/CRMPI/issues/72#issuecomment-7704442558). **T0 está liberada.** Exigências dela, ditas pelo dono: `search_path` fixo; `revoke execute ... from public, anon`; migration + apêndice no `baseline.sql` + MANIFEST; índice que o `EXPLAIN` pedir volta à #72 como adendo, com nova aprovação.
 T1 depende da T0; T2 da T1; T3 de todas. Um PR por tarefa, contra a `develop`, na ordem.
 
 | ID | Tarefa | Requisitos | Critérios | Feita |
