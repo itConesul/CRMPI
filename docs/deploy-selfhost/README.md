@@ -141,11 +141,21 @@ Sobe: `caddy` (HTTPS automático via Let's Encrypt) → `app` (CRM) → `worker`
 Confira: `docker compose -f docker-compose.prod.yml ps` — tudo `healthy`.
 O worker loga `agent-engine pronto` (`docker compose logs worker`).
 
-## 3.5 E-mails de auth (criar conta e recuperar senha)
+## 3.5 Acesso (só por convite) e e-mails de auth
 
-O app tem signup self-service (`/signup`) e recuperação de senha
-(`/login/forgot`). Os dois dependem do e-mail transacional do Supabase Auth
-chegando com link para `https://SEU_DOMINIO/auth/confirm`.
+**Não existe cadastro público.** O sistema é de uso de uma empresa e fica exposto
+na web: a primeira conta vem do `install.sh` (`bootstrap-owner`) e as demais só
+por convite do administrador. Quem aceita um convite sem ter conta define a senha
+na própria tela, e o servidor cria o usuário. Não há opção para reabrir.
+
+⚠️ **Desligar o cadastro no provedor de auth é obrigatório**
+(`GOTRUE_DISABLE_SIGNUP=true` no GoTrue próprio; *Allow new users to sign up*
+desligado no Supabase Cloud). A chave anon vai para o navegador: com o cadastro
+ligado, qualquer um cria usuário direto no provedor, sem passar pelo app. A
+criação pelo convite usa a service role e não é afetada.
+
+A recuperação de senha (`/login/forgot`) depende do e-mail transacional do
+Supabase Auth chegando com link para `https://SEU_DOMINIO/auth/confirm`.
 
 **O caminho automático (recomendado):** com um Personal Access Token exportado,
 
@@ -155,15 +165,15 @@ bash setup-kit/marca-emails.sh
 ```
 
 Ele sobe assunto e corpo dos dois e-mails **com a marca da sua instalação**
-(`APP_NAME` do `.env`), configura `Site URL` e `Redirect URLs`, e **relê o que
-gravou** para provar que a API aceitou. O `install.sh` já o chama sozinho
+(`APP_NAME` do `.env`), **desliga o cadastro público**, configura `Site URL` e
+`Redirect URLs`, e **relê o que gravou** para provar que a API aceitou. O `install.sh` já o chama sozinho
 quando o token está no ambiente. Sem o token, ele imprime o passo manual e sai
 sem quebrar nada.
 
 **O caminho manual:** no Dashboard →
 
-1. **Authentication → Sign In / Up**: habilite *Allow new users to sign up* e
-   mantenha *Confirm email* ligado.
+1. **Authentication → Sign In / Up**: **desligue** *Allow new users to sign up*
+   (obrigatório) e mantenha *Confirm email* ligado.
 2. **Authentication → URL Configuration**: `Site URL = https://SEU_DOMINIO` e
    adicione `https://SEU_DOMINIO/auth/confirm` em *Redirect URLs*.
 3. **Authentication → Email Templates**: troque o link dos templates
@@ -177,7 +187,7 @@ sem quebrar nada.
    ```
 
    ⚠️ **`&`, nunca `?`.** O app já manda `.RedirectTo` com o `?type=` embutido
-   (`app/actions/auth/signUp.ts` e `requestPasswordReset.ts`), então um `?`
+   (`app/actions/auth/requestPasswordReset.ts`), então um `?`
    aqui produz `...?type=signup?token_hash=...`: o navegador para de reconhecer
    `token_hash` como parâmetro (ele vira parte do valor de `type`) e
    `/auth/confirm` manda o usuário para `/login?error=link_invalido` — com o
@@ -193,7 +203,7 @@ sem quebrar nada.
    `smtp_host: null`).
 
 **GoTrue self-hosted:** equivalente por env:
-`GOTRUE_DISABLE_SIGNUP=false`, `GOTRUE_MAILER_AUTOCONFIRM=false`,
+`GOTRUE_DISABLE_SIGNUP=true` (**obrigatório**), `GOTRUE_MAILER_AUTOCONFIRM=false`,
 `GOTRUE_SITE_URL=https://SEU_DOMINIO`,
 `GOTRUE_URI_ALLOW_LIST=https://SEU_DOMINIO/auth/confirm`,
 `GOTRUE_SMTP_{HOST,PORT,USER,PASS}` e

@@ -44,6 +44,29 @@ import { expect, type Page } from "@playwright/test";
  * qualquer dia da semana**: 90 vagas, sempre, como a terceira linha da tabela
  * mostra.
  *
+ * ═══ Segundo defeito, outra hora do dia: a semana do SERVIDOR (2026-12-13) ═════
+ *
+ * Entre 00:00 e 03:00 UTC o servidor (UTC) já está no dia seguinte e o browser
+ * (`America/Sao_Paulo`) ainda não. Na virada de sábado para domingo isso são DUAS
+ * semanas diferentes: o HTML renderizado pelo servidor desenha 13–19/dez, e o
+ * cliente, depois de hidratar, parte do sábado 12/12 e desenha 06–12/dez.
+ *
+ * Quem lia `diasDesenhados` logo depois de `coluna-dia-*` aparecer lia o HTML do
+ * SERVIDOR, antes de o botão ter `onClick`. O clique em `periodo-seguinte` só
+ * pegava depois da hidratação, e levava o cliente de 06–12 para 13–19: a MESMA
+ * primeira coluna que o teste tinha lido, e ele concluía "a grade não trocou de
+ * semana". Reprovou a `develop` e todo PR a partir de 2026-12-13T01:32Z, e só
+ * nessa janela de três horas — o trace mostra a primeira consulta do cliente com
+ * `de=2026-12-06`, antes de qualquer clique.
+ *
+ * Por isso `diasDesenhados`, o ÚNICO ponto onde estas specs medem a grade, espera
+ * a hidratação antes de ler: o que a tela do usuário mostra é o que o cliente
+ * desenha, não o HTML que o servidor mandou.
+ *
+ * (Defeito de produto vizinho, fora desta correção: a página inicializa "hoje"
+ * com `new Date()` no servidor e de novo no cliente, então nessa janela a semana
+ * pisca de uma para a outra. Anotado no PR.)
+ *
  * ═══ A regra que estas funções encarnam ══════════════════════════════════════
  *
  * O dia-alvo NÃO sai do relógio do Node. Ele sai do que a TELA desenhou depois
@@ -133,8 +156,30 @@ export async function irParaASemanaDoCompromisso(page: Page, instanteISO: string
   return dia;
 }
 
-/** Os dias que a grade desenha AGORA, lidos da própria tela. */
+/**
+ * Espera o React hidratar a tela da agenda. Um nó hidratado ganha as chaves
+ * `__reactProps$…` / `__reactFiber$…`; no HTML do servidor elas não existem, e o
+ * botão ainda não tem `onClick`. O botão de período é o âncora: é o que estas
+ * specs clicam.
+ */
+async function aguardarHidratacao(page: Page): Promise<void> {
+  await page
+    .waitForFunction(
+      () => {
+        const el = document.querySelector('[data-testid="periodo-seguinte"]');
+        return !!el && Object.keys(el).some((k) => k.startsWith("__reactProps$") || k.startsWith("__reactFiber$"));
+      },
+      undefined,
+      { timeout: 25_000 },
+    )
+    .catch(() => {
+      throw new Error("a agenda não hidratou — o botão `periodo-seguinte` segue sem React por baixo");
+    });
+}
+
+/** Os dias que a grade desenha AGORA, lidos da própria tela (depois de hidratada). */
 export async function diasDesenhados(page: Page): Promise<string[]> {
+  await aguardarHidratacao(page);
   return (
     await page
       .locator('[data-testid^="coluna-dia-"]')

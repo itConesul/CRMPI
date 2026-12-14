@@ -49,6 +49,12 @@ const PARES: Array<{
   simbolo: string;
 }> = [
   {
+    tabela: "crm_leads",
+    coluna: "person_type",
+    arquivo: "lib/leads/tipo-de-pessoa.ts",
+    simbolo: "PersonType",
+  },
+  {
     tabela: "scheduled_messages",
     coluna: "status",
     arquivo: "lib/messaging/agendada-status.ts",

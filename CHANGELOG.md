@@ -8,6 +8,136 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.3.0] — 2026-12-11
+
+### Adicionado
+
+- **Agendar uma resposta na conversa, com a lista das pendentes e o botão de cancelar** Na caixa de resposta de uma conversa agora há o botão de agendar. Você escreve a mensagem, escolhe a data e a hora (o
+  fuso do seu navegador aparece ao lado) e a mensagem sai sozinha na hora marcada, mesmo com o navegador fechado.
+
+  As mensagens ainda não enviadas aparecem num aviso logo acima do campo, com a hora e o fuso, e cada uma pode ser
+  cancelada ali. Se o cliente responder antes da hora, a mensagem é cancelada e você recebe um aviso na Central, porque a
+  conversa pode ter mudado de assunto. O que não puder sair na hora também vira aviso, e nada é reenviado sozinho.
+
+  O botão só vale para texto e não aparece em nota interna. Há também o texto em espanhol.
+
+  A atualização não pede nada de você.
+
+- **Assistente para ligar o acesso por unidade** Em Configurações › Atendimento há um bloco novo, "Acesso por unidade", só para o administrador. Ele mostra, antes de ligar, o que
+  mudaria (quantos atendentes ficariam sem funil, quantos negócios deixariam de ser vistos pelo responsável, quantos gerentes
+  sem unidade), oferece o atalho "Liberar todos os funis atuais aos atendentes atuais" e liga ou desliga a regra com
+  confirmação. Ligar exige o isolamento por departamento já ligado. Desligado, que é como chega, nada muda para ninguém.
+
+- **Funil com departamento, acesso por pessoa e unidades do gerente** O administrador agora pode ligar cada funil a um departamento (Configurações › Etapas do funil), escolher quem acessa
+  cada funil e, na Equipe, marcar os funis liberados de cada atendente e as unidades que cada gerente gerencia.
+
+  Por enquanto isto só guarda a escolha: nada muda para ninguém e ninguém deixa de ver nada. As regras que usam
+  essas escolhas para esconder dados chegam em entregas seguintes, atrás de um interruptor desligado de fábrica.
+
+- **Funil de entrada por número de WhatsApp** Em Conexões, depois de ligar o número a um departamento, o administrador pode escolher o funil de entrada dele: os
+  contatos novos que chegam por esse número viram negócio nesse funil, na primeira etapa aberta. Sem escolha, vale o funil
+  padrão da organização, como antes. Um funil que é a entrada de um número não pode ser arquivado ou apagado enquanto o
+  número o usar.
+
+- **Mensagens agendadas — a API para agendar, listar e cancelar, e o disparador que as envia sozinho** Já dá para agendar uma resposta numa conversa e deixar que o sistema a envie na hora marcada, sem ninguém com o
+  navegador aberto. Nesta versão chega a parte de servidor: a API para criar, listar e cancelar as agendadas de uma
+  conversa, e o disparador que roda uma vez por minuto no agendador e envia as que venceram. O botão de agendar na tela
+  vem na próxima entrega.
+
+  Na hora de enviar, o sistema confere de novo o que pode ter mudado desde o agendamento: contato bloqueado ou anonimizado,
+  número arquivado, janela de envio do número, janela de 24 horas do canal e se quem agendou ainda pode atender aquela
+  conversa. Se o cliente respondeu depois do agendamento, a mensagem é cancelada, porque a conversa mudou de assunto.
+
+  O que não pode sair não é reenviado: vira falha e abre um aviso na Central, com a conversa. Envio em dobro é pior que
+  envio nenhum.
+
+  A atualização não pede nada de você.
+
+- **O número de WhatsApp pode pertencer a um departamento** Em Conexões, cada número ganha o campo "Departamento do número". Escolhendo um departamento, as conversas que
+  NASCEREM depois nesse número já entram nele. As conversas que já existem não mudam, e um número sem departamento
+  continua como antes (conversas sem setor). Um departamento ligado a um número não pode ser apagado enquanto o número
+  estiver ligado a ele.
+
+- **Passar o negócio ganho para outro funil** Em Webhooks › Automações há uma ação nova, "Passar o negócio ganho para outro funil", para o gatilho "Quando um negócio for
+  ganho": ao ganhar um negócio no funil de origem, nasce um card novo no funil de destino, na etapa escolhida, com o
+  mesmo cliente e o mesmo título. O responsável do card novo pode ser ninguém, o mesmo do card ganho ou uma pessoa fixa. O
+  card ganho continua ganho, e os dois guardam o registro da passagem. A passagem acontece uma vez por ganho, mesmo que o
+  evento chegue duas vezes. Uma regra que faria o negócio voltar a um funil por onde já passou é recusada ao salvar.
+
+  Com o acesso por unidade ligado, se o responsável escolhido não tiver acesso ao funil de destino, o card nasce sem
+  responsável e a gestão recebe um aviso.
+
+### Alterado
+
+- **A caixa de entrada separa o que está em atendimento, o que foi finalizado e o que foi arquivado** Entraram duas abas na caixa de entrada. **Em atendimento** mostra as conversas que estão com uma pessoa e ainda não
+  acabaram, dentro do que você já podia ver. **Arquivadas** mostra as conversas arquivadas.
+
+  A aba "Fechadas" passou a se chamar **Finalizadas**. Links salvos para ela continuam funcionando.
+
+  A atualização não pede nada de você.
+
+- **Regra de visibilidade por unidade e por funil no banco, desligada** O banco ganhou a regra de visibilidade por unidade e por funil (gerente por unidade; atendente e viewer só nos
+  funis liberados). Ela fica atrás de um interruptor desligado de fábrica: nenhuma instalação muda de comportamento por
+  receber esta versão.
+
+- **Os campos do funil ganham texto de exemplo e ajuda** Na configuração de um funil, cada campo do negócio pode ter um exemplo (que aparece dentro do campo vazio) e uma
+  ajuda (que aparece abaixo dele). Serve para dizer a quem preenche o formato esperado, por exemplo "uma parcela por
+  linha: data - valor - forma". Campos que já existem continuam como estão.
+
+- **A regra do ganho conhece os serviços de cada empresa** Preparo interno da cobrança de dados no ganho: a regra passa a entender o catálogo de faturamento organizado
+  por empresa, com o serviço identificado por um código, e a recusar um serviço que não pertence à empresa
+  escolhida. Nada muda para quem usa ou opera o sistema por enquanto: essa regra ainda não está ligada ao ganho
+  de um negócio, e o catálogo ainda não tem tela.
+
+- **Contato por alcance e resposta "já existe" para CPF, com a regra desligada** O cadastro de um contato com CPF que já existe agora responde 409 (antes respondia erro interno com o nome do índice) e, para
+  quem não vê o contato, o corpo diz só que ele já existe. A regra que restringe o contato por alcance fica atrás do
+  interruptor de unidades, desligado de fábrica.
+
+- **Com o isolamento por departamento ligado, a distribuição entrega a conversa só a quem é do departamento dela** Com o isolamento por departamento ligado, uma conversa que tem departamento passa a ser distribuída só entre os membros
+  desse departamento, mesmo que o número em que ela chegou seja de outro. Gerentes e administradores que não são membros
+  do departamento deixam de entrar no rodízio dele. O mesmo vale quando a IA passa a conversa para uma pessoa: um
+  atendente pedido que não seja do departamento é ignorado.
+
+  Se ninguém do departamento estiver disponível, a conversa espera na fila e a distribuição continua tentando; depois das
+  tentativas, o aviso que já existia aparece na Central. Ela nunca vai para fora do departamento.
+
+  Com o isolamento desligado, ou para conversa sem departamento, nada muda. A atualização não pede nada de você.
+
+- **Fora das 24 horas, o sistema só envia modelo aprovado, e avisa quando o barrado foi um envio automático** Nos canais com janela de 24 horas, se o cliente não escreve há mais que isso, o sistema agora recusa texto, mídia e
+  contato antes de tentar enviar, venham da tela, de uma integração por token de API, de uma automação ou do
+  assistente. A plataforma já recusava esses envios; a diferença é que o motivo aparece na hora.
+
+  Quando o envio barrado é de uma automação, de um follow-up ou do assistente, a Central de avisos mostra que a mensagem
+  não chegou, com a conversa. Integrações que usam token de API passam a receber o erro `outside_messaging_window`.
+  O número conectado por QR code não tem essa janela e continua como antes.
+
+  A atualização não pede nada de você.
+
+- **Dá para arquivar uma conversa finalizada, e o botão de encerrar agora diz "Finalizar atendimento"** O botão "Fechar" do cabeçalho da conversa passou a se chamar **Finalizar atendimento**.
+
+  Numa conversa já finalizada apareceu o botão **Arquivar**, para quem atende. A conversa arquivada vai para a
+  aba Arquivadas, e "Reabrir" a traz de volta.
+
+  Ao finalizar, reabrir ou arquivar, os números das abas mudam na hora.
+
+  A atualização não pede nada de você.
+
+### Corrigido
+
+- **Acesso por unidade só liga depois que as pendências de segurança fecharem** O assistente "Acesso por unidade" agora mostra, no lugar do botão de ligar, as pendências de segurança que ainda impedem a ativação,
+  e o servidor recusa ligar (409) enquanto elas existirem. Desligado, que é como chega, nada muda para ninguém.
+
+- **Resposta rápida pessoal deixa de aparecer para a IA e para tokens de API** As ferramentas de respostas prontas usadas pela IA e por integrações devolviam também as respostas **pessoais**
+  dos atendentes, que na tela só o dono vê. Agora elas devolvem apenas as compartilhadas com a equipe.
+
+  Se alguma integração sua dependia de uma resposta pessoal, compartilhe-a com a equipe em **Respostas rápidas**.
+
+- **Senha do banco com # ou ? não derruba mais o worker em silêncio** Com `#`, `?` ou `/` na senha do banco, o instalador agora para na pergunta da connection string e mostra como
+  escrever o caractere. Antes, a instalação terminava, o CRM parecia no ar e o worker ficava reiniciando.
+
+  Quem já instalou assim passa a ver um aviso no `update.sh`, com a mesma orientação. A atualização não para e o
+  `.env` não é alterado.
+
 ## [2.2.0] — 2026-12-07
 
 ### Adicionado
@@ -4063,7 +4193,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v2.2.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/itConesul/CRMPI/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/itConesul/CRMPI/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/itConesul/CRMPI/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/itConesul/CRMPI/compare/v1.25.0...v2.0.0

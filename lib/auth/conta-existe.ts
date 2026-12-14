@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * oráculo de "este e-mail está cadastrado"; ela é segura aqui porque quem chega
  * a esta pergunta tem o link assinado para aquele e-mail — o mesmo e-mail que
  * recebeu o convite — e a rota tem teto de tentativas (`invite_accept`). Em rota
- * aberta, a mesma pergunta violaria a anti-enumeração do `signUp`.
+ * aberta, a mesma pergunta permitiria enumerar contas.
  *
  * Devolve `null` quando não deu para saber. Nunca lança: a tela do convite roda
  * para quem ainda não tem sessão, e um throw aqui é um 500 na primeira impressão.
