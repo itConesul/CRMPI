@@ -44,6 +44,10 @@ export const AUDIT_ACTIONS = [
   "nuvemshop.webhook_received",
   "nuvemshop.webhook_invalid_signature",
   "lead.created",
+  // Negócio como centro (T2b): a empresa e as outras pessoas do negócio. Só ids; nunca CPF, e-mail ou telefone.
+  "lead.company_linked",
+  "lead.participant_added",
+  "lead.participant_removed",
   "lead.updated",
   "lead.deleted",
   "lead.moved",
