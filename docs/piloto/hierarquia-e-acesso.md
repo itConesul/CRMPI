@@ -86,11 +86,11 @@ Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "O
 
 | Id | Objeto | admin | gerente | atendente | leitor | Código × spec | Prova |
 |---|---|---|---|---|---|---|---|
-| C1 | **Conversa e mensagens** — ver | todas | as dos departamentos das unidades dela, mais as de departamento **sem unidade** e as **sem departamento** | só as dos departamentos de que é **membro**, e dentro delas o que o modo deixa ver (as dela / sem responsável). Conversa **sem departamento** segue só o modo (⚠️ D-4) | as dos departamentos de que é membro (sem modo); sem departamento: todas | ⚠️ D-4 | M-15 · `visibilidade-por-unidade` |
+| C1 | **Conversa e mensagens** — ver | todas | as dos departamentos das unidades dela, mais as de departamento **sem unidade** e as **sem departamento** | só as dos departamentos de que é **membro**, e dentro delas o que o modo deixa ver (as dela / sem responsável). Conversa **sem departamento** segue só o modo (⚠️ D-4) | as dos departamentos de que é membro (sem modo); sem departamento: todas | ⚠️ D-4 → **decidido**: a conversa segue o número → funil de entrada; vê quem tem acesso a esse funil (ver 7.0). **Muda o código** | M-15 · `visibilidade-por-unidade` |
 | C2 | **Notas internas da conversa** | herdam da conversa | herdam | herdam | herdam | ✅ | M-16 · `notas-internas-visibilidade-e-realtime` |
 | C3 | **Tarefa** (`crm_tasks`) | todas | ⚠️ D-1: **todas da organização** | ⚠️ D-1: todas da organização | ⚠️ D-1: lê todas | ⚠️ D-1 | M-17 |
 | C4 | **Compromisso da agenda** | todos | todos | os da conversa que ela vê; sem conversa: ❓ | idem | ❓ | M-18 |
-| C5 | **Notificação / Central de avisos** | tudo | avisos de conversa que ela vê; **todo** aviso do tipo "operação" (roteamento, envio travado, acesso removido…), ⚠️ D-7: de **qualquer unidade** | avisos de conversa que ela vê; avisos sem conversa de tipos "geral" são da organização inteira (⚠️ D-7) | idem | ⚠️ D-7 | M-19 · `acesso-removido-avisa-gerente` |
+| C5 | **Notificação / Central de avisos** | tudo | avisos de conversa que ela vê; **todo** aviso do tipo "operação" (roteamento, envio travado, acesso removido…), ⚠️ D-7: de **qualquer unidade** | avisos de conversa que ela vê; avisos sem conversa de tipos "geral" são da organização inteira (⚠️ D-7) | idem | ⚠️ D-7 → **decidido**: segue o acesso ao funil/departamento/unidade de origem (7.0) | M-19 · `acesso-removido-avisa-gerente` |
 | C6 | **Métricas por atendente / atrito** | todas | só o que a sessão dela enxerga | só o que ela enxerga | idem | ✅ (as funções rodam com a permissão de quem chama) | M-20 |
 | C7 | **Relatório de atividades** | tudo | ⚠️ D-2 | ⚠️ D-2 | ⚠️ D-2 | ⚠️ D-2: a função filtra só por organização | M-21 |
 | C8 | **Busca** (listas com campo de busca; a paleta de comandos só navega) | tudo | o que ela vê (as listas passam pela regra) | idem | idem | ✅ nas telas. Ferramenta de busca do MCP: pendente (P1c) | M-22 |
@@ -113,7 +113,7 @@ O que o sistema faz **hoje** com o interruptor ligado. Quando diverge do que faz
 | B4 | **Gerente sem nenhuma unidade** | Vê só o que não tem unidade (B1, B2) e nunca o de unidade. Para "nada", tira-se o papel de gerente. | M-33 · `visibilidade-por-unidade` |
 | B5 | **Atendente sem nenhum funil liberado** | Não vê funil, negócio nem contato por negócio. **Ainda vê** as conversas dos departamentos de que é membro (e, por elas, os contatos dessas conversas). O sistema mostra "membro sem funil liberado" na tela de Equipe. | M-34 |
 | B6 | **Contato com negócios nas duas unidades** | O gerente de cada unidade vê o contato e **só** os negócios e conversas da unidade dele. O atendente vê o contato se tem negócio num funil liberado a ele **ou** conversa que ele vê. | M-35 · `contato-por-alcance` |
-| B7 | **Conversa num número sem departamento** | ⚠️ D-4: a conversa nasce sem departamento e fica visível a **todo gerente** e, pelo modo de visibilidade, a **todo atendente e leitor** de qualquer unidade. Também torna o contato visível. | M-36 |
+| B7 | **Conversa num número sem departamento** | **Decidido (7.0):** com o interruptor ligado o número precisa de departamento e funil de entrada, senão o assistente não liga; conversa antiga sem funil: só admin. Comportamento de hoje, a corrigir no P1: ⚠️ D-4: a conversa nasce sem departamento e fica visível a **todo gerente** e, pelo modo de visibilidade, a **todo atendente e leitor** de qualquer unidade. Também torna o contato visível. | M-36 |
 | B8 | **Negócio que passou de um funil a outro** | O negócio **não muda de funil**. A passagem ("ganho em A cria card em B") cria um **negócio novo** em B, ligado ao de A. O de A continua ganho em A. Cada um segue a visibilidade do **seu** funil. Quem vê só B não vê A, e vice-versa; o vínculo só aparece a quem vê um dos dois. | M-37 · `passagem-entre-funis` |
 | B9 | **Funil que muda de departamento** | Os negócios acompanham o funil (nada é reescrito). Gerentes da unidade antiga perdem de vista, os da nova passam a ver. Não existe ainda o aviso `pipeline_moved_department` (pendência de acabamento). | M-38 |
 | B10 | **Participante do negócio** | ⚠️ D-3: o participante aparece na lista do negócio para quem vê o negócio, mas o **contato** dele só abre se a pessoa já teria acesso a ele por outro caminho. | M-39 |
@@ -179,6 +179,19 @@ pendências, e o sistema volta ao comportamento antigo imediatamente. Os cadastr
 ---
 
 ## 7. Divergências entre a spec, o código e o que faz sentido
+
+### 7.0 Decisões do dono em 2026-12-14 (valem sobre o resto desta seção)
+
+1. **Conversa segue o número, e o número leva ao funil (D-4).** O número de WhatsApp por onde a mensagem chegou define o
+   departamento e o **funil de entrada**. Quem tem acesso a esse funil vê a conversa. Consequência: com o interruptor ligado,
+   todo número precisa ter departamento e funil de entrada (o assistente não liga sem isso), e não existe mais "conversa sem
+   departamento" visível a todos. Conversa antiga sem funil: só admin.
+2. **Avisos seguem o acesso dado pelo admin (D-7).** A pessoa recebe e lê o aviso se, na hora, tem acesso ao funil, ao
+   departamento ou à unidade de onde ele veio. Aviso de operação sem origem: só admin.
+3. **Sair já correto, sem esconder nada (D-1, D-2, D-3, D-6, D-7, D-11).** Nenhum recurso é desligado para não-admin para
+   "passar": cada divergência é corrigida para respeitar a hierarquia (inclui o relatório de atividades, D-2).
+
+As seções abaixo guardam a análise original. Onde uma recomendação diz "esconder" ou "só admin", vale a decisão acima.
 
 Cada item pede uma decisão. Minha recomendação vem primeiro; **nada será mudado sem a resposta**.
 
