@@ -13,7 +13,7 @@
 1. [Antes de começar](#antes-de-começar)
 2. [Ordem recomendada](#ordem-recomendada)
 3. [Supabase — banco + auth + storage](#1-supabase--banco--auth--storage)
-4. [Upstash Redis — rate limit + idempotência](#2-upstash-redis--rate-limit--idempotência)
+4. [Upstash Redis — rate limit](#2-upstash-redis--rate-limit)
 5. [WAHA — WhatsApp](#3-waha--whatsapp)
 6. [Anthropic + Vercel AI Gateway — IA](#4-anthropic--vercel-ai-gateway--ia)
 7. [OpenAI — embeddings do RAG](#5-openai--embeddings-do-rag)
@@ -55,7 +55,7 @@ Se você quer rodar o app o mais rápido possível com o mínimo viável:
 **🟢 Mínimo pra `pnpm dev` subir sem erro fatal (~15 min):**
 1. [Supabase](#1-supabase--banco--auth--storage) — sem isso nada funciona (auth + DB).
 2. [Chaves geradas localmente](#9-chaves-geradas-localmente--encryption--secrets) — `INTERNAL_SECRET`, encryption keys.
-3. [Upstash Redis](#2-upstash-redis--rate-limit--idempotência) — rate limit é gate de várias rotas.
+3. [Upstash Redis](#2-upstash-redis--rate-limit) — rate limit é gate de várias rotas.
 
 **🟡 Pra testar features de IA (+10 min):**
 4. [Anthropic](#4-anthropic--vercel-ai-gateway--ia) ou Vercel AI Gateway.
@@ -145,9 +145,9 @@ No menu lateral → **Storage** → **New bucket**:
 
 ---
 
-## 2. Upstash Redis — rate limit + idempotência
+## 2. Upstash Redis — rate limit
 
-**O que é:** Redis serverless. Usado pra rate limit de API e cache de idempotency keys. **Free tier:** 10k commands/dia, 256MB. Mais que suficiente pra dev.
+**O que é:** Redis serverless. Usado pra rate limit de API. (A idempotência dos POSTs não usa o Redis: mora na tabela `idempotency_keys` do Postgres.) **Free tier:** 10k commands/dia, 256MB. Mais que suficiente pra dev.
 
 ### Passo a passo
 

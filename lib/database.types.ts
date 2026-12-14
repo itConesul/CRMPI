@@ -4088,9 +4088,11 @@ export type Database = {
       }
       crm_leads: {
         Row: {
+          ads_campaign: string | null
           assigned_at: string | null
           closed_at: string | null
           company_id: string | null
+          company_incorporated: boolean | null
           contact_id: string | null
           created_at: string
           created_by_user_id: string | null
@@ -4100,14 +4102,21 @@ export type Database = {
           expected_close_date: string | null
           external_id: string | null
           id: string
+          interest_area: string | null
           last_activity_at: string | null
           lost_reason: string | null
           organization_id: string
+          origin: string | null
+          origin_comment: string | null
+          origin_url: string | null
           owner_agent_id: string | null
           owner_kind: string | null
           owner_user_id: string | null
+          person_type: string | null
           pipeline_id: string
           position_in_stage: number
+          referred_by_contact_id: string | null
+          referred_by_text: string | null
           source: string
           source_metadata: Json
           stage_changed_at: string | null
@@ -4119,9 +4128,11 @@ export type Database = {
           value_cents: number | null
         }
         Insert: {
+          ads_campaign?: string | null
           assigned_at?: string | null
           closed_at?: string | null
           company_id?: string | null
+          company_incorporated?: boolean | null
           contact_id?: string | null
           created_at?: string
           created_by_user_id?: string | null
@@ -4131,14 +4142,21 @@ export type Database = {
           expected_close_date?: string | null
           external_id?: string | null
           id?: string
+          interest_area?: string | null
           last_activity_at?: string | null
           lost_reason?: string | null
           organization_id: string
+          origin?: string | null
+          origin_comment?: string | null
+          origin_url?: string | null
           owner_agent_id?: string | null
           owner_kind?: string | null
           owner_user_id?: string | null
+          person_type?: string | null
           pipeline_id: string
           position_in_stage?: number
+          referred_by_contact_id?: string | null
+          referred_by_text?: string | null
           source?: string
           source_metadata?: Json
           stage_changed_at?: string | null
@@ -4150,9 +4168,11 @@ export type Database = {
           value_cents?: number | null
         }
         Update: {
+          ads_campaign?: string | null
           assigned_at?: string | null
           closed_at?: string | null
           company_id?: string | null
+          company_incorporated?: boolean | null
           contact_id?: string | null
           created_at?: string
           created_by_user_id?: string | null
@@ -4162,14 +4182,21 @@ export type Database = {
           expected_close_date?: string | null
           external_id?: string | null
           id?: string
+          interest_area?: string | null
           last_activity_at?: string | null
           lost_reason?: string | null
           organization_id?: string
+          origin?: string | null
+          origin_comment?: string | null
+          origin_url?: string | null
           owner_agent_id?: string | null
           owner_kind?: string | null
           owner_user_id?: string | null
+          person_type?: string | null
           pipeline_id?: string
           position_in_stage?: number
+          referred_by_contact_id?: string | null
+          referred_by_text?: string | null
           source?: string
           source_metadata?: Json
           stage_changed_at?: string | null

@@ -573,7 +573,7 @@ exposes:
   - type: mcp_tool
     id: "mcp.tool.crm_send_whatsapp_message"
     requires_role: "manager"
-    idempotency: "Idempotency-Key header (24h TTL Upstash)"
+    idempotency: "Idempotency-Key header (24h TTL, tabela idempotency_keys)"
   - type: mcp_tool
     id: "mcp.tool.crm_create_lead"
     requires_role: "manager"

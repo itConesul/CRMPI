@@ -146,7 +146,7 @@ referencias:
       │    │    │  (HMAC SHA512)                │  Volume /srv/waha/      │
       │    │    │                               └─────────────────────────┘
       │    │    │
-      │    │    └─────────► Upstash Redis (rate limit, cache, idempotency)
+      │    │    └─────────► Upstash Redis (rate limit, cache)
       │    │
       │    └──────────────► Vercel AI Gateway ──► Anthropic / OpenAI
       │
@@ -1338,7 +1338,7 @@ Budget de erro: 0.05% / mês ≈ 21min downtime tolerado. Excedeu? Freeze de fea
 | Falha Vercel region (gru1) | 0 | 5min | Auto-failover Vercel pra `iad1`; latência aumenta ~120ms mas funcional |
 | Supabase down (DB total) | 24h (sem PITR) / 5min (com PITR) | 4h | Restore daily backup em projeto novo; DNS swap |
 | Hostinger VPS down (WAHA) | 7d (snapshot semanal) | 2h | Subir docker-compose em VPS reserva (restic restore + cloud-init); re-QR todas sessões NÃO afetadas se sessions restoradas |
-| Upstash Redis down | 0 (não persistente crítico) | 1min | Fallback in-memory; rate limit fica permissivo, idempotency vira best-effort |
+| Upstash Redis down | 0 (não persistente crítico) | 1min | Fallback in-memory; rate limit fica permissivo (a idempotência dos POSTs não depende do Redis: é a tabela `idempotency_keys`) |
 | AI Gateway down | 0 | 1min | Failover automático Anthropic→OpenAI via Gateway; se Gateway todo cai, modo "humano-only" (banner UI) |
 
 ### 13.2 Read-only mode quando Supabase down
@@ -1366,7 +1366,7 @@ Trigger: manual via super-admin. Auto-trigger desligado (risco de flap).
 | Supabase PITR (opcional) | addon | $0 (MVP) → $100 | ativar quando primeiro tenant >R$50k/mês |
 | VPS Hostinger Turing | mensal | ~R$140 (~$28) | WAHA Plus + Nginx; datacenter São Paulo (latência baixa pro WhatsApp BR) |
 | WAHA Plus license | mensal | $30 | https://waha.devlike.pro pricing |
-| Upstash Redis | pay-as-you-go | $5–15 | rate limit + idempotency |
+| Upstash Redis | pay-as-you-go | $5–15 | rate limit |
 | Sentry Team | base | $26 | 50k errors / 100k perf |
 | AI Gateway markup (~2%) | variável | incluso | Vercel Pro |
 | Anthropic via Gateway | variável | $50–300/tenant | depende de volume; Sonnet $3/1M in, $15/1M out |

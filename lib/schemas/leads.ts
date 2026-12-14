@@ -59,12 +59,62 @@ export type LoseLeadInput = z.infer<typeof loseLeadSchema>;
  * createLeadSchema → POST /api/v1/leads
  * Status, source_metadata, custom_fields, position_in_stage are server-managed.
  */
+/** Texto curto, aparado e não vazio. */
+const textoCurto = (max: number) => z.string().trim().min(1).max(max);
+
+/**
+ * Pessoa do negócio (spec negocio-como-centro, RF-4): uma existente OU uma nova. `.strict()` nos dois ramos: chave
+ * desconhecida é 422, para um cliente antigo não achar que mandou algo que foi descartado em silêncio.
+ */
+export const pessoaDoNegocioSchema = z.union([
+  z.object({ contact_id: z.string().uuid() }).strict(),
+  z
+    .object({
+      new: z
+        .object({
+          name: textoCurto(200),
+          email: z.string().trim().email().max(320).optional(),
+          phone: textoCurto(32).optional(),
+          cpf: textoCurto(32).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+]);
+
+/** Empresa do negócio (RF-5): uma existente OU uma nova. */
+export const empresaDoNegocioSchema = z.union([
+  z.object({ company_id: z.string().uuid() }).strict(),
+  z
+    .object({
+      new: z
+        .object({
+          name: textoCurto(200),
+          legal_name: textoCurto(200).optional(),
+          cnpj: textoCurto(32).optional(),
+          phone: textoCurto(32).optional(),
+          email: z.string().trim().email().max(320).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+]);
+
+/** Outra pessoa no negócio, com um papel opcional (vocabulário aberto, como o `check` do banco: 1 a 60). */
+export const participanteDoNegocioSchema = z
+  .object({ contact_id: z.string().uuid(), role: textoCurto(60).optional() })
+  .strict();
+
 export const createLeadSchema = z.object({
   pipeline_id: z.string().uuid(),
   stage_id: z.string().uuid(),
   title: z.string().min(2).max(200),
   description: z.string().max(2000).nullable().optional(),
   contact_id: z.string().uuid().nullable().optional(),
+  /** Forma nova do cadastro (negocio-como-centro): pessoa e empresa existentes ou novas, e outras pessoas no negócio. */
+  person: pessoaDoNegocioSchema.optional(),
+  company: empresaDoNegocioSchema.optional(),
+  participants: z.array(participanteDoNegocioSchema).max(20).optional(),
   value_cents: z.coerce.number().int().nonnegative().nullable().optional(),
   currency: z.string().length(3).default("BRL"),
   owner_user_id: z.string().uuid().nullable().optional(),
@@ -77,6 +127,14 @@ export const createLeadSchema = z.object({
     .optional(),
   tags: z.array(z.string()).default([]),
   source: z.string().min(1).default("manual"),
+}).superRefine((v, ctx) => {
+  if (v.contact_id && v.person) {
+    ctx.addIssue({ code: "custom", path: ["person"], message: "Informe contact_id OU person, não os dois." });
+  }
+  const ids = (v.participants ?? []).map((p) => p.contact_id);
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({ code: "custom", path: ["participants"], message: "A mesma pessoa não pode entrar duas vezes." });
+  }
 });
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 
@@ -88,6 +146,8 @@ export const updateLeadSchema = z.object({
   title: z.string().min(2).max(200).optional(),
   description: z.string().max(2000).nullable().optional(),
   contact_id: z.string().uuid().nullable().optional(),
+  /** Empresa DO NEGÓCIO (negocio-como-centro): trocar não mexe em `contacts.company_id` da pessoa (CA-4). `null` desvincula. */
+  company_id: z.string().uuid().nullable().optional(),
   value_cents: z.coerce.number().int().nonnegative().nullable().optional(),
   currency: z.string().length(3).optional(),
   owner_user_id: z.string().uuid().nullable().optional(),
