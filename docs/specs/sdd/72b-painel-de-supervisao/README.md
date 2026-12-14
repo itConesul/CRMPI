@@ -2,7 +2,7 @@
 issue: 72
 status: rascunho
 branch-spec: docs/72b-spec-b-painel-de-supervisao
-pr-spec: (a abrir)
+pr-spec: https://github.com/itConesul/CRMPI/pull/325
 branch-impl: (nenhuma)
 pr-impl: (nenhum)
 ---
