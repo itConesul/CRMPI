@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useChannelSessions } from "@/hooks/channels/useChannelSessions";
 
 import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
+import { useConversationTagColors } from "@/hooks/inbox/useConversationTags";
 
 import { ConversationListItem } from "./ConversationListItem";
 import { EmptyInbox } from "@/components/empty";
@@ -65,6 +66,10 @@ export function ConversationList({
     const all: ConversationWithContact[] = q.data?.pages.flatMap((p) => p.data) ?? [];
     return clientFilter ? all.filter(clientFilter) : all;
   }, [q.data, clientFilter]);
+
+  // As cores das etiquetas (PRD-06 / #72, T5): UMA leitura para a lista inteira, compartilhada com a tela de
+  // Configurações e com o painel lateral (mesma chave). A org vem da própria lista — toda linha é da org ativa.
+  const { data: coresDasEtiquetas } = useConversationTagColors(items[0]?.organization_id ?? null);
 
   // Notify parent of currently-visible IDs (for j/k nav). Must use effect
   // (not render-time call) — invoking onVisibleChange during render triggers
@@ -156,6 +161,7 @@ export function ConversationList({
             mostrarAtendente={mostrarAtendente}
             mostrarAutomatico={mostrarAutomatico}
             automaticoDaOrg={automaticoDaOrg.data}
+            coresDasEtiquetas={coresDasEtiquetas}
           />
         ))}
         {q.hasNextPage && (
