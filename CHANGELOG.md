@@ -8,6 +8,55 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.0.0] — 2026-12-14
+
+### ⚠️ Requer atenção
+
+- **O cadastro público acabou; contas novas nascem só por convite** Desligue o cadastro no provedor de login. No Supabase Cloud, em Authentication → Sign In / Providers,
+  desligue "Allow new users to sign up" (ou rode `bash setup-kit/marca-emails.sh` com o `SUPABASE_ACCESS_TOKEN`). Em
+  Supabase próprio, defina `GOTRUE_DISABLE_SIGNUP=true` no serviço de autenticação e reinicie-o.
+
+### Adicionado
+
+- **Etiquetas das conversas com cor, em Configurações › Atendimento** Em Configurações › Atendimento há uma seção nova, **Etiquetas das conversas**. O gerente (e o administrador) inclui e
+  retira etiquetas da lista e escolhe uma cor para cada uma, entre dez cores que já foram conferidas para o nome continuar
+  legível. Antes, essa lista só existia no banco, sem tela.
+
+  Retirar uma etiqueta da lista não a tira das conversas onde ela já está. A cor aparece nas conversas numa entrega
+  seguinte; por enquanto ela só fica guardada.
+
+  A atualização não pede nada de você.
+
+- **Nova consulta da API que diz se a pessoa e a empresa de um cadastro já existem** A API ganhou `POST /api/v1/contacts/resolve`: dado CPF, telefone ou e-mail da pessoa, e CNPJ ou nome da empresa, diz se
+  já existem no CRM, respeitando o que o usuário pode ver. É a base do cadastro de negócio por pessoa e empresa. Nada
+  aparece nas telas ainda e a atualização não pede nada de você.
+
+- **O negócio passa a ter a própria empresa e participantes (base de dados)** O banco ganha onde guardar a empresa do negócio, separada da empresa da pessoa, e os participantes do negócio com um papel
+  opcional. Nesta etapa só a base chega: as telas e a API vêm nas próximas.
+
+  **Ao atualizar, uma cópia roda uma única vez (backfill):** cada negócio que ainda não tem empresa recebe a empresa que a
+  pessoa dele tem hoje no cadastro, dentro da mesma organização. Negócio sem pessoa, ou com pessoa sem empresa, fica como está,
+  e um negócio que já tenha empresa nunca é sobrescrito. Depois disso as duas empresas são independentes: trocar a empresa da
+  pessoa não muda a do negócio, e vice-versa. Rodar a atualização de novo não copia nada outra vez. A atualização não pede
+  nada de você.
+
+### Alterado
+
+- **O cadastro público acabou; contas novas nascem só por convite** Não há mais "Criar conta" no login. Quem for convidado define a senha na própria tela do convite e entra direto na
+  organização, com o papel escolhido por quem convidou.
+
+### Corrigido
+
+- **As sete abas da caixa de entrada aparecem todas, em duas linhas** Na coluna estreita da caixa de entrada, as sete abas não cabiam numa linha e a barra rolava por dentro, escondendo
+  três delas (duas, no celular). Agora o que não cabe passa para a linha de baixo, e todas ficam à vista.
+
+  A atualização não pede nada de você.
+
+- **O dreno em processo do worker volta a ligar** Em toda instalação, o worker subia com o aviso "event-log drain OFF" e deixava só o agendador cuidando dos eventos
+  (um por minuto). Agora o worker processa os eventos assim que eles chegam, e o agendador segue como reserva.
+
+  A atualização não pede nada de você.
+
 ## [2.3.0] — 2026-12-11
 
 ### Adicionado
@@ -4193,7 +4242,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v2.3.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/itConesul/CRMPI/compare/v2.3.0...v3.0.0
 [2.3.0]: https://github.com/itConesul/CRMPI/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/itConesul/CRMPI/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/itConesul/CRMPI/compare/v2.0.0...v2.1.0
