@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
-import { ensureTenantForUser } from "@/lib/auth/provision";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
@@ -26,8 +26,8 @@ import { env } from "@/lib/env";
  * - `code` (PKCE): template PADRÃO do Supabase (o de quem nunca configurou os
  *   templates — caso mais comum em instalação fresca). O e-mail linka pro
  *   `/auth/v1/verify` do próprio GoTrue, que valida e SÓ ENTÃO redireciona pra
- *   cá com o code; não inclui `type`, por isso requestPasswordReset.ts e
- *   signUp.ts anexam `?type=` no redirectTo/emailRedirectTo — é o único jeito
+ *   cá com o code; não inclui `type`, por isso requestPasswordReset.ts
+ *   anexa `?type=` no redirectTo — é o único jeito
  *   desse dado sobreviver ao hop pelo GoTrue nesse formato.
  *
  *   ⚠️ O formato `code` NÃO FECHA nesta instalação, e o motivo é estrutural.
@@ -48,8 +48,8 @@ import { env } from "@/lib/env";
  *   "link inválido ou expirado" manda o operador caçar TTL e relógio quando o
  *   problema é que os templates nunca foram configurados.
  *
- * - type=signup  → provisiona o tenant (org + membership admin) e entra no
- *                  onboarding. Provisionamento é idempotente (link clicado 2x).
+ * - type=signup  → NÃO provisiona organização (não existe cadastro público). Com
+ *                  convite válido vai ao aceite; sem convite, audita a recusa.
  * - type=recovery → sessão de recovery estabelecida; segue para /login/reset
  *                  onde o usuário define a senha nova.
  *
@@ -104,11 +104,7 @@ export async function GET(request: NextRequest) {
     return redirectTo("/login/reset");
   }
 
-  // Foi convidado? Então NÃO ganha organização própria. Sem esta bifurcação,
-  // quem clica no link do convite sem ter conta cria uma, cai aqui sem vínculo
-  // nenhum, e `ensureTenantForUser` faz o que faria com qualquer visitante:
-  // abre uma empresa e o torna admin dela. A pessoa fica com uma organização
-  // fantasma, um wizard que não é dela e o gate de MFA de administrador.
+  // Foi convidado (conta criada antes de o cadastro ser desligado, ainda por confirmar)? Vai ao aceite.
   const decisao = decidirConviteDoSignup(data.user);
 
   if (decisao.tipo === "recusar") {
@@ -130,27 +126,22 @@ export async function GET(request: NextRequest) {
     return redirectTo(`/team/accept-invite/${decisao.token}`);
   }
 
-  try {
-    await ensureTenantForUser(data.user);
-  } catch (e) {
-    await audit({
-      action: "auth.signup_provision_failed",
-      actorUserId: data.user.id,
-      metadata: { reason: e instanceof Error ? e.message : String(e) },
-      requestId,
-    });
-    // A sessão JÁ está firmada (o `verifyOtp`/`exchangeCodeForSession` acima
-    // passou). Mandar para `/login` deixava a pessoa logada e sem organização,
-    // sem nenhum caminho de volta — ver `app/actions/auth/recoverOrganization.ts`.
-    return redirectTo("/get-started");
-  }
+  // Sem convite NÃO se abre organização: não existe cadastro público. Quem já tem vínculo (troca de e-mail, link antigo)
+  // só entra; quem não tem vai para a tela que explica.
+  const { data: vinculo } = await createAdminClient()
+    .from("user_organizations")
+    .select("organization_id")
+    .eq("user_id", data.user.id)
+    .is("revoked_at", null)
+    .limit(1)
+    .maybeSingle();
+  if (vinculo) return redirectTo("/app");
 
-  void audit({
-    action: "auth.signup_confirmed",
+  await audit({
+    action: "auth.signup_provision_recusado",
     actorUserId: data.user.id,
-    metadata: {},
+    metadata: { motivo: "sem_convite" },
     requestId,
   });
-
-  return redirectTo("/onboarding/welcome");
+  return redirectTo("/get-started");
 }

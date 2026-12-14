@@ -18,4 +18,4 @@
 | 2026-12-07 | Sciuba | `aviso-ao-lead.ts` e `finalize.ts` enviam como `ai_agent` sem conferir a janela: incluir na recusa ou declarar fora | Incluídos (RF-05, RF-06, CA-18, CA-19). O motor entrou junto (CA-20), para não repetir o envio recusado |
 
 ## Aprovação
-- [ ] **Aprovada por:** ______ em ______ — implementação liberada
+- [x] **Aprovada por:** Sciuba (dono do produto), review `APPROVED` no [PR #269](https://github.com/itConesul/CRMPI/pull/269), que mergeou a spec — implementação liberada. Implementada em #277, #278 e #281.

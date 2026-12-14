@@ -1,40 +1,11 @@
 /**
- * E2E — O BECO SEM SAÍDA DO PRIMEIRO ACESSO, PELA TELA.
+ * E2E — conta sem organização, pela tela.
  *
- * ─── O defeito que esta spec vigia ──────────────────────────────────────────
+ * Quem está logado e não pertence a organização nenhuma (membro revogado, usuário criado fora do app) vê uma tela que
+ * explica e deixa sair. Não há como abrir organização por conta própria: o sistema é de uma empresa (cadastro só por
+ * convite). O estado é montado pelo banco: usuário confirmado, nenhuma linha em `user_organizations`.
  *
- * `app/auth/confirm/route.ts` firma a SESSÃO e só depois provisiona a
- * organização. Quando o provisionamento falha — banco indisponível por um
- * instante, permissão ainda propagando —, a pessoa fica logada e SEM
- * organização. Antes do conserto, daí em diante todo caminho fechava:
- *
- *     /login       entra de novo -> signInWithPassword.ts -> /app/inbox
- *     /app/inbox   "Aceite um convite ou contate o admin"
- *     /onboarding  sem org -> redirect("/login")            <- o laço
- *
- * As duas saídas que a frase oferecia não existem para quem INSTALOU o sistema:
- * não há convite (ninguém convidou) e não há admin (ele é o admin). Num
- * self-host a conta travada é a do dono, e destravar pedia SQL na mão.
- *
- * É caminho de PRIMEIRA IMPRESSÃO, e é por isso que ele é provado pela tela e
- * não por chamada de rota: um conserto de beco sem saída que não funcione
- * RECRIA o beco, e ninguém descobre até um cliente reclamar.
- *
- * ─── Por que o estado é montado pelo banco, e não pelo signup ───────────────
- *
- * O defeito é "e-mail confirmado, provisionamento falhou". Fazer o signup
- * inteiro e esperar que ele falhe é impossível de forçar de fora; o que se pode
- * reproduzir com fidelidade é o ESTADO FINAL — usuário com e-mail confirmado e
- * nenhuma linha em `user_organizations`. É exatamente o que o cliente tem no
- * disco quando o segundo passo falha.
- *
- * ─── As duas metades, e por que a segunda pesa igual ────────────────────────
- *
- * Provar só que quem NÃO tem organização chega à saída deixaria verde o
- * conserto degenerado: "redirecione todo mundo para /get-started". Isso
- * quebraria o login de toda a base — e a tela nova viraria um "abra outra
- * empresa" para quem já tem a sua. Por isso o CONTROLE: quem TEM organização
- * não é mandado para lá, nem digitando a URL.
+ * O CONTROLE pesa igual: quem TEM organização nunca é mandado para essa tela.
  */
 import { randomUUID } from "node:crypto";
 
@@ -57,8 +28,6 @@ const emailComOrg = `comorg-${randomUUID().slice(0, 8)}@qa.local`;
 let idOrfao = "";
 let idComOrg = "";
 let orgId = "";
-/** A organização que a recuperação CRIA — limpada no fim. */
-let orgCriadaId = "";
 
 test.beforeAll(async () => {
   const { data: orfao, error: e1 } = await svc.auth.admin.createUser({
@@ -103,7 +72,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  for (const id of [orgId, orgCriadaId].filter(Boolean)) {
+  for (const id of [orgId].filter(Boolean)) {
     await svc.from("user_organizations").delete().eq("organization_id", id);
     await svc.from("crm_stages").delete().eq("organization_id", id);
     await svc.from("crm_pipelines").delete().eq("organization_id", id);
@@ -129,7 +98,7 @@ test.describe("conta confirmada e sem organização", () => {
     await entrar(page, emailOrfao);
     await page.goto("/onboarding");
     await expect(page).toHaveURL(/\/get-started/, { timeout: 20_000 });
-    await expect(page.getByRole("heading", { name: /Configure sua organização/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Sua conta não tem acesso/i })).toBeVisible();
   });
 
   test("⭐ a porta do welcome (o layout) leva ao mesmo lugar", async ({ page }) => {
@@ -147,40 +116,20 @@ test.describe("conta confirmada e sem organização", () => {
     await entrar(page, emailOrfao);
     await page.goto("/app/inbox");
     await expect(page).toHaveURL(/\/get-started/, { timeout: 20_000 });
-    await expect(page.getByRole("heading", { name: /Configure sua organização/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Sua conta não tem acesso/i })).toBeVisible();
   });
 
-  test("⭐ a recuperação CONCLUI: informa o nome e sai para o onboarding", async ({ page }) => {
-    // Chegar à tela não é o conserto — SAIR do beco é. Sem este caso, uma tela
-    // que aparecesse e não fizesse nada passaria como se resolvesse.
+  test("⭐ a tela explica, não oferece abrir empresa, e nenhuma organização nasce", async ({ page }) => {
     await entrar(page, emailOrfao);
     await page.goto("/get-started");
-    await page.getByLabel(/Nome da empresa/i).fill("Clínica Recuperada E2E");
-    await page.getByRole("button", { name: /Continuar para o onboarding/i }).click();
-
-    await expect(page).toHaveURL(/\/onboarding\/welcome/, { timeout: 40_000 });
-
-    // A organização existe DE VERDADE no banco, com o nome digitado — não é só
-    // a URL que mudou.
-    const { data } = await svc
+    await expect(page.getByText(/só por convite/i)).toBeVisible();
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /sair/i })).toBeVisible();
+    const { count } = await svc
       .from("user_organizations")
-      .select("organization_id, role, organizations(display_name)")
-      .eq("user_id", idOrfao)
-      .maybeSingle();
-    expect(data, "nenhum vínculo foi criado — a tela navegou sem provisionar").not.toBeNull();
-    const vinculo = data as unknown as {
-      organization_id: string;
-      role: string;
-      // O embed to-one do PostgREST chega objeto, mas o tipo gerado diz array —
-      // aceitar os dois é o que o resto da casa faz (ver `settingsDoEmbed`).
-      organizations: { display_name: string } | { display_name: string }[];
-    };
-    orgCriadaId = vinculo.organization_id;
-    expect(vinculo.role).toBe("admin");
-    const org = Array.isArray(vinculo.organizations)
-      ? vinculo.organizations[0]
-      : vinculo.organizations;
-    expect(org?.display_name).toBe("Clínica Recuperada E2E");
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", idOrfao);
+    expect(count).toBe(0);
   });
 });
 
@@ -192,7 +141,7 @@ test.describe("CONTROLE — quem já tem organização não é mandado para a sa
     await entrar(page, emailComOrg);
     await page.goto("/get-started");
     await expect(page).toHaveURL(/\/app\/inbox/, { timeout: 20_000 });
-    await expect(page.getByRole("heading", { name: /Configure sua organização/i })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /Sua conta não tem acesso/i })).toHaveCount(0);
   });
 
   test("o onboarding de quem tem organização NÃO cai no /get-started", async ({ page }) => {

@@ -3877,6 +3877,65 @@ export type Database = {
           },
         ]
       }
+      crm_lead_participants: {
+        Row: {
+          contact_id: string
+          created_at: string
+          created_by_user_id: string | null
+          id: string
+          lead_id: string
+          organization_id: string
+          role: string | null
+        }
+        Insert: {
+          contact_id: string
+          created_at?: string
+          created_by_user_id?: string | null
+          id?: string
+          lead_id: string
+          organization_id: string
+          role?: string | null
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          created_by_user_id?: string | null
+          id?: string
+          lead_id?: string
+          organization_id?: string
+          role?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_lead_participants_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_lead_participants_contact_org_fk"
+            columns: ["contact_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "crm_lead_participants_lead_fk"
+            columns: ["lead_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "crm_leads"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "crm_lead_participants_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       crm_lead_reactivations: {
         Row: {
           decided_at: string | null
@@ -4031,6 +4090,7 @@ export type Database = {
         Row: {
           assigned_at: string | null
           closed_at: string | null
+          company_id: string | null
           contact_id: string | null
           created_at: string
           created_by_user_id: string | null
@@ -4061,6 +4121,7 @@ export type Database = {
         Insert: {
           assigned_at?: string | null
           closed_at?: string | null
+          company_id?: string | null
           contact_id?: string | null
           created_at?: string
           created_by_user_id?: string | null
@@ -4091,6 +4152,7 @@ export type Database = {
         Update: {
           assigned_at?: string | null
           closed_at?: string | null
+          company_id?: string | null
           contact_id?: string | null
           created_at?: string
           created_by_user_id?: string | null
@@ -4119,6 +4181,13 @@ export type Database = {
           value_cents?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "crm_leads_company_fk"
+            columns: ["organization_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "crm_companies"
+            referencedColumns: ["organization_id", "id"]
+          },
           {
             foreignKeyName: "crm_leads_contact_id_fkey"
             columns: ["contact_id"]

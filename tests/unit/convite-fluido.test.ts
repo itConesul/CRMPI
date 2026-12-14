@@ -31,18 +31,15 @@ describe("destinoDoConvite", () => {
   it("tem conta → login que volta ao convite, com o e-mail do convite", () => {
     const d = destinoDoConvite("tok", "ana@empresa.test", true);
     expect(d.tipo).toBe("entrar");
-    if (d.tipo !== "escolher") {
+    if (d.tipo === "entrar") {
       expect(d.href).toBe(
         `/login?next=${encodeURIComponent("/team/accept-invite/tok")}&email=ana%40empresa.test`,
       );
     }
   });
 
-  it("não tem conta → cadastro com o token do convite", () => {
-    expect(destinoDoConvite("tok", "ana@empresa.test", false)).toEqual({
-      tipo: "cadastrar",
-      href: "/signup?invite=tok",
-    });
+  it("não tem conta → define a senha na própria tela do convite", () => {
+    expect(destinoDoConvite("tok", "ana@empresa.test", false)).toEqual({ tipo: "definir_senha" });
   });
 
   it("não soube responder → oferece as duas portas, não adivinha", () => {
