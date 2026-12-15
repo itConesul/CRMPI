@@ -1,4 +1,4 @@
--- ---- custo da RLS: fn_user_role_in_org deixa de chamar fn_support_context() duas vezes por linha (migration 0272) ----
+-- ---- custo da RLS: fn_user_role_in_org deixa de chamar fn_support_context() duas vezes por linha (migration 0273) ----
 -- Issue #332, decisão do dono do produto na #72 em 2026-12-15 (correção aprovada como migration PRÓPRIA, antes da T1 do
 -- painel de supervisão). Só troca o CORPO de uma função existente: nenhuma tabela, coluna, índice, política nem grant
 -- muda, e a ASSINATURA (uuid → text, security definer, search_path fixo) é a mesma. Idempotente (create or replace).

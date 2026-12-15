@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 
 /**
- * fn_user_role_in_org — o corpo novo (migration 0272, #332) devolve EXATAMENTE o que o antigo devolvia.
+ * fn_user_role_in_org — o corpo novo (migration 0273, #332) devolve EXATAMENTE o que o antigo devolvia.
  *
  * ## Por que existe
  *
- * A 0272 troca só o corpo da função que a RLS chama por linha (`offset 0` + atalho que só chama `fn_support_context()`
+ * A 0273 troca só o corpo da função que a RLS chama por linha (`offset 0` + atalho que só chama `fn_support_context()`
  * quando há sessão de suporte aberta). Função de papel é o coração do acesso: se ela passar a devolver outro valor para
  * alguém, essa pessoa ganha ou perde acesso sem ninguém ter mudado nada. A aprovação do dono (#72, 2026-12-15) pede a
  * comparação antes × depois para viewer, agent, manager, admin, membro revogado e sessão de suporte.
@@ -61,7 +61,7 @@ insert into user_organizations(organization_id,user_id,role,accepted_at,revoked_
   ('${ORG}','${U.revogado}','agent',now(),now()),
   ('${ORG}','${U.suporte}','agent',now(),null);
 insert into platform_admins(user_id,granted_by,scope,mfa_required,reason)
-  values ('${U.suporte}','${U.suporte}','full',false,'invariante 0272');`;
+  values ('${U.suporte}','${U.suporte}','full',false,'invariante 0273');`;
 
 const claims = (user: string, sessao?: string) =>
   `select set_config('request.jwt.claims','{"sub":"${user}"${sessao ? `,"session_id":"${sessao}"` : ""},"aal":"aal1"}',true);`;
@@ -91,7 +91,7 @@ function prova(corpo: string): string {
   return linhas.join("\n");
 }
 
-describe("fn_user_role_in_org: corpo novo == corpo antigo (migration 0272)", () => {
+describe("fn_user_role_in_org: corpo novo == corpo antigo (migration 0273)", () => {
   for (const [nome, esperado] of [
     ["viewer", "viewer"],
     ["agent", "agent"],
