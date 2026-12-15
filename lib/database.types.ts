@@ -8365,7 +8365,7 @@ export type Database = {
         Returns: boolean
       }
       fn_can_view_lead: {
-        Args: { p_org: string; p_owner_user_id: string }
+        Args: { p_org: string; p_owner_user_id: string; p_pipeline: string }
         Returns: boolean
       }
       fn_claim_due_followup_enrollments: {

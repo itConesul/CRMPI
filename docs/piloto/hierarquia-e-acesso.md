@@ -159,7 +159,8 @@ pedir os dois.
 
 **Hoje não dá para ligar.** O `PATCH /api/v1/settings/unit-access` responde `409 unit_access_blocked_by_pending_security`
 enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens (quatro hoje: token de API/MCP sem funil; os 61
-pontos da varredura; tabelas filhas de contato com política só por organização; a sobrecarga antiga de `fn_can_view_lead`).
+pontos da varredura; as tabelas filhas de contato que ainda têm política só por organização (pedidos, capturas e tarefas já foram, P1b,
+migration 0274); o contato do participante do negócio, D-3. A sobrecarga antiga de `fn_can_view_lead` já foi descartada, P1a, migration 0272).
 O P1 existe para esvaziá-la. As divergências D-1, D-2, D-6 e D-7 abaixo são **novas** e precisam entrar nessa lista (ou ser
 escondidas), senão a lista esvazia e o sistema liga com vazamento.
 

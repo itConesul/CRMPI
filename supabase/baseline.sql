@@ -26446,6 +26446,32 @@ comment on function public.fn_painel_supervisao(uuid, boolean) is
 revoke execute on function public.fn_painel_supervisao(uuid, boolean) from public, anon;
 grant  execute on function public.fn_painel_supervisao(uuid, boolean) to authenticated, service_role;
 
+-- ---- descarta a sobrecarga de 2 argumentos de fn_can_view_lead (migration 0272) ----
+--
+-- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon. A de 3 argumentos fica autossuficiente e a de 2 é descartada. Ver 0272.
+--
+create or replace function public.fn_can_view_lead(p_org uuid, p_owner_user_id uuid, p_pipeline uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.fn_can_view_pipeline(p_org, p_pipeline)
+     and case
+           when public.fn_is_platform_admin() then true
+           when public.fn_user_role_in_org(p_org) is null then false
+           when public.fn_user_role_in_org(p_org) in ('viewer','manager','admin') then true
+           when p_owner_user_id = auth.uid() then true
+           else case coalesce(
+                  (select o.settings->>'visibility_mode' from public.organizations o where o.id = p_org),
+                  'own_and_unassigned')
+                when 'all' then true
+                when 'own_and_unassigned' then p_owner_user_id is null
+                else false
+              end
+         end;
+$$;
+revoke all on function public.fn_can_view_lead(uuid, uuid, uuid) from public, anon;
+grant execute on function public.fn_can_view_lead(uuid, uuid, uuid) to authenticated, service_role;
+
+drop function if exists public.fn_can_view_lead(uuid, uuid);
+
 -- ---- custo da RLS: fn_user_role_in_org deixa de chamar fn_support_context() duas vezes por linha (migration 0273) ----
 -- Issue #332, decisão do dono do produto na #72 em 2026-12-15 (correção aprovada como migration PRÓPRIA, antes da T1 do
 -- painel de supervisão). Só troca o CORPO de uma função existente: nenhuma tabela, coluna, índice, política nem grant

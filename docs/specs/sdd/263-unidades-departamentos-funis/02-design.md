@@ -95,7 +95,7 @@ se papel em ('agent','viewer')     -> EXISTS(user_pipeline_access onde pipeline_
                                       -- viewer: ver Q-5
 ```
 
-**`fn_can_view_lead(p_org, p_owner, p_pipeline) returns boolean`** (sobrecarga de 3 argumentos. A de 2 argumentos permanece no mesmo PR e é descartada no PR seguinte, como a 0253 fez com `fn_can_view_conversation`)
+**`fn_can_view_lead(p_org, p_owner, p_pipeline) returns boolean`** (sobrecarga de 3 argumentos. A de 2 argumentos permaneceu no mesmo PR e foi descartada depois, na migration 0272, como a 0253 fez com `fn_can_view_conversation`; hoje a de 3 é autossuficiente)
 ```
 se NOT fn_can_view_pipeline(p_org, p_pipeline) -> false
 retorna <regra de hoje de fn_can_view_lead(p_org, p_owner)>       -- visibility_mode, dono, papel

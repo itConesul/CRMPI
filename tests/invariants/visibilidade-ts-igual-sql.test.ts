@@ -190,7 +190,7 @@ describe("CA-1 · paridade com o banco (RF-7)", () => {
       const out = sql(`
         set role authenticated;
         select set_config('request.jwt.claims', '{"sub":"${PLATAFORMA}"}', false);
-        select public.fn_can_view_conversation('${ORG}', null::uuid, null::uuid)::text || '|' || public.fn_can_view_lead('${ORG}', null::uuid)::text;
+        select public.fn_can_view_conversation('${ORG}', null::uuid, null::uuid)::text || '|' || public.fn_can_view_lead('${ORG}', null::uuid, null::uuid)::text;
       `);
       expect(out.split("\n").pop(), `modo ${modo}`).toBe("true|true");
     }
@@ -237,7 +237,7 @@ describe("CA-1 · paridade com o banco (RF-7)", () => {
         DONOS.map((d) => ({
           quem,
           chave: `lead|${quem}|${d.nome}`,
-          select: `public.fn_can_view_lead('${ORG}', ${lit(d.id)}::uuid)`,
+          select: `public.fn_can_view_lead('${ORG}', ${lit(d.id)}::uuid, null::uuid)`,
         })),
       );
       const sqlResp = comoCadaUsuario(modo, consultas);

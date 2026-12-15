@@ -40,11 +40,6 @@ export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[]
     descricao: "Tabelas filhas de contato além de pedidos e capturas de webhook (feitos no P1b; solicitações de LGPD já são só do administrador) ainda têm política só por organização.",
   },
   {
-    id: "sobrecarga_antiga_de_fn_can_view_lead",
-    item: 4,
-    descricao: "A sobrecarga antiga de 2 argumentos de fn_can_view_lead ainda existe e deixa um caminho sem funil.",
-  },
-  {
     id: "contato_do_participante_do_negocio",
     item: 9,
     descricao: "O contato de um participante do negócio ainda não fica visível a quem vê o negócio (D-3): a lista mostra o participante e abrir o contato dá 404.",
