@@ -1,4 +1,4 @@
--- 0271 — descarta a sobrecarga de 2 argumentos de `fn_can_view_lead` (spec 263, PR4c / tarefa 4.8; P1a do piloto).
+-- 0272 — descarta a sobrecarga de 2 argumentos de `fn_can_view_lead` (spec 263, PR4c / tarefa 4.8; P1a do piloto).
 --
 -- `fn_can_view_lead(org, dono)` decide só por papel e `visibility_mode`, SEM funil. A de 3 argumentos (0262) chamava a de 2
 -- por dentro; enquanto a de 2 existisse, qualquer policy ou função nova que a chamasse por engano devolvia "pode ver" para
