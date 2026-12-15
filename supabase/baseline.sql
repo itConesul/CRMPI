@@ -26481,6 +26481,7 @@ grant execute on function public.fn_ctx_alcance() to authenticated, service_role
 -- `fn_can_view_contact`. Existem só para a lista de tarefas e a de pedidos não relerem papel e interruptor a cada linha. NÃO são uma
 -- segunda fonte de verdade: `tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts` compara cada uma com a de referência
 -- para todo usuário e toda linha de um cenário com duas unidades — quem mudar a regra de referência sem mudar esta reprova ali.
+-- Cópia da regra `fn_can_view_lead(org, dono, funil)`; o teste tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts garante a equivalência; mudou a regra, mude as duas.
 create or replace function public.fn_lead_visible_ctx(
   p_org uuid, p_pipeline uuid, p_owner uuid, p_papel text, p_modo text, p_uid uuid
 ) returns boolean
@@ -26507,6 +26508,7 @@ $$;
 revoke all on function public.fn_lead_visible_ctx(uuid, uuid, uuid, text, text, uuid) from public, anon;
 grant execute on function public.fn_lead_visible_ctx(uuid, uuid, uuid, text, text, uuid) to authenticated, service_role;
 
+-- Cópia da regra `fn_can_view_conversation(org, responsável, departamento)`; o teste tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts garante a equivalência; mudou a regra, mude as duas.
 create or replace function public.fn_conv_visible_ctx(
   p_org uuid, p_assigned uuid, p_dept uuid, p_papel text, p_isolamento boolean, p_modo text, p_uid uuid
 ) returns boolean
@@ -26534,6 +26536,7 @@ $$;
 revoke all on function public.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid) from public, anon;
 grant execute on function public.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid) to authenticated, service_role;
 
+-- Cópia da regra `fn_can_view_contact(org, contato)`; o teste tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts garante a equivalência; mudou a regra, mude as duas.
 create or replace function public.fn_can_view_contact_ctx(p_org uuid, p_contact uuid, p_ctx jsonb, p_uid uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select case
@@ -26561,6 +26564,7 @@ grant execute on function public.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid
 
 -- A regra, com o contexto e o usuário JÁ lidos. A de 7 argumentos é a que a policy de SELECT usa; a de 5 (abaixo) calcula o contexto e
 -- é a referência que o invariante compara com a policy. Mesmo resultado, e é o invariante que o prova.
+-- Cópia da regra `fn_can_view_task de 5 argumentos (referência) e, por baixo dela, fn_can_view_lead e fn_can_view_contact`; o teste tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts garante a equivalência; mudou a regra, mude as duas.
 create or replace function public.fn_can_view_task(
   p_org uuid, p_lead uuid, p_contact uuid, p_assigned_to uuid, p_created_by uuid, p_ctx jsonb, p_uid uuid
 ) returns boolean
