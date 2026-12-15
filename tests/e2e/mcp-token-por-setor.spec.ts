@@ -68,38 +68,11 @@ async function emitirToken(
   nome: string,
   escopo: "organization" | "departments",
   setores: string[],
-  papel: "agent" | "ai_operator" = "agent",
+  papel: "agent" | "manager" = "agent",
 ): Promise<string> {
   const prefixo = `dsk_e2es_${randomBytes(3).toString("hex")}`;
   const texto = `${prefixo}_${randomBytes(32).toString("base64url")}`;
   const hash = createHash("sha256").update(texto).digest();
-  const validade = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
-  if (papel === "ai_operator") {
-    // `role:ai_operator` NÃO é escopo de token de pessoa (P1c: lista fechada em `lib/mcp/escopos.ts`), então a função recusa.
-    // Este caso precisa do papel do agente publicado por HTTP, e a linha é gravada direto, como o servidor faria.
-    const { data, error } = await admin
-      .from("api_tokens")
-      .insert({
-        organization_id: orgId,
-        created_by: adminDaOrg,
-        name: `e2e-mcp-setor-${nome}`,
-        prefix: prefixo,
-        token_hash: `\\x${hash.toString("hex")}`,
-        scopes: ["mcp:read", "mcp:write", "role:ai_operator"],
-        expires_at: validade,
-        department_scope: escopo,
-      })
-      .select("id")
-      .single();
-    if (error || !data) throw new Error(`emitir token ${nome}: ${error?.message}`);
-    if (setores.length > 0) {
-      const { error: vErr } = await admin
-        .from("api_token_departments")
-        .insert(setores.map((d) => ({ organization_id: orgId, api_token_id: data.id, department_id: d })));
-      if (vErr) throw new Error(`vincular setores do token ${nome}: ${vErr.message}`);
-    }
-    return texto;
-  }
   // Pela MESMA função que o servidor usa na rota de tokens (T5): token e vínculos numa transação.
   const { error } = await admin.rpc("fn_criar_api_token", {
     p_organization_id: orgId,
@@ -108,7 +81,7 @@ async function emitirToken(
     p_prefix: prefixo,
     p_token_hash: `\\x${hash.toString("hex")}`,
     p_scopes: ["mcp:read", "mcp:write", `role:${papel}`],
-    p_expires_at: validade,
+    p_expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
     p_department_scope: escopo,
     p_department_ids: setores,
   });
@@ -411,7 +384,7 @@ test.describe("o token do MCP só alcança o seu setor", () => {
     const ids = (c: Chamada, campo: string): string[] => ((c.dados[campo] as Array<{ id: string }>) ?? []).map((x) => x.id);
 
     test.beforeAll(async () => {
-      operadorA = await emitirToken("operador-a", "departments", [setorA], "ai_operator");
+      operadorA = await emitirToken("operador-a", "departments", [setorA], "manager");
 
       for (const chave of ["a", "b", "s"] as const) {
         const { data, error } = await admin.from("conversations").select("contact_id").eq("id", conversas[chave]).single();

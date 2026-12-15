@@ -129,6 +129,17 @@ describe("0275 · kind: o token do runtime não é de pessoa", () => {
     expect(saida).toMatch(/permission denied/);
   });
 
+  it("o token do runtime, na forma EXATA que `mintEphemeralToken` grava (role:ai_operator, actor:ai_agent), entra no banco real e não é o de pessoa", () => {
+    // Mesma linha de `lib/ai/runtime/mcp_token.test.ts`: direto em `api_tokens`, nunca por `fn_criar_api_token`.
+    const escopos = `'["mcp:read","mcp:write","actor:ai_agent","agent_run:0275","role:ai_operator"]'::jsonb`;
+    expect(
+      falhaCom(`set role service_role; insert into public.api_tokens (organization_id, kind, created_by, name, prefix, token_hash, scopes, department_scope, expires_at)
+        values ('${ORG}', 'runtime', null, 'agent-run:x', 'dsk_run_0275_a', '\\x03'::bytea, ${escopos}, 'departments', now() + interval '5 minutes')`),
+    ).toBe("");
+    // e a MESMA lista, pela porta de pessoa, é recusada: `role:ai_operator` só existe no token do runtime
+    expect(falhaCom(criar(ADMIN, '["mcp:read","mcp:write","actor:ai_agent","role:ai_operator"]'))).toMatch(/escopo/);
+  });
+
   it("o token efêmero do agente é gravado como `runtime`, sem `created_by`, e não procura 'o primeiro usuário da organização'", () => {
     const fonte = readFileSync("lib/ai/runtime/mcp_token.ts", "utf8");
     expect(fonte).toMatch(/kind:\s*"runtime"/);
