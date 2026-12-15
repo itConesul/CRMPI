@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
@@ -182,7 +184,7 @@ function inventario(): Definer[] {
            || '\t' || p.provolatile::text
       from pg_proc p
       join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'public' and p.prosecdef
+     where n.nspname in ('public', 'private_acesso') and p.prosecdef
      order by 1;
   `);
   return out
@@ -200,6 +202,30 @@ function inventario(): Definer[] {
 }
 
 describe("varredura: SECURITY DEFINER de public não fica exposta", () => {
+  // O schema `private_acesso` (P1b, revisão do #337) guarda as cópias com contexto das regras de visibilidade: `security definer` que
+  // recebem papel e uid de quem chama. Elas SÓ são seguras porque o PostgREST não expõe o schema. A varredura acima passou a cobri-lo
+  // (a anon não executa nenhuma, nenhuma é volátil para authenticated), e os casos abaixo travam o resto.
+  it("private_acesso: a anon não entra no schema, e o schema NÃO está entre os expostos pelo PostgREST", () => {
+    expect(sql(`select has_schema_privilege('anon', 'private_acesso', 'USAGE')`)).toBe("f");
+    expect(sql(`select has_schema_privilege('authenticated', 'private_acesso', 'USAGE')`)).toBe("t");
+    const config = readFileSync("supabase/config.toml", "utf8");
+    const expostos = /^\s*schemas\s*=\s*\[([^\]]*)\]/m.exec(config)?.[1] ?? "";
+    expect(expostos, "supabase/config.toml: `schemas` do PostgREST não foi encontrado").not.toBe("");
+    expect(expostos, "private_acesso NÃO pode ser exposto pelo PostgREST: as funções de lá confiam no papel e no uid de quem chama").not.toMatch(/private/);
+  });
+
+  it("private_acesso tem as funções, e as cópias com contexto NÃO existem em public (seriam RPC)", () => {
+    const privadas = sql(`select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                           where n.nspname = 'private_acesso' and p.proname in
+                             ('fn_lead_visible_ctx', 'fn_conv_visible_ctx', 'fn_can_view_contact_ctx', 'fn_can_view_task')`);
+    expect(Number(privadas)).toBe(4);
+    const expostas = sql(`select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                           where n.nspname = 'public'
+                             and (p.proname in ('fn_lead_visible_ctx', 'fn_conv_visible_ctx', 'fn_can_view_contact_ctx')
+                                  or (p.proname = 'fn_can_view_task' and p.pronargs = 7))`);
+    expect(expostas, "cópia com contexto em public: é RPC do PostgREST — mova para private_acesso").toBe("");
+  });
+
   it("o inventário não vem vazio (guarda de vacuidade)", () => {
     // Sem isto, um `pg_proc` que deixasse de casar (schema renomeado, coluna
     // trocada de nome numa versão futura) faria as asserções abaixo passarem

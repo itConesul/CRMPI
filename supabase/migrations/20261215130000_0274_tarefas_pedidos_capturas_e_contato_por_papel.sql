@@ -42,13 +42,29 @@ grant execute on function public.fn_ctx_alcance() to authenticated, service_role
 -- As três regras abaixo repetem, COM O CONTEXTO JÁ LIDO, `fn_can_view_lead` (3 argumentos), `fn_can_view_conversation` e
 -- `fn_can_view_contact`. Existem só para a lista de tarefas e a de pedidos não relerem papel e interruptor a cada linha. NÃO são uma
 -- segunda fonte de verdade: `tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts` compara cada uma com a de referência
--- para todo usuário e toda linha de um cenário com duas unidades — quem mudar a regra de referência sem mudar esta reprova ali.
--- Cópia da regra `fn_can_view_lead(org, dono, funil)`; o teste tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts garante a equivalência; mudou a regra, mude as duas.
-create or replace function public.fn_lead_visible_ctx(
-  p_org uuid, p_pipeline uuid, p_owner uuid, p_papel text, p_modo text, p_uid uuid
+-- para todo usuário e toda linha de um cenário com duas unidades, com o interruptor ligado e desligado e com o admin entre os usuários
+-- — quem mudar a regra de referência sem mudar esta reprova ali. Cada cópia trata, ela mesma, papel nulo, interruptor desligado e admin
+-- (a referência também); o que NENHUMA cópia trata é o admin de PLATAFORMA (`fn_is_platform_admin()`): quem chama (a policy) o testa antes.
+--
+-- SCHEMA `private_acesso`, NÃO `public` (revisão do #337). Estas funções são `security definer` e recebem `p_uid`, papel e contexto de quem
+-- chama: em `public` seriam RPC do PostgREST, e um usuário logado as chamaria por `/rpc/...` com papel e uid inventados (um `admin`
+-- forjado devolveria `true`; um uid alheio viraria oráculo de "esse usuário tem acesso a esse funil"). O PostgREST só expõe os schemas de
+-- `supabase/config.toml` (`public`, `storage`, `graphql_public`): `private_acesso` fica de fora, e as policies (que rodam com o papel de
+-- quem consulta) chamam por aqui. `authenticated` precisa de USAGE no schema e EXECUTE na função; `anon` e `public` não têm nenhum.
+-- O schema `private` existente guarda `app_secrets` e não pode ganhar USAGE para `authenticated`: por isso um schema próprio.
+create schema if not exists private_acesso;
+revoke all on schema private_acesso from public, anon;
+grant usage on schema private_acesso to authenticated, service_role;
+
+-- Cópia da regra `fn_can_view_lead(org, dono, funil)` (com `fn_can_view_pipeline` por baixo); o teste tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts garante a equivalência; mudou a regra, mude as duas.
+create or replace function private_acesso.fn_lead_visible_ctx(
+  p_org uuid, p_pipeline uuid, p_owner uuid, p_papel text, p_ligado boolean, p_modo text, p_uid uuid
 ) returns boolean
 language sql stable security definer set search_path = public as $$
   select case
+           when p_papel is null then false
+           when not p_ligado then true
+           when p_papel = 'admin' then true
            when p_papel = 'manager' then
              coalesce((select d.id is null or d.unit_id is null
                               or exists (select 1 from public.manager_units mu
@@ -60,24 +76,27 @@ language sql stable security definer set search_path = public as $$
                          where a.organization_id = p_org and a.pipeline_id = p_pipeline and a.user_id = p_uid)
          end
          and case
-           when p_papel in ('viewer', 'manager') then true
+           when p_papel is null then false
+           when p_papel in ('viewer', 'manager', 'admin') then true
            when p_owner = p_uid then true
            when p_modo = 'all' then true
            when p_modo = 'own_and_unassigned' then p_owner is null
            else false
          end;
 $$;
-revoke all on function public.fn_lead_visible_ctx(uuid, uuid, uuid, text, text, uuid) from public, anon;
-grant execute on function public.fn_lead_visible_ctx(uuid, uuid, uuid, text, text, uuid) to authenticated, service_role;
+revoke all on function private_acesso.fn_lead_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid) from public, anon;
+grant execute on function private_acesso.fn_lead_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid) to authenticated, service_role;
 
 -- Cópia da regra `fn_can_view_conversation(org, responsável, departamento)`; o teste tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts garante a equivalência; mudou a regra, mude as duas.
-create or replace function public.fn_conv_visible_ctx(
-  p_org uuid, p_assigned uuid, p_dept uuid, p_papel text, p_isolamento boolean, p_modo text, p_uid uuid
+create or replace function private_acesso.fn_conv_visible_ctx(
+  p_org uuid, p_assigned uuid, p_dept uuid, p_papel text, p_ligado boolean, p_isolamento boolean, p_modo text, p_uid uuid
 ) returns boolean
 language sql stable security definer set search_path = public as $$
   select case
+    when p_papel is null then false
+    when p_papel = 'admin' then true
     when p_papel = 'manager' then
-      not (p_dept is not null
+      not (p_ligado and p_dept is not null
            and coalesce((select d.unit_id is not null
                                 and not exists (select 1 from public.manager_units mu
                                                  where mu.organization_id = p_org and mu.unit_id = d.unit_id and mu.user_id = p_uid)
@@ -95,11 +114,11 @@ language sql stable security definer set search_path = public as $$
     else false
   end;
 $$;
-revoke all on function public.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid) from public, anon;
-grant execute on function public.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid) to authenticated, service_role;
+revoke all on function private_acesso.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, boolean, text, uuid) from public, anon;
+grant execute on function private_acesso.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, boolean, text, uuid) to authenticated, service_role;
 
 -- Cópia da regra `fn_can_view_contact(org, contato)`; o teste tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts garante a equivalência; mudou a regra, mude as duas.
-create or replace function public.fn_can_view_contact_ctx(p_org uuid, p_contact uuid, p_ctx jsonb, p_uid uuid) returns boolean
+create or replace function private_acesso.fn_can_view_contact_ctx(p_org uuid, p_contact uuid, p_ctx jsonb, p_uid uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select case
     when e.papel is null then false
@@ -107,10 +126,10 @@ language sql stable security definer set search_path = public as $$
     when e.papel = 'admin' then true
     when exists (select 1 from public.crm_leads l
                   where l.organization_id = p_org and l.contact_id = p_contact
-                    and public.fn_lead_visible_ctx(p_org, l.pipeline_id, l.owner_user_id, e.papel, e.modo, p_uid)) then true
+                    and private_acesso.fn_lead_visible_ctx(p_org, l.pipeline_id, l.owner_user_id, e.papel, e.ligado, e.modo, p_uid)) then true
     when exists (select 1 from public.conversations c
                   where c.organization_id = p_org and c.contact_id = p_contact
-                    and public.fn_conv_visible_ctx(p_org, c.assigned_to_user_id, c.department_id, e.papel, e.isolamento, e.modo, p_uid)) then true
+                    and private_acesso.fn_conv_visible_ctx(p_org, c.assigned_to_user_id, c.department_id, e.papel, e.ligado, e.isolamento, e.modo, p_uid)) then true
     when not exists (select 1 from public.crm_leads l where l.organization_id = p_org and l.contact_id = p_contact)
      and not exists (select 1 from public.conversations c where c.organization_id = p_org and c.contact_id = p_contact)
       then e.papel = 'manager'
@@ -121,13 +140,13 @@ language sql stable security definer set search_path = public as $$
                coalesce((c->>'isolamento')::boolean, false) as isolamento, c->>'modo' as modo
           from (select p_ctx -> p_org::text as c) x) e;
 $$;
-revoke all on function public.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) from public, anon;
-grant execute on function public.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) to authenticated, service_role;
+revoke all on function private_acesso.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) from public, anon;
+grant execute on function private_acesso.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) to authenticated, service_role;
 
--- A regra, com o contexto e o usuário JÁ lidos. A de 7 argumentos é a que a policy de SELECT usa; a de 5 (abaixo) calcula o contexto e
--- é a referência que o invariante compara com a policy. Mesmo resultado, e é o invariante que o prova.
+-- A regra, com o contexto e o usuário JÁ lidos. A de 7 argumentos (aqui, no schema privado) é a que as policies usam; a de 5 (em `public`, abaixo)
+-- calcula o contexto e o usuário sozinha e é a referência que o invariante compara com a policy. Mesmo resultado, e é o invariante que o prova.
 -- Cópia da regra `fn_can_view_task de 5 argumentos (referência) e, por baixo dela, fn_can_view_lead e fn_can_view_contact`; o teste tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts garante a equivalência; mudou a regra, mude as duas.
-create or replace function public.fn_can_view_task(
+create or replace function private_acesso.fn_can_view_task(
   p_org uuid, p_lead uuid, p_contact uuid, p_assigned_to uuid, p_created_by uuid, p_ctx jsonb, p_uid uuid
 ) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -138,9 +157,9 @@ language sql stable security definer set search_path = public as $$
     when p_assigned_to = p_uid or p_created_by = p_uid then true
     -- Negócio: a MESMA regra de `fn_can_view_lead(org, dono, funil)`, em linha.
     when p_lead is not null then coalesce((
-      select public.fn_lead_visible_ctx(p_org, l.pipeline_id, l.owner_user_id, e.papel, e.modo, p_uid)
+      select private_acesso.fn_lead_visible_ctx(p_org, l.pipeline_id, l.owner_user_id, e.papel, e.ligado, e.modo, p_uid)
         from public.crm_leads l where l.id = p_lead and l.organization_id = p_org), false)
-    when p_contact is not null then public.fn_can_view_contact_ctx(p_org, p_contact, p_ctx, p_uid)
+    when p_contact is not null then private_acesso.fn_can_view_contact_ctx(p_org, p_contact, p_ctx, p_uid)
     -- sem negócio nem contato: o gerente da UNIDADE de quem criou ou de quem recebeu a tarefa (gerente de outra unidade não vê).
     -- Quem criou e quem recebeu sem unidade nenhuma: só os dois e o admin (falha para o lado seguro).
     when e.papel = 'manager' then
@@ -153,15 +172,15 @@ language sql stable security definer set search_path = public as $$
   from (select c->>'papel' as papel, coalesce((c->>'ligado')::boolean, false) as ligado, c->>'modo' as modo
           from (select p_ctx -> p_org::text as c) x) e;
 $$;
-revoke all on function public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid, jsonb, uuid) from public, anon;
-grant execute on function public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid, jsonb, uuid) to authenticated, service_role;
+revoke all on function private_acesso.fn_can_view_task(uuid, uuid, uuid, uuid, uuid, jsonb, uuid) from public, anon;
+grant execute on function private_acesso.fn_can_view_task(uuid, uuid, uuid, uuid, uuid, jsonb, uuid) to authenticated, service_role;
 
 create or replace function public.fn_can_view_task(
   p_org uuid, p_lead uuid, p_contact uuid, p_assigned_to uuid, p_created_by uuid
 ) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.fn_is_platform_admin()
-      or public.fn_can_view_task(p_org, p_lead, p_contact, p_assigned_to, p_created_by, public.fn_ctx_alcance(), auth.uid());
+      or private_acesso.fn_can_view_task(p_org, p_lead, p_contact, p_assigned_to, p_created_by, public.fn_ctx_alcance(), auth.uid());
 $$;
 revoke all on function public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid) from public, anon;
 grant execute on function public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid) to authenticated, service_role;
@@ -219,8 +238,8 @@ create policy crm_tasks_select on public.crm_tasks
   for select using (
     (select public.fn_is_platform_admin())
     or ((organization_id in (select public.fn_user_org_ids()))
-        and public.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by,
-                                    (select public.fn_ctx_alcance()), (select auth.uid())))
+        and private_acesso.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by,
+                                            (select public.fn_ctx_alcance()), (select auth.uid())))
   );
 -- O vínculo gravado tem de ser VISÍVEL a quem grava: sem isto o atendente penduraria tarefa em negócio de outra unidade.
 create policy crm_tasks_insert on public.crm_tasks
@@ -233,7 +252,8 @@ create policy crm_tasks_update on public.crm_tasks
   for update using (
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
-        and public.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by))
+        and private_acesso.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by,
+                                            (select public.fn_ctx_alcance()), (select auth.uid())))
   ) with check (
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
@@ -243,7 +263,8 @@ create policy crm_tasks_delete on public.crm_tasks
   for delete using (
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
-        and public.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by))
+        and private_acesso.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by,
+                                            (select public.fn_ctx_alcance()), (select auth.uid())))
   );
 
 -- ---- D-6: pedidos ----
@@ -301,3 +322,10 @@ create policy "tenant_isolation_contacts_update" on public.contacts
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent'))
   );
+
+-- As cópias com contexto moraram em `public` (RPC exposta) numa versão anterior desta migration (revisão do #337). Saem DEPOIS das
+-- policies, que passaram a chamar `private_acesso`; `if exists` porque quase nenhuma instalação chegou a ter a versão antiga.
+drop function if exists public.fn_lead_visible_ctx(uuid, uuid, uuid, text, text, uuid);
+drop function if exists public.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid);
+drop function if exists public.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid);
+drop function if exists public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid, jsonb, uuid);

@@ -309,7 +309,7 @@ describe("0274 · D-11 contato só é escrito por quem tem papel (interruptor de
 describe("0274 · as regras com contexto são IGUAIS às de referência", () => {
   const E = "0273bbbb-0000-4000-8000-000000000001";
   const V = (n: number) => `0273bbbb-1111-4000-8000-00000000000${n}`;
-  const EU = { ger_x: V(1), ger_y: V(2), ag_x: V(3), ag_y: V(4), ag_livre: V(5), leitor_x: V(6), leitor_livre: V(7), ger_livre: V(8) };
+  const EU = { ger_x: V(1), ger_y: V(2), ag_x: V(3), ag_y: V(4), ag_livre: V(5), leitor_x: V(6), leitor_livre: V(7), ger_livre: V(8), admin: V(9) };
   const UX = "0273bbbb-6666-4000-8000-000000000001", UY = "0273bbbb-6666-4000-8000-000000000002";
   const DX = "0273bbbb-4444-4000-8000-000000000001", DY = "0273bbbb-4444-4000-8000-000000000002", DS = "0273bbbb-4444-4000-8000-000000000003";
   const PX = "0273bbbb-7777-4000-8000-000000000001", PY = "0273bbbb-7777-4000-8000-000000000002", PS = "0273bbbb-7777-4000-8000-000000000003";
@@ -317,7 +317,7 @@ describe("0274 · as regras com contexto são IGUAIS às de referência", () => 
 
   beforeAll(() => {
     const papeis: [string, string][] = [[EU.ger_x, "manager"], [EU.ger_y, "manager"], [EU.ag_x, "agent"], [EU.ag_y, "agent"], [EU.ag_livre, "agent"],
-      [EU.leitor_x, "viewer"], [EU.leitor_livre, "viewer"], [EU.ger_livre, "manager"]];
+      [EU.leitor_x, "viewer"], [EU.leitor_livre, "viewer"], [EU.ger_livre, "manager"], [EU.admin, "admin"]];
     sql(`
       insert into auth.users (id, email) values ${papeis.map(([id], i) => `('${id}', 'eq-${i}@invariant.test')`).join(", ")} on conflict do nothing;
       insert into public.organizations (id, slug, legal_name, display_name, settings) values ('${E}', 'p1b-eq', 'Eq', 'Eq', '{}'::jsonb) on conflict do nothing;
@@ -359,33 +359,54 @@ describe("0274 · as regras com contexto são IGUAIS às de referência", () => 
   };
   const ctx = (alias: string) => `(select public.fn_ctx_alcance() as m, public.fn_ctx_alcance() -> ${alias}.organization_id::text as c) x`;
 
+  // As três cópias e a tarefa de 7 argumentos, contra a referência, para TODO usuário (inclui o admin) e toda linha. O interruptor ligado
+  // exige o isolamento por departamento (trigger `fn_guard_isolamento_sob_unidades`); desligado, as duas combinações existem.
+  const cenarios: Array<{ modo: string; ligado: boolean; isolamento: boolean }> = [];
   for (const modo of ["all", "own_and_unassigned", "own"]) {
-    // com o interruptor ligado o isolamento por departamento é obrigatório (trigger `fn_guard_isolamento_sob_unidades`)
-    for (const isolamento of [true]) {
-      it(`modo ${modo}, isolamento ${isolamento ? "ligado" : "desligado"}: negócio, conversa, contato e tarefa dão o mesmo que a referência`, () => {
-        sql(`update public.organizations set settings = jsonb_build_object('visibility_mode', '${modo}',
-               'department_isolation', jsonb_build_object('enabled', ${isolamento}), 'unit_access', jsonb_build_object('enabled', true)) where id = '${E}'`);
-        for (const [nome, uid] of Object.entries(EU)) {
-          const dif = (rotulo: string, q: string) => expect(como(uid, q), `${rotulo} · ${nome}`).toBe(0);
-          dif("negócio", `select count(*) from public.crm_leads l, lateral ${ctx("l")} where l.organization_id = '${E}'
-            and public.fn_lead_visible_ctx(l.organization_id, l.pipeline_id, l.owner_user_id, x.c->>'papel', x.c->>'modo', '${uid}')
-                is distinct from public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)`);
-          dif("conversa", `select count(*) from public.conversations c, lateral ${ctx("c")} where c.organization_id = '${E}'
-            and public.fn_conv_visible_ctx(c.organization_id, c.assigned_to_user_id, c.department_id, x.c->>'papel', (x.c->>'isolamento')::boolean, x.c->>'modo', '${uid}')
-                is distinct from public.fn_can_view_conversation(c.organization_id, c.assigned_to_user_id, c.department_id)`);
-          dif("contato", `select count(*) from public.contacts k, lateral ${ctx("k")} where k.organization_id = '${E}'
-            and public.fn_can_view_contact_ctx(k.organization_id, k.id, x.m, '${uid}') is distinct from public.fn_can_view_contact(k.organization_id, k.id)`);
-          // tarefa: a de 7 argumentos (contexto) contra a regra escrita com as funções de referência
-          dif("tarefa", `select count(*) from public.crm_tasks t, lateral ${ctx("t")} where t.organization_id = '${E}'
-            and public.fn_can_view_task(t.organization_id, t.lead_id, t.contact_id, t.assigned_to, t.created_by, x.m, '${uid}')
-                is distinct from (
-                  coalesce(t.assigned_to = '${uid}', false) or coalesce(t.created_by = '${uid}', false)
-                  or case when t.lead_id is not null then coalesce((select public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)
-                                                                      from public.crm_leads l where l.id = t.lead_id), false)
-                          when t.contact_id is not null then public.fn_can_view_contact(t.organization_id, t.contact_id)
-                          else false end)`);
-        }
-      });
-    }
+    cenarios.push({ modo, ligado: true, isolamento: true });
+    cenarios.push({ modo, ligado: false, isolamento: true });
+    cenarios.push({ modo, ligado: false, isolamento: false });
   }
+  for (const { modo, ligado, isolamento } of cenarios) {
+    it(`modo ${modo}, interruptor ${ligado ? "ligado" : "DESLIGADO"}, isolamento ${isolamento ? "ligado" : "desligado"}: negócio, conversa, contato e tarefa dão o mesmo que a referência (admin incluído)`, () => {
+      sql(`update public.organizations set settings = jsonb_build_object('visibility_mode', '${modo}',
+             'department_isolation', jsonb_build_object('enabled', ${isolamento}), 'unit_access', jsonb_build_object('enabled', ${ligado})) where id = '${E}'`);
+      for (const [nome, uid] of Object.entries(EU)) {
+        const dif = (rotulo: string, q: string) => expect(como(uid, q), `${rotulo} · ${nome}`).toBe(0);
+        dif("negócio", `select count(*) from public.crm_leads l, lateral ${ctx("l")} where l.organization_id = '${E}'
+          and private_acesso.fn_lead_visible_ctx(l.organization_id, l.pipeline_id, l.owner_user_id, x.c->>'papel', (x.c->>'ligado')::boolean, x.c->>'modo', '${uid}')
+              is distinct from public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)`);
+        dif("conversa", `select count(*) from public.conversations c, lateral ${ctx("c")} where c.organization_id = '${E}'
+          and private_acesso.fn_conv_visible_ctx(c.organization_id, c.assigned_to_user_id, c.department_id, x.c->>'papel', (x.c->>'ligado')::boolean, (x.c->>'isolamento')::boolean, x.c->>'modo', '${uid}')
+              is distinct from public.fn_can_view_conversation(c.organization_id, c.assigned_to_user_id, c.department_id)`);
+        dif("contato", `select count(*) from public.contacts k, lateral ${ctx("k")} where k.organization_id = '${E}'
+          and private_acesso.fn_can_view_contact_ctx(k.organization_id, k.id, x.m, '${uid}') is distinct from public.fn_can_view_contact(k.organization_id, k.id)`);
+        // tarefa: a de 7 argumentos (contexto) contra a regra escrita com as funções de referência
+        dif("tarefa", `select count(*) from public.crm_tasks t, lateral ${ctx("t")} where t.organization_id = '${E}'
+          and private_acesso.fn_can_view_task(t.organization_id, t.lead_id, t.contact_id, t.assigned_to, t.created_by, x.m, '${uid}')
+              is distinct from (
+                not public.fn_unit_access_on(t.organization_id)
+                or public.fn_user_role_in_org(t.organization_id) = 'admin'
+                or coalesce(t.assigned_to = '${uid}', false) or coalesce(t.created_by = '${uid}', false)
+                or case when t.lead_id is not null then coalesce((select public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)
+                                                                    from public.crm_leads l where l.id = t.lead_id), false)
+                        when t.contact_id is not null then public.fn_can_view_contact(t.organization_id, t.contact_id)
+                        else false end)`);
+      }
+    });
+  }
+
+  it("as cópias vivem em private_acesso: a anon não as chama, e em public elas NÃO existem (não são RPC)", () => {
+    const falha = (script: string): string => {
+      try { sql(script); } catch (e) { const err = e as { stderr?: Buffer | string; message?: string }; return String(err.stderr ?? "") + String(err.message ?? ""); }
+      return "";
+    };
+    expect(falha(`set role anon; select private_acesso.fn_lead_visible_ctx('${E}', '${PX}', null, 'admin', true, 'all', '${EU.admin}')`)).toMatch(/permission denied for schema private_acesso/);
+    expect(sql(`select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'public' and p.proname in ('fn_lead_visible_ctx', 'fn_conv_visible_ctx', 'fn_can_view_contact_ctx')`)).toBe("0");
+    // a policy de tarefa (que roda com o papel de quem consulta) alcança o schema: o atendente do cenário lê a própria tarefa por ela
+    sql(`update public.organizations set settings = jsonb_build_object('visibility_mode', 'all', 'department_isolation', jsonb_build_object('enabled', true),
+           'unit_access', jsonb_build_object('enabled', true)) where id = '${E}'`);
+    expect(countAs(EU.ger_livre, `select count(*) from public.crm_tasks where organization_id = '${E}'`)).toBeGreaterThan(0);
+  });
 });
