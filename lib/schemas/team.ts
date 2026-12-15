@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import type { EscopoDeDepartamento } from "@/lib/mcp/alcance-do-token";
+import { ESCOPOS_DE_TOKEN_DE_PESSOA } from "@/lib/mcp/escopos";
 import { interfaceSettingsSchema, interfaceTemDestino } from "@/lib/navigation/interface";
 
 export const ROLES = ["viewer", "agent", "manager", "admin"] as const;
@@ -44,7 +45,11 @@ export type ChangeRoleInput = z.infer<typeof changeRoleSchema>;
 export const createApiTokenSchema = z
   .object({
     name: z.string().min(2).max(100),
-    scopes: z.array(z.string()).min(1),
+    // Lista FECHADA (P1c do piloto): texto desconhecido é recusado, e dois papéis no mesmo token também (nada vira `agent` em silêncio).
+    scopes: z
+      .array(z.enum(ESCOPOS_DE_TOKEN_DE_PESSOA, { message: "Escopo desconhecido." }))
+      .min(1)
+      .refine((s) => s.filter((e) => e.startsWith("role:")).length <= 1, { message: "Um token leva no máximo um papel." }),
     expires_in_days: z.coerce.number().int().min(1).max(365).optional(),
     /** Alcance sobre departamentos (#67, T3.6). Omitido, o token nasce `departments` (RF-2): empresa inteira só por escolha. */
     department_scope: z.enum(["organization", "departments"] satisfies EscopoDeDepartamento[]).optional(),

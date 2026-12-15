@@ -69,8 +69,6 @@ export async function buildMcpTurnTools(
     organizationId: ids.organizationId,
     runId: ids.jobId,
     readOnly: options?.readOnly,
-    versionCreatedBy: agentConfig.versionCreatedBy ?? undefined,
-    agentCreatedBy: agentConfig.agentCreatedBy ?? undefined,
   });
 
   const originJob = currentExecutionJob();

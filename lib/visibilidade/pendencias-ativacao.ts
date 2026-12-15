@@ -25,11 +25,6 @@ export interface PendenciaDeAtivacao {
 
 export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[] = [
   {
-    id: "token_e_mcp_sem_funil",
-    item: 1,
-    descricao: "Token de API e MCP ainda não conhecem o funil, e a busca de contato por token não aplica a regra.",
-  },
-  {
     id: "varredura_de_card_funil_e_etapa",
     item: 2,
     descricao: "Os 61 pontos da varredura de card, funil e etapa ainda não foram classificados um a um, e há relatórios e conversões com client administrativo.",

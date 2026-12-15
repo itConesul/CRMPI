@@ -1913,10 +1913,11 @@ export type Database = {
       api_tokens: {
         Row: {
           created_at: string
-          created_by: string
+          created_by: string | null
           department_scope: string
           expires_at: string | null
           id: string
+          kind: string
           last_used_at: string | null
           last_used_ip: unknown
           name: string
@@ -1930,10 +1931,11 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          created_by: string
+          created_by?: string | null
           department_scope?: string
           expires_at?: string | null
           id?: string
+          kind?: string
           last_used_at?: string | null
           last_used_ip?: unknown
           name: string
@@ -1947,10 +1949,11 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           department_scope?: string
           expires_at?: string | null
           id?: string
+          kind?: string
           last_used_at?: string | null
           last_used_ip?: unknown
           name?: string

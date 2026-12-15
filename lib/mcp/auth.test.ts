@@ -67,6 +67,7 @@ function linha(extra: Record<string, unknown> = {}): Record<string, unknown> {
     revoked_at: null,
     expires_at: null,
     department_scope: "departments",
+    kind: "user",
     ...extra,
   };
 }
@@ -110,6 +111,21 @@ describe("validateBearerToken — o ator de visibilidade", () => {
     expect(r.role).toBe("admin"); // o papel decide o que ele PODE FAZER...
     expect(r.visibilidade.tipo).toBe("token"); // ...e não o que ele VÊ
     expect(r.visibilidade).toMatchObject({ alcance: { setores: [SETOR_A] } });
+  });
+});
+
+describe("validateBearerToken — token do runtime não age por HTTP (P1c do piloto)", () => {
+  it("`kind = 'runtime'` é recusado com 401, sem ler o alcance", async () => {
+    cenario = { linha: linha({ kind: "runtime", scopes: ["mcp:read", "mcp:write", "actor:ai_agent", "role:ai_operator"] }) };
+    await expect(validateBearerToken(BEARER)).rejects.toMatchObject({ httpStatus: 401 });
+    expect(consultas.some((c) => c.tabela === "api_token_departments")).toBe(false);
+  });
+
+  it("`kind` ausente ou desconhecido também recusa (falha fechada)", async () => {
+    for (const valor of [undefined, null, "", "admin"]) {
+      cenario = { linha: linha({ kind: valor }) };
+      await expect(validateBearerToken(BEARER)).rejects.toMatchObject({ httpStatus: 401 });
+    }
   });
 });
 

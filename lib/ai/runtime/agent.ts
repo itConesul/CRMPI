@@ -431,8 +431,6 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
     const ephemeral = await mintEphemeralToken({
       organizationId: run.organization_id,
       runId: run.id,
-      versionCreatedBy: version.created_by,
-      agentCreatedBy: agent?.created_by,
     });
     ephemeralTokenId = ephemeral.id;
 
