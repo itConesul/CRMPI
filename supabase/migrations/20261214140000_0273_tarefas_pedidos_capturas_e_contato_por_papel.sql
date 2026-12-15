@@ -23,35 +23,141 @@
 
 -- A regra recebe as colunas da PRÓPRIA linha (como `fn_can_view_contact` de 3 argumentos): `stable` não enxerga a linha que o
 -- comando em curso acabou de inserir, e o INSERT … RETURNING precisa passar na policy de SELECT.
+-- O contexto de acesso de quem chama, lido UMA vez por comando (InitPlan na policy): papel, interruptor e modo de visibilidade de cada
+-- organização a que pertence. Sem isto, cada linha relia o papel (que passa por `fn_support_context`), o interruptor e o admin de
+-- plataforma: medido, 0,65 ms por linha só nisso, e a lista de 500 tarefas do atendente ficava ~8x mais lenta com o interruptor ligado.
+create or replace function public.fn_ctx_alcance() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(o.id::text, jsonb_build_object(
+           'papel', public.fn_user_role_in_org(o.id),
+           'ligado', public.fn_unit_access_on(o.id),
+           'isolamento', coalesce(o.settings #> '{department_isolation,enabled}' = 'true'::jsonb, false),
+           'modo', coalesce(o.settings->>'visibility_mode', 'own_and_unassigned'))), '{}'::jsonb)
+    from public.organizations o
+   where o.id in (select public.fn_user_org_ids());
+$$;
+revoke all on function public.fn_ctx_alcance() from public, anon;
+grant execute on function public.fn_ctx_alcance() to authenticated, service_role;
+
+-- As três regras abaixo repetem, COM O CONTEXTO JÁ LIDO, `fn_can_view_lead` (3 argumentos), `fn_can_view_conversation` e
+-- `fn_can_view_contact`. Existem só para a lista de tarefas e a de pedidos não relerem papel e interruptor a cada linha. NÃO são uma
+-- segunda fonte de verdade: `tests/invariants/tarefa-pedido-captura-contato-por-papel.test.ts` compara cada uma com a de referência
+-- para todo usuário e toda linha de um cenário com duas unidades — quem mudar a regra de referência sem mudar esta reprova ali.
+create or replace function public.fn_lead_visible_ctx(
+  p_org uuid, p_pipeline uuid, p_owner uuid, p_papel text, p_modo text, p_uid uuid
+) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+           when p_papel = 'manager' then
+             coalesce((select d.id is null or d.unit_id is null
+                              or exists (select 1 from public.manager_units mu
+                                          where mu.organization_id = p_org and mu.unit_id = d.unit_id and mu.user_id = p_uid)
+                         from public.crm_pipelines cp
+                         left join public.departments d on d.id = cp.department_id and d.organization_id = cp.organization_id
+                        where cp.id = p_pipeline and cp.organization_id = p_org), false)
+           else exists (select 1 from public.user_pipeline_access a
+                         where a.organization_id = p_org and a.pipeline_id = p_pipeline and a.user_id = p_uid)
+         end
+         and case
+           when p_papel in ('viewer', 'manager') then true
+           when p_owner = p_uid then true
+           when p_modo = 'all' then true
+           when p_modo = 'own_and_unassigned' then p_owner is null
+           else false
+         end;
+$$;
+revoke all on function public.fn_lead_visible_ctx(uuid, uuid, uuid, text, text, uuid) from public, anon;
+grant execute on function public.fn_lead_visible_ctx(uuid, uuid, uuid, text, text, uuid) to authenticated, service_role;
+
+create or replace function public.fn_conv_visible_ctx(
+  p_org uuid, p_assigned uuid, p_dept uuid, p_papel text, p_isolamento boolean, p_modo text, p_uid uuid
+) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when p_papel = 'manager' then
+      not (p_dept is not null
+           and coalesce((select d.unit_id is not null
+                                and not exists (select 1 from public.manager_units mu
+                                                 where mu.organization_id = p_org and mu.unit_id = d.unit_id and mu.user_id = p_uid)
+                           from public.departments d where d.id = p_dept and d.organization_id = p_org), false))
+    when p_papel = 'viewer' then
+      p_dept is null or not p_isolamento
+      or exists (select 1 from public.department_members m
+                  where m.organization_id = p_org and m.department_id = p_dept and m.user_id = p_uid)
+    when p_assigned = p_uid then true
+    when p_dept is not null and p_isolamento
+         and not exists (select 1 from public.department_members m
+                          where m.organization_id = p_org and m.department_id = p_dept and m.user_id = p_uid) then false
+    when p_modo = 'all' then true
+    when p_modo = 'own_and_unassigned' then p_assigned is null
+    else false
+  end;
+$$;
+revoke all on function public.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid) from public, anon;
+grant execute on function public.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid) to authenticated, service_role;
+
+create or replace function public.fn_can_view_contact_ctx(p_org uuid, p_contact uuid, p_ctx jsonb, p_uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when e.papel is null then false
+    when not e.ligado then true
+    when e.papel = 'admin' then true
+    when exists (select 1 from public.crm_leads l
+                  where l.organization_id = p_org and l.contact_id = p_contact
+                    and public.fn_lead_visible_ctx(p_org, l.pipeline_id, l.owner_user_id, e.papel, e.modo, p_uid)) then true
+    when exists (select 1 from public.conversations c
+                  where c.organization_id = p_org and c.contact_id = p_contact
+                    and public.fn_conv_visible_ctx(p_org, c.assigned_to_user_id, c.department_id, e.papel, e.isolamento, e.modo, p_uid)) then true
+    when not exists (select 1 from public.crm_leads l where l.organization_id = p_org and l.contact_id = p_contact)
+     and not exists (select 1 from public.conversations c where c.organization_id = p_org and c.contact_id = p_contact)
+      then e.papel = 'manager'
+           or (select k.created_by_user_id from public.contacts k where k.id = p_contact and k.organization_id = p_org) = p_uid
+    else false
+  end
+  from (select c->>'papel' as papel, coalesce((c->>'ligado')::boolean, false) as ligado,
+               coalesce((c->>'isolamento')::boolean, false) as isolamento, c->>'modo' as modo
+          from (select p_ctx -> p_org::text as c) x) e;
+$$;
+revoke all on function public.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) from public, anon;
+grant execute on function public.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) to authenticated, service_role;
+
+-- A regra, com o contexto e o usuário JÁ lidos. A de 7 argumentos é a que a policy de SELECT usa; a de 5 (abaixo) calcula o contexto e
+-- é a referência que o invariante compara com a policy. Mesmo resultado, e é o invariante que o prova.
+create or replace function public.fn_can_view_task(
+  p_org uuid, p_lead uuid, p_contact uuid, p_assigned_to uuid, p_created_by uuid, p_ctx jsonb, p_uid uuid
+) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when e.papel is null then false
+    when not e.ligado then true
+    when e.papel = 'admin' then true
+    when p_assigned_to = p_uid or p_created_by = p_uid then true
+    -- Negócio: a MESMA regra de `fn_can_view_lead(org, dono, funil)`, em linha.
+    when p_lead is not null then coalesce((
+      select public.fn_lead_visible_ctx(p_org, l.pipeline_id, l.owner_user_id, e.papel, e.modo, p_uid)
+        from public.crm_leads l where l.id = p_lead and l.organization_id = p_org), false)
+    when p_contact is not null then public.fn_can_view_contact_ctx(p_org, p_contact, p_ctx, p_uid)
+    -- sem negócio nem contato: o gerente da UNIDADE de quem criou ou de quem recebeu a tarefa (gerente de outra unidade não vê).
+    -- Quem criou e quem recebeu sem unidade nenhuma: só os dois e o admin (falha para o lado seguro).
+    when e.papel = 'manager' then
+      exists (select 1 from public.department_members dm
+                join public.departments d on d.id = dm.department_id and d.organization_id = p_org
+                join public.manager_units mu on mu.unit_id = d.unit_id and mu.organization_id = p_org and mu.user_id = p_uid
+               where dm.organization_id = p_org and dm.user_id in (p_created_by, p_assigned_to))
+    else false
+  end
+  from (select c->>'papel' as papel, coalesce((c->>'ligado')::boolean, false) as ligado, c->>'modo' as modo
+          from (select p_ctx -> p_org::text as c) x) e;
+$$;
+revoke all on function public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid, jsonb, uuid) from public, anon;
+grant execute on function public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid, jsonb, uuid) to authenticated, service_role;
+
 create or replace function public.fn_can_view_task(
   p_org uuid, p_lead uuid, p_contact uuid, p_assigned_to uuid, p_created_by uuid
 ) returns boolean
 language sql stable security definer set search_path = public as $$
-  select case
-    when public.fn_is_platform_admin() then true
-    else coalesce((
-      select case
-        when eu.papel is null then false
-        when not public.fn_unit_access_on(p_org) then true
-        when eu.papel = 'admin' then true
-        when p_assigned_to = auth.uid() or p_created_by = auth.uid() then true
-        when p_lead is not null then coalesce((
-          select public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)
-            from public.crm_leads l where l.id = p_lead and l.organization_id = p_org), false)
-        when p_contact is not null then public.fn_can_view_contact(p_org, p_contact)
-        -- sem negócio nem contato: o gerente da UNIDADE de quem criou ou de quem recebeu a tarefa (gerente de outra unidade não
-        -- vê). Quem criou e quem recebeu sem unidade nenhuma: só os dois e o admin (falha para o lado seguro).
-        when eu.papel = 'manager' then
-          exists (select 1 from public.department_members dm
-                    join public.departments d on d.id = dm.department_id and d.organization_id = p_org
-                    join public.manager_units mu on mu.unit_id = d.unit_id and mu.organization_id = p_org
-                                                and mu.user_id = auth.uid()
-                   where dm.organization_id = p_org and dm.user_id in (p_created_by, p_assigned_to))
-        else false
-      end
-      from (select public.fn_user_role_in_org(p_org) as papel offset 0) eu
-    ), false)
-  end;
+  select public.fn_is_platform_admin()
+      or public.fn_can_view_task(p_org, p_lead, p_contact, p_assigned_to, p_created_by, public.fn_ctx_alcance(), auth.uid());
 $$;
 revoke all on function public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid) from public, anon;
 grant execute on function public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid) to authenticated, service_role;
@@ -92,6 +198,12 @@ $$;
 revoke all on function public.fn_task_link_visible(uuid, uuid, uuid) from public, anon;
 grant execute on function public.fn_task_link_visible(uuid, uuid, uuid) to authenticated, service_role;
 
+-- Índices dos vínculos da tarefa (a regra lê lead_id e contact_id; o `on delete set null` das chaves estrangeiras varre contact_id,
+-- created_by e assigned_to quando um contato ou usuário é apagado). Parciais: a maioria das linhas não tem o vínculo.
+create index if not exists crm_tasks_contact_idx on public.crm_tasks (contact_id) where contact_id is not null;
+create index if not exists crm_tasks_created_by_idx on public.crm_tasks (created_by) where created_by is not null;
+create index if not exists crm_tasks_assigned_to_idx on public.crm_tasks (assigned_to) where assigned_to is not null;
+
 -- ---- D-1: tarefas ----
 drop policy if exists crm_tasks_select on public.crm_tasks;
 drop policy if exists crm_tasks_write on public.crm_tasks;
@@ -101,9 +213,10 @@ drop policy if exists crm_tasks_delete on public.crm_tasks;
 
 create policy crm_tasks_select on public.crm_tasks
   for select using (
-    public.fn_is_platform_admin()
+    (select public.fn_is_platform_admin())
     or ((organization_id in (select public.fn_user_org_ids()))
-        and public.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by))
+        and public.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by,
+                                    (select public.fn_ctx_alcance()), (select auth.uid())))
   );
 -- O vínculo gravado tem de ser VISÍVEL a quem grava: sem isto o atendente penduraria tarefa em negócio de outra unidade.
 create policy crm_tasks_insert on public.crm_tasks

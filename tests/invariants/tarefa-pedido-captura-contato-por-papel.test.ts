@@ -298,3 +298,94 @@ describe("0273 · D-11 contato só é escrito por quem tem papel (interruptor de
     });
   }
 });
+
+/**
+ * EQUIVALÊNCIA (a otimização de desempenho da lista de tarefas): as regras "com contexto" (`fn_lead_visible_ctx`,
+ * `fn_conv_visible_ctx`, `fn_can_view_contact_ctx`) existem só para não reler papel e interruptor a cada linha. Aqui cada uma é
+ * comparada, linha a linha e usuário a usuário, com a regra de REFERÊNCIA (`fn_can_view_lead`, `fn_can_view_conversation`,
+ * `fn_can_view_contact`), em todas as combinações de modo de visibilidade e isolamento por departamento. Quem mudar a regra de
+ * referência sem mudar a cópia reprova aqui. Namespace `0273bbbb`.
+ */
+describe("0273 · as regras com contexto são IGUAIS às de referência", () => {
+  const E = "0273bbbb-0000-4000-8000-000000000001";
+  const V = (n: number) => `0273bbbb-1111-4000-8000-00000000000${n}`;
+  const EU = { ger_x: V(1), ger_y: V(2), ag_x: V(3), ag_y: V(4), ag_livre: V(5), leitor_x: V(6), leitor_livre: V(7), ger_livre: V(8) };
+  const UX = "0273bbbb-6666-4000-8000-000000000001", UY = "0273bbbb-6666-4000-8000-000000000002";
+  const DX = "0273bbbb-4444-4000-8000-000000000001", DY = "0273bbbb-4444-4000-8000-000000000002", DS = "0273bbbb-4444-4000-8000-000000000003";
+  const PX = "0273bbbb-7777-4000-8000-000000000001", PY = "0273bbbb-7777-4000-8000-000000000002", PS = "0273bbbb-7777-4000-8000-000000000003";
+  const n = (g: number) => `0273bbbb-aaaa-4000-8000-${String(g).padStart(12, "0")}`;
+
+  beforeAll(() => {
+    const papeis: [string, string][] = [[EU.ger_x, "manager"], [EU.ger_y, "manager"], [EU.ag_x, "agent"], [EU.ag_y, "agent"], [EU.ag_livre, "agent"],
+      [EU.leitor_x, "viewer"], [EU.leitor_livre, "viewer"], [EU.ger_livre, "manager"]];
+    sql(`
+      insert into auth.users (id, email) values ${papeis.map(([id], i) => `('${id}', 'eq-${i}@invariant.test')`).join(", ")} on conflict do nothing;
+      insert into public.organizations (id, slug, legal_name, display_name, settings) values ('${E}', 'p1b-eq', 'Eq', 'Eq', '{}'::jsonb) on conflict do nothing;
+      insert into public.user_organizations (user_id, organization_id, role, accepted_at) values ${papeis.map(([id, r]) => `('${id}', '${E}', '${r}', now())`).join(", ")} on conflict do nothing;
+      insert into public.organization_units (id, organization_id, name) values ('${UX}', '${E}', 'X'), ('${UY}', '${E}', 'Y') on conflict do nothing;
+      insert into public.departments (id, organization_id, name, unit_id) values ('${DX}', '${E}', 'DX', '${UX}'), ('${DY}', '${E}', 'DY', '${UY}'), ('${DS}', '${E}', 'DS', null) on conflict do nothing;
+      insert into public.department_members (organization_id, department_id, user_id) values ('${E}', '${DX}', '${EU.ag_x}'), ('${E}', '${DY}', '${EU.ag_y}'), ('${E}', '${DX}', '${EU.leitor_x}') on conflict do nothing;
+      insert into public.crm_pipelines (id, organization_id, name, slug, department_id) values
+        ('${PX}', '${E}', 'FX', 'eq-x', '${DX}'), ('${PY}', '${E}', 'FY', 'eq-y', '${DY}'), ('${PS}', '${E}', 'FS', 'eq-s', null) on conflict do nothing;
+      insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position) values
+        ('${n(901)}', '${E}', '${PX}', 'Novo', 'novo', 1), ('${n(902)}', '${E}', '${PY}', 'Novo', 'novo', 1), ('${n(903)}', '${E}', '${PS}', 'Novo', 'novo', 1) on conflict do nothing;
+      insert into public.user_pipeline_access (organization_id, pipeline_id, user_id) values
+        ('${E}', '${PX}', '${EU.ag_x}'), ('${E}', '${PY}', '${EU.ag_y}'), ('${E}', '${PX}', '${EU.leitor_x}'), ('${E}', '${PS}', '${EU.ag_livre}') on conflict do nothing;
+      insert into public.manager_units (organization_id, unit_id, user_id) values ('${E}', '${UX}', '${EU.ger_x}'), ('${E}', '${UY}', '${EU.ger_y}') on conflict do nothing;
+      -- contatos: 1 só com negócio, 2 só com conversa, 3 com os dois, 4 órfão do atendente X, 5 órfão sem criador, 6 negócio em funil sem departamento
+      insert into public.contacts (id, organization_id, display_name, created_by_user_id) values
+        ('${n(1)}', '${E}', 'c1', null), ('${n(2)}', '${E}', 'c2', null), ('${n(3)}', '${E}', 'c3', null),
+        ('${n(4)}', '${E}', 'c4', '${EU.ag_x}'), ('${n(5)}', '${E}', 'c5', null), ('${n(6)}', '${E}', 'c6', null) on conflict do nothing;
+      insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, contact_id, owner_user_id) values
+        ('${n(101)}', '${E}', '${PX}', '${n(901)}', 'l1', '${n(1)}', null), ('${n(102)}', '${E}', '${PY}', '${n(902)}', 'l1b', '${n(1)}', '${EU.ag_y}'),
+        ('${n(103)}', '${E}', '${PX}', '${n(901)}', 'l3', '${n(3)}', '${EU.ag_x}'), ('${n(104)}', '${E}', '${PS}', '${n(903)}', 'l6', '${n(6)}', null),
+        ('${n(105)}', '${E}', '${PX}', '${n(901)}', 'l7', null, '${EU.ag_livre}') on conflict do nothing;
+      insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted) values ('${n(950)}', '${E}', 'eq-canal', decode('00', 'hex')) on conflict do nothing;
+      insert into public.conversations (id, organization_id, contact_id, channel_session_id, status, department_id, assigned_to_user_id) values
+        ('${n(201)}', '${E}', '${n(2)}', '${n(950)}', 'open', '${DX}', null), ('${n(202)}', '${E}', '${n(2)}', '${n(950)}', 'open', '${DY}', '${EU.ag_y}'),
+        ('${n(203)}', '${E}', '${n(3)}', '${n(950)}', 'open', '${DY}', null), ('${n(204)}', '${E}', '${n(5)}', '${n(950)}', 'open', null, null),
+        ('${n(205)}', '${E}', '${n(5)}', '${n(950)}', 'open', '${DS}', '${EU.ag_x}') on conflict do nothing;
+      insert into public.crm_tasks (id, organization_id, title, lead_id, contact_id, assigned_to, created_by) values
+        ('${n(301)}', '${E}', 't1', '${n(101)}', null, null, '${EU.ger_livre}'), ('${n(302)}', '${E}', 't2', '${n(102)}', null, null, '${EU.ger_livre}'),
+        ('${n(303)}', '${E}', 't3', null, '${n(2)}', null, '${EU.ger_livre}'), ('${n(304)}', '${E}', 't4', null, '${n(4)}', null, '${EU.ger_livre}'),
+        ('${n(305)}', '${E}', 't5', '${n(104)}', null, null, '${EU.ger_livre}'), ('${n(306)}', '${E}', 't6', null, '${n(5)}', null, '${EU.ger_livre}') on conflict do nothing;
+    `);
+  });
+
+  // Como superusuário (sem RLS) mas com a sessão do usuário: as funções `security definer` leem `auth.uid()` da claim.
+  const como = (uid: string, consulta: string): number => {
+    const out = sql(`select set_config('request.jwt.claims', '{"sub":"${uid}"}', false); ${consulta}`);
+    return Number(out.trim().split("\n").pop());
+  };
+  const ctx = (alias: string) => `(select public.fn_ctx_alcance() as m, public.fn_ctx_alcance() -> ${alias}.organization_id::text as c) x`;
+
+  for (const modo of ["all", "own_and_unassigned", "own"]) {
+    // com o interruptor ligado o isolamento por departamento é obrigatório (trigger `fn_guard_isolamento_sob_unidades`)
+    for (const isolamento of [true]) {
+      it(`modo ${modo}, isolamento ${isolamento ? "ligado" : "desligado"}: negócio, conversa, contato e tarefa dão o mesmo que a referência`, () => {
+        sql(`update public.organizations set settings = jsonb_build_object('visibility_mode', '${modo}',
+               'department_isolation', jsonb_build_object('enabled', ${isolamento}), 'unit_access', jsonb_build_object('enabled', true)) where id = '${E}'`);
+        for (const [nome, uid] of Object.entries(EU)) {
+          const dif = (rotulo: string, q: string) => expect(como(uid, q), `${rotulo} · ${nome}`).toBe(0);
+          dif("negócio", `select count(*) from public.crm_leads l, lateral ${ctx("l")} where l.organization_id = '${E}'
+            and public.fn_lead_visible_ctx(l.organization_id, l.pipeline_id, l.owner_user_id, x.c->>'papel', x.c->>'modo', '${uid}')
+                is distinct from public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)`);
+          dif("conversa", `select count(*) from public.conversations c, lateral ${ctx("c")} where c.organization_id = '${E}'
+            and public.fn_conv_visible_ctx(c.organization_id, c.assigned_to_user_id, c.department_id, x.c->>'papel', (x.c->>'isolamento')::boolean, x.c->>'modo', '${uid}')
+                is distinct from public.fn_can_view_conversation(c.organization_id, c.assigned_to_user_id, c.department_id)`);
+          dif("contato", `select count(*) from public.contacts k, lateral ${ctx("k")} where k.organization_id = '${E}'
+            and public.fn_can_view_contact_ctx(k.organization_id, k.id, x.m, '${uid}') is distinct from public.fn_can_view_contact(k.organization_id, k.id)`);
+          // tarefa: a de 7 argumentos (contexto) contra a regra escrita com as funções de referência
+          dif("tarefa", `select count(*) from public.crm_tasks t, lateral ${ctx("t")} where t.organization_id = '${E}'
+            and public.fn_can_view_task(t.organization_id, t.lead_id, t.contact_id, t.assigned_to, t.created_by, x.m, '${uid}')
+                is distinct from (
+                  coalesce(t.assigned_to = '${uid}', false) or coalesce(t.created_by = '${uid}', false)
+                  or case when t.lead_id is not null then coalesce((select public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)
+                                                                      from public.crm_leads l where l.id = t.lead_id), false)
+                          when t.contact_id is not null then public.fn_can_view_contact(t.organization_id, t.contact_id)
+                          else false end)`);
+        }
+      });
+    }
+  }
+});
