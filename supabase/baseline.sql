@@ -26447,46 +26447,16 @@ revoke execute on function public.fn_painel_supervisao(uuid, boolean) from publi
 grant  execute on function public.fn_painel_supervisao(uuid, boolean) to authenticated, service_role;
 
 
--- ---- filhas de contato por alcance + escrita de contato por papel (migration 0273) ----
+-- ---- tarefa, pedido e captura seguem o alcance; contato só é escrito por quem tem papel (migration 0273) ----
 --
--- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon: cria FUNÇÕES e recria políticas. Ver 0273.
--- P1b do piloto (docs/piloto/hierarquia-e-acesso.md: D-1, D-6, D-11). Idempotente.
+-- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon: cria FUNÇÕES. As POLÍTICAS ficam no FIM do arquivo (bloco seguinte ao da
+-- 0262): os blocos de cima recriam `crm_tasks_*`, `orders_tenant_*`, `webhook_lead_captures_manager_read` e as de `contacts`
+-- com a regra antiga. Política depois, função antes. Regra completa na migration 0273 (D-1, D-6 e D-11 do piloto).
 --
--- Três buracos, uma regra: o que é FILHO de contato/negócio herda o alcance do pai; o que é de operação é do admin.
---
---  * D-1  `crm_tasks`: a leitura era "é da organização". Passa a seguir o negócio a que a tarefa está ligada; sem negócio, o
---         contato; sem nenhum dos dois, quem a criou, quem recebeu, o gerente e o admin. Quem criou/recebeu SEMPRE vê a própria.
---         A escrita (`for all`) também passa por aqui — uma policy `for all` vale para SELECT e é somada às demais (OR), então
---         deixá-la como estava reabriria a leitura. E o vínculo gravado tem de ser VISÍVEL a quem grava (senão o atendente
---         penduraria tarefa em negócio alheio).
---  * D-6  `orders`: herda do contato (sem contato: gerente e admin). `webhook_lead_captures`: só o admin com o interruptor ligado
---         (desligado, o gerente continua lendo, como hoje). `lgpd_requests` NÃO entra: já é só do admin.
---  * D-11 `contacts`: criar e editar exigem papel >= agent NO BANCO (a API já barrava o leitor; o banco não).
---
--- Tudo da herança fica atrás de `fn_unit_access_on`: desligado (o padrão) devolve `true` e a tabela se comporta como antes.
--- A escrita de contato por papel vale com o interruptor em qualquer posição.
---
--- Funções: `security definer`, `stable`, search_path blindado (leem `crm_leads`/`contacts` sem depender da RLS de quem chama);
--- `revoke ... from public, anon` + grant (as duas origens de EXECUTE).
-
-create or replace function public.fn_task_link_visible(p_org uuid, p_lead uuid, p_contact uuid) returns boolean
-language sql stable security definer set search_path = public as $$
-  select case
-    when public.fn_is_platform_admin() then true
-    when not public.fn_unit_access_on(p_org) then true
-    when p_lead is not null then exists (
-      select 1 from public.crm_leads l
-       where l.id = p_lead and l.organization_id = p_org
-         and public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id))
-    when p_contact is not null then public.fn_can_view_contact(p_org, p_contact)
-    else true
-  end;
-$$;
-revoke all on function public.fn_task_link_visible(uuid, uuid, uuid) from public, anon;
-grant execute on function public.fn_task_link_visible(uuid, uuid, uuid) to authenticated, service_role;
-
+-- A regra recebe as colunas da PRÓPRIA linha (como `fn_can_view_contact` de 3 argumentos): `stable` não enxerga a linha que o
+-- comando em curso acabou de inserir, e o INSERT … RETURNING precisa passar na policy de SELECT.
 create or replace function public.fn_can_view_task(
-  p_org uuid, p_lead uuid, p_contact uuid, p_created_by uuid, p_assigned_to uuid
+  p_org uuid, p_lead uuid, p_contact uuid, p_assigned_to uuid, p_created_by uuid
 ) returns boolean
 language sql stable security definer set search_path = public as $$
   select case
@@ -26496,9 +26466,20 @@ language sql stable security definer set search_path = public as $$
         when eu.papel is null then false
         when not public.fn_unit_access_on(p_org) then true
         when eu.papel = 'admin' then true
-        when p_created_by = auth.uid() or p_assigned_to = auth.uid() then true
-        when p_lead is not null or p_contact is not null then public.fn_task_link_visible(p_org, p_lead, p_contact)
-        else eu.papel = 'manager'
+        when p_assigned_to = auth.uid() or p_created_by = auth.uid() then true
+        when p_lead is not null then coalesce((
+          select public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)
+            from public.crm_leads l where l.id = p_lead and l.organization_id = p_org), false)
+        when p_contact is not null then public.fn_can_view_contact(p_org, p_contact)
+        -- sem negócio nem contato: o gerente da UNIDADE de quem criou ou de quem recebeu a tarefa (gerente de outra unidade não
+        -- vê). Quem criou e quem recebeu sem unidade nenhuma: só os dois e o admin (falha para o lado seguro).
+        when eu.papel = 'manager' then
+          exists (select 1 from public.department_members dm
+                    join public.departments d on d.id = dm.department_id and d.organization_id = p_org
+                    join public.manager_units mu on mu.unit_id = d.unit_id and mu.organization_id = p_org
+                                                and mu.user_id = auth.uid()
+                   where dm.organization_id = p_org and dm.user_id in (p_created_by, p_assigned_to))
+        else false
       end
       from (select public.fn_user_role_in_org(p_org) as papel offset 0) eu
     ), false)
@@ -26516,7 +26497,9 @@ language sql stable security definer set search_path = public as $$
         when eu.papel is null then false
         when not public.fn_unit_access_on(p_org) then true
         when eu.papel = 'admin' then true
-        when p_contact is null then eu.papel = 'manager'
+        -- pedido SEM contato não tem unidade, funil nem criador (a tabela não guarda nenhum dos três): só o admin, que já passou
+        -- acima. Gerente de qualquer unidade NÃO o vê (falha para o lado seguro); o contato resolvido passa a herdar a regra dele.
+        when p_contact is null then false
         else public.fn_can_view_contact(p_org, p_contact)
       end
       from (select public.fn_user_role_in_org(p_org) as papel offset 0) eu
@@ -26525,6 +26508,21 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.fn_can_view_order(uuid, uuid) from public, anon;
 grant execute on function public.fn_can_view_order(uuid, uuid) to authenticated, service_role;
+
+create or replace function public.fn_task_link_visible(p_org uuid, p_lead uuid, p_contact uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when public.fn_is_platform_admin() then true
+    when not public.fn_unit_access_on(p_org) then true
+    when p_lead is not null then coalesce((
+      select public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)
+        from public.crm_leads l where l.id = p_lead and l.organization_id = p_org), false)
+    when p_contact is not null then public.fn_can_view_contact(p_org, p_contact)
+    else true
+  end;
+$$;
+revoke all on function public.fn_task_link_visible(uuid, uuid, uuid) from public, anon;
+grant execute on function public.fn_task_link_visible(uuid, uuid, uuid) to authenticated, service_role;
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
@@ -27680,79 +27678,97 @@ create policy "crm_pipelines_select" on public.crm_pipelines
     or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_pipeline(organization_id, id, department_id))
   );
 
--- ---- filhas de contato por alcance: as POLÍTICAS (migration 0273) ----
+-- ---- tarefa, pedido e captura seguem o alcance; contato só é escrito por quem tem papel: as POLÍTICAS (migration 0273) ----
 --
--- Ficam no FIM do arquivo, depois do bloco que separa `tenant_isolation_contacts_all` por comando (#140) e das políticas de contato
--- por alcance (0263): quem recria `tenant_isolation_contacts_insert/update` depois destas devolveria a regra sem papel. Funções antes.
--- D-1: tarefas.
+-- No FIM do arquivo, depois de todo bloco que recria estas políticas com a regra antiga. As funções vêm antes da VARREDURA anon.
 drop policy if exists crm_tasks_select on public.crm_tasks;
+drop policy if exists crm_tasks_write on public.crm_tasks;
+drop policy if exists crm_tasks_insert on public.crm_tasks;
+drop policy if exists crm_tasks_update on public.crm_tasks;
+drop policy if exists crm_tasks_delete on public.crm_tasks;
+
 create policy crm_tasks_select on public.crm_tasks
   for select using (
-    (organization_id in (select public.fn_user_org_ids())
-      and public.fn_can_view_task(organization_id, lead_id, contact_id, created_by, assigned_to))
-    or public.fn_is_platform_admin()
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids()))
+        and public.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by))
   );
-
-drop policy if exists crm_tasks_write on public.crm_tasks;
-create policy crm_tasks_write on public.crm_tasks
-  using (
+-- O vínculo gravado tem de ser VISÍVEL a quem grava: sem isto o atendente penduraria tarefa em negócio de outra unidade.
+create policy crm_tasks_insert on public.crm_tasks
+  for insert with check (
     public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids()))
-        and public.fn_role_at_least(organization_id, 'agent')
-        and public.fn_can_view_task(organization_id, lead_id, contact_id, created_by, assigned_to))
-  )
-  with check (
-    public.fn_is_platform_admin()
-    or ((organization_id in (select public.fn_user_org_ids()))
-        and public.fn_role_at_least(organization_id, 'agent')
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
         and public.fn_task_link_visible(organization_id, lead_id, contact_id))
   );
+create policy crm_tasks_update on public.crm_tasks
+  for update using (
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+        and public.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by))
+  ) with check (
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+        and public.fn_task_link_visible(organization_id, lead_id, contact_id))
+  );
+create policy crm_tasks_delete on public.crm_tasks
+  for delete using (
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+        and public.fn_can_view_task(organization_id, lead_id, contact_id, assigned_to, created_by))
+  );
 
--- D-6: pedidos herdam do contato.
-drop policy if exists "orders_tenant_select" on public.orders;
-create policy "orders_tenant_select" on public.orders
+-- ---- D-6: pedidos ----
+drop policy if exists orders_tenant_select on public.orders;
+drop policy if exists orders_tenant_write on public.orders;
+drop policy if exists orders_tenant_insert on public.orders;
+drop policy if exists orders_tenant_update on public.orders;
+drop policy if exists orders_tenant_delete on public.orders;
+
+create policy orders_tenant_select on public.orders
   for select using (
-    (organization_id in (select public.fn_user_org_ids()) and public.fn_can_view_order(organization_id, contact_id))
-    or public.fn_is_platform_admin()
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_order(organization_id, contact_id))
+  );
+create policy orders_tenant_insert on public.orders
+  for insert with check (public.fn_is_platform_admin() or (organization_id in (select public.fn_user_org_ids())));
+create policy orders_tenant_update on public.orders
+  for update using (
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_order(organization_id, contact_id))
+  ) with check (public.fn_is_platform_admin() or (organization_id in (select public.fn_user_org_ids())));
+create policy orders_tenant_delete on public.orders
+  for delete using (
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_can_view_order(organization_id, contact_id))
   );
 
-drop policy if exists "orders_tenant_write" on public.orders;
-create policy "orders_tenant_write" on public.orders
-  using (
-    (organization_id in (select public.fn_user_org_ids()) and public.fn_can_view_order(organization_id, contact_id))
-    or public.fn_is_platform_admin()
-  )
-  with check (
-    (organization_id in (select public.fn_user_org_ids()) and public.fn_can_view_order(organization_id, contact_id))
-    or public.fn_is_platform_admin()
-  );
-
--- D-6: capturas de webhook — só o admin com o interruptor ligado; desligado, o gerente lê como antes.
-drop policy if exists "webhook_lead_captures_manager_read" on public.webhook_lead_captures;
-create policy "webhook_lead_captures_manager_read" on public.webhook_lead_captures
+-- ---- D-6: capturas de webhook ----
+drop policy if exists webhook_lead_captures_manager_read on public.webhook_lead_captures;
+drop policy if exists webhook_lead_captures_read on public.webhook_lead_captures;
+create policy webhook_lead_captures_read on public.webhook_lead_captures
   for select using (
     public.fn_is_platform_admin()
     or ((organization_id in (select public.fn_user_org_ids()))
-        and (public.fn_role_at_least(organization_id, 'admin')
-             or (public.fn_role_at_least(organization_id, 'manager') and not public.fn_unit_access_on(organization_id))))
+        and case when public.fn_unit_access_on(organization_id)
+                 then public.fn_user_role_in_org(organization_id) = 'admin'
+                 else public.fn_role_at_least(organization_id, 'manager') end)
   );
 
--- D-11: contato — criar e editar exigem papel >= agent no banco (apagar já exigia manager).
+-- ---- D-11: contato só é criado e editado por quem tem papel ----
 drop policy if exists "tenant_isolation_contacts_insert" on public.contacts;
 create policy "tenant_isolation_contacts_insert" on public.contacts
   for insert with check (
-    (organization_id in (select public.fn_user_org_ids()) and public.fn_role_at_least(organization_id, 'agent'))
-    or public.fn_is_platform_admin()
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent'))
   );
 
 drop policy if exists "tenant_isolation_contacts_update" on public.contacts;
 create policy "tenant_isolation_contacts_update" on public.contacts
   for update using (
-    (organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'agent')
-      and public.fn_can_view_contact(organization_id, id))
-    or public.fn_is_platform_admin()
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+        and public.fn_can_view_contact(organization_id, id))
   ) with check (
-    (organization_id in (select public.fn_user_org_ids()) and public.fn_role_at_least(organization_id, 'agent'))
-    or public.fn_is_platform_admin()
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent'))
   );
