@@ -122,7 +122,7 @@ O item 5 ficou fora da constante porque está inteiro como feito (#272 e #274).
 **De SEGURANÇA (visibilidade) — bloqueiam ligar:**
 1. Token de API/MCP não conhece funil (Q-9), e a busca de contato por token não aplica a regra (5.3).
 2. Os 61 pontos da varredura de AST de card, funil e etapa (4.3, `06-inventario-4a.md`), classificados um a um; relatórios e conversões com client administrativo.
-3. Tabelas filhas de contato com política só por organização (lgpd_requests, orders, webhook_lead_captures e semelhantes): legíveis por quem não vê o contato.
+3. ~~Tabelas filhas de contato com política só por organização (lgpd_requests, orders, webhook_lead_captures e semelhantes): legíveis por quem não vê o contato.~~ **Feito no P1b do piloto (migration 0273; `filhas-de-contato-por-alcance.test.ts`):** `orders` herda do contato, `crm_tasks` do negócio/contato (ou criador/responsável), `webhook_lead_captures` só do admin com o interruptor ligado, e criar/editar contato exige papel >= atendente. `lgpd_requests` nunca foi vazamento: já é só do admin.
 4. PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.
 5. As correções de RLS pedidas na revisão: ~~gerente cria funil~~ (corrigido no #272: a policy de SELECT lê o departamento da própria linha) e atendente cadastra contato com o interruptor ligado (`insert … returning`, #274), e o gerente editar funis (Q-7): **feito no #272**, com a chave ligada só o `admin` escreve em `crm_pipelines`; o gerente lê (`funil-criar-com-interruptor-ligado.test.ts`).
 
