@@ -8,7 +8,7 @@ import { countAs, sql, writeCountAs } from "./gov-helpers";
  *  - CA-4: vincular o negócio a uma empresa NÃO mexe em `contacts.company_id` da pessoa.
  *  - CA-5: o BANCO recusa empresa e participante de OUTRA organização (FK composta, não só a rota).
  *  - CA-6: quem não vê o negócio (`fn_can_view_lead`) não vê os participantes dele.
- *  - CA-7: `fn_can_view_lead` segue com as mesmas assinaturas (nada nesta migration a reescreve).
+ *  - CA-7: `fn_can_view_lead` segue com a mesma regra (nada nesta migration a reescreve). Desde a 0272 só existe a de 3 argumentos.
  *  - D4: o backfill copia a empresa da pessoa UMA vez e re-aplicar é um no-op.
  *
  * Sabotagem (feita à mão, ver o PR): remover `crm_leads_company_fk` ou `crm_lead_participants_contact_org_fk` reprova o CA-5.
@@ -160,12 +160,11 @@ describe("CA-6 e CA-7 · quem vê o negócio vê os participantes, e só ele", (
     expect(escrever(ADMIN, `delete from public.crm_lead_participants where id = '${PART}'`)).toBe("recusado");
   });
 
-  it("CA-7: fn_can_view_lead segue com as duas assinaturas de antes (2 e 3 argumentos)", () => {
+  it("CA-7: fn_can_view_lead tem uma assinatura só, a de 3 argumentos (a de 2 foi descartada na 0272)", () => {
     const assinaturas = sql(
       `select string_agg(pg_get_function_identity_arguments(oid), ' | ' order by 1) from pg_proc where proname = 'fn_can_view_lead' and pronamespace = 'public'::regnamespace`,
     );
-    expect(assinaturas).toContain("p_org uuid, p_owner_user_id uuid");
-    expect(assinaturas).toContain("p_org uuid, p_owner_user_id uuid, p_pipeline uuid");
+    expect(assinaturas).toBe("p_org uuid, p_owner_user_id uuid, p_pipeline uuid");
   });
 });
 

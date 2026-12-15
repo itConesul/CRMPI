@@ -39,11 +39,6 @@ export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[]
     item: 3,
     descricao: "Tabelas filhas de contato (solicitações de LGPD, pedidos, capturas de webhook e semelhantes) ainda têm política só por organização.",
   },
-  {
-    id: "sobrecarga_antiga_de_fn_can_view_lead",
-    item: 4,
-    descricao: "A sobrecarga antiga de 2 argumentos de fn_can_view_lead ainda existe e deixa um caminho sem funil.",
-  },
 ];
 
 /** Ids das pendências abertas. Recebe a lista por parâmetro para o teste provar os dois lados sem mexer na constante. */
