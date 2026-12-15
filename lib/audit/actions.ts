@@ -44,6 +44,10 @@ export const AUDIT_ACTIONS = [
   "nuvemshop.webhook_received",
   "nuvemshop.webhook_invalid_signature",
   "lead.created",
+  // Negócio como centro (T2b): a empresa e as outras pessoas do negócio. Só ids; nunca CPF, e-mail ou telefone.
+  "lead.company_linked",
+  "lead.participant_added",
+  "lead.participant_removed",
   "lead.updated",
   "lead.deleted",
   "lead.moved",
@@ -213,6 +217,8 @@ export const AUDIT_ACTIONS = [
   "routing.config_changed",
   // PRD-01 (#67): o admin mudou o expediente da organização (`settings.business_hours`).
   "expediente.config_changed",
+  // PRD-06 (#72, T4): o gerente mudou o vocabulário de etiquetas de conversa ou a cor de uma delas.
+  "conversation.tag_vocabulary_changed",
   // Mudar a régua do abandono (spec 16 §5.2) muda como TODO período passa a ser
   // lido — é mutação relevante, não preferência de exibição.
   "metrics.atrito_regua_changed",

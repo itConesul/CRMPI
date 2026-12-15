@@ -53,8 +53,8 @@ fonte só (`lib/onboarding/passos.ts`) — eram três listas que discordavam. Ga
 | J1.19 | O agente entregue consegue mexer no CRM | nasce com as capacidades do pacote "Vender e mover o funil" ligadas e o funil de entrada no escopo — antes vinha com `tool_ids` e `pipeline_ids` vazios, isto é: conversava e não criava lead nem movia card · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`, `tests/unit/capacidades-padrao-do-onboarding.test.ts`) |
 | J1.20 | O escopo de funil chega ao turno REAL (agent-engine) | a ponte que monta as ferramentas do turno passa `pipeline_ids`; sem isso o campo era decorativo e toda escrita de lead era recusada, com a capacidade ligada na tela · **PASS** (`tests/unit/ponte-do-agente-passa-o-escopo.test.ts`) |
 
-| J1.22 | Convidado que **ainda não tem conta** | a tela do convite vê que o e-mail não tem conta confirmada (`fn_conta_existe_por_email`) e abre o cadastro direto — sem a pessoa escolher entre login e cadastro (#52) —, o signup recebe o convite, não pede nome de empresa e trava o e-mail; ao confirmar, a pessoa vai para o aceite em vez de ganhar uma organização própria — antes ela virava **admin de uma empresa fantasma**, com wizard alheio e MFA de administrador · **PASS** (`lib/auth/convite-no-signup.test.ts`, `tests/e2e/invite-lifecycle.spec.ts` casos 10–12; os casos 9 e 10 foram reescritos para o fluxo da #52 e o e2e **não foi executado localmente** — fica por conta do job `e2e`; `tests/unit/convite-fluido.test.ts` cobre a decisão) |
-| J1.23 | Convite expirado ou emitido para outro e-mail, no signup | falha FECHADA: não provisiona organização nenhuma e explica no login. Cair no provisionamento aqui devolveria o defeito de J1.22 para quem demorasse entre criar a conta e confirmar o e-mail · **PASS** (`lib/auth/convite-no-signup.test.ts`) |
+| J1.22 | Convidado que **ainda não tem conta** | `[P0]` define a senha na própria tela do convite; o servidor cria o usuário com o e-mail do token (já confirmado) e entra direto na organização e no papel do convite. **Não existe cadastro público** (`/signup` → login; o provedor recusa signup direto). `tests/e2e/cadastro-so-por-convite.spec.ts` |
+| J1.23 | Convite expirado, adulterado ou conta já existente | falha FECHADA: nada é criado nem alterado. Expirado/adulterado avisa; e-mail com conta vai ao login. `/auth/confirm` sem convite audita `auth.signup_provision_recusado` e explica |
 
 | J1.24 | Ver o funcionário atender antes de terminar | passo novo entre treinar e chamar o time: ensaio com o runtime real (`is_dry_run`), nada enviado pelo WhatsApp. Trata os três estados — sem agente, agente em rascunho, e o caso normal — e o erro aparece aqui, não com o primeiro cliente de verdade · **PASS** (`tests/e2e/vps-fresh-onboarding.spec.ts`, `lib/onboarding/passos.test.ts`) |
 | J1.25 | O passo 1 mostra o que a instalação já trouxe | provedor contratado, WhatsApp pronto, funil criado — cada linha MEDIDA. E o campo de nome vem vazio quando a organização ainda está com o "Minha Empresa" do instalador, em vez de obrigar a pessoa a apagá-lo · **PASS** (`lib/instalacao/ambiente.test.ts`) |
@@ -2167,3 +2167,15 @@ Spec `tests/e2e/encerramento-atendimento.spec.ts`, caso CA-06/CA-15 (PRD-06, #72
 **Achado, não corrigido:** a barra de abas mede 433 px de conteúdo. Em 1280×720 ela tem 247 px, e Finalizadas,
 Arquivadas e Automático não aparecem inteiras; em 390×844 tem 317 px, e ficam de fora Arquivadas e Automático. Não
 há sinal de que existem mais abas.
+
+## Backlog da migração do Pipedrive (fora das Frentes 8 e 9) `[P2]` (2026-12-13)
+
+Pedidos do dono que NÃO entram agora; ficam registrados para não se perderem. Nenhum tem spec nem jornada ainda.
+
+| Item | Observação |
+|---|---|
+| Tipos de atividade configuráveis (os 12 do Pipedrive) | Hoje o tipo da atividade é vocabulário aberto no TypeScript (`crm_lead_activities.type`) |
+| Produtos no negócio, com quantidade, preço e desconto | O catálogo de faturamento do G2 é por empresa, outro desenho |
+| Probabilidade manual do negócio | |
+| "Visível para" por negócio | Esbarra na regra de visibilidade da spec 263; exige desenho próprio |
+| Campos N00 a N34 e Paralegal-* | Irão como `custom_fields` por funil, numa frente própria |

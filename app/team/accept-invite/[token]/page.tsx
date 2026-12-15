@@ -4,8 +4,8 @@
  * Behavior matrix:
  *  - Invalid/expired token         → render error
  *  - Unauthenticated user          → has account: redirect /login?next=...&email=...
- *                                    no account: redirect /signup?invite=...
- *                                    unknown (lookup failed): render both CTAs
+ *                                    no account: set-password form (server creates the user)
+ *                                    unknown (lookup failed): same form + login link
  *  - Authenticated, email mismatch → render mismatch + sign-out CTA
  *  - Authenticated, email match    → form posts to Server Action which inserts
  *                                    membership and redirects to /app/inbox
@@ -19,6 +19,7 @@ import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { AcceptInviteForm } from "./AcceptInviteForm";
+import { NewAccountInviteForm } from "./NewAccountInviteForm";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -76,42 +77,42 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   }
 
   if (!user) {
-    // O convite já diz o e-mail, e o servidor sabe se ele tem conta: quem decide
-    // o caminho é o sistema, não a pessoa. Tem conta → login (volta aqui depois);
-    // não tem → cadastro com o e-mail travado. Só mostra as duas portas se a
-    // consulta não soube responder (issue #52).
+    // O convite já diz o e-mail, e o servidor sabe se ele tem conta: quem decide o caminho é o sistema, não a pessoa
+    // (issue #52). Tem conta → login (volta aqui depois). Não tem → define a senha aqui mesmo; não existe cadastro público.
+    // Sem resposta da consulta, mostra o formulário e o link de login: a action recusa conta que já existe.
     const destino = destinoDoConvite(token, payload.email, await contaExistePorEmail(payload.email));
-    if (destino.tipo !== "escolher") redirect(destino.href);
+    if (destino.tipo === "entrar") redirect(destino.href);
 
     const next = encodeURIComponent(`/team/accept-invite/${token}`);
     return (
       <Shell>
         <h1 className="font-serif text-2xl font-bold">{t("Você foi convidado")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("Para aceitar o convite como")} <strong>{payload.role}</strong>,{" "}
-          {t("faça login com o email")} <strong>{payload.email}</strong>.
+          {t("Para aceitar o convite como")} <strong>{payload.role}</strong>, {t("crie a sua senha.")}
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Link
-            href={`/login?next=${next}`}
-            className="inline-block rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            {t("Fazer login")}
+        <NewAccountInviteForm
+          token={token}
+          email={payload.email}
+          textos={{
+            senha: t("Senha"),
+            confirmar: t("Confirmar senha"),
+            entrar: t("Criar senha e entrar"),
+            entrando: t("Entrando…"),
+            erros: {
+              invalid_or_expired: t("Não foi possível aceitar este convite. Ele pode ter vencido ou seu acesso foi revogado. Peça um novo link ao administrador."),
+              validation_error: t("A senha precisa ter pelo menos 8 caracteres e ser igual nos dois campos."),
+              rate_limited: t("Muitas tentativas. Aguarde alguns minutos."),
+              already_authenticated: t("Saia da conta atual e abra o link do convite de novo."),
+              account_exists: t("Já existe uma conta para este e-mail. Entre, ou use Esqueci minha senha."),
+              internal_error: t("Erro interno. Tente de novo em instantes."),
+            },
+          }}
+        />
+        <p className="mt-4 text-center text-sm">
+          <Link href={`/login?next=${next}`} className="underline underline-offset-4">
+            {t("Já tenho conta")}
           </Link>
-          {/*
-            O caminho que faltava. Quem é convidado e ainda NÃO tem conta só
-            tinha "Fazer login" — então criava conta pelo caminho comum, e o
-            provisionamento, sem achar vínculo, abria uma empresa e o tornava
-            admin dela. O token viaja no link para que a conta nova já nasça
-            amarrada a este convite.
-          */}
-          <Link
-            href={`/signup?invite=${encodeURIComponent(token)}`}
-            className="text-sm underline underline-offset-4"
-          >
-            {t("Ainda não tenho conta")}
-          </Link>
-        </div>
+        </p>
       </Shell>
     );
   }

@@ -11,6 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
+import type { AuditAction } from "@/lib/audit/actions";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { resolveOwnerPatch, type OwnerPatch, type OwnerPatchInput } from "@/lib/leads/owner-patch";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
@@ -18,6 +19,8 @@ import { listaLegivel } from "@/lib/leads/activity-vocabulary";
 import { camposAlterados } from "@/lib/leads/campos-alterados";
 import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 import type { CreateLeadInput, UpdateLeadInput } from "@/lib/schemas";
+import { criarNegocioComposto, type ResultadoDoNegocio } from "@/lib/leads/criar-negocio";
+import type { Role } from "@/lib/auth/types";
 import { ehCorrecaoDeMovimentoDaIa } from "@/lib/leads/correcao-humana";
 
 type SB = SupabaseClient;
@@ -243,6 +246,8 @@ export async function createLeadHandler(
     /** Interno (webhook inbound) — idempotência via uniq_crm_leads_org_source_external. */
     external_id?: string;
   },
+  /** Só o cadastro COMPOSTO (pessoa/empresa/participantes) usa: o papel da sessão. */
+  opts?: { papel?: Role },
 ): Promise<Record<string, unknown>> {
   // Validate stage belongs to pipeline within active org.
   const { data: stage, error: stageErr } = await supabase
@@ -294,7 +299,53 @@ export async function createLeadHandler(
     ({ owner_user_id: null, owner_agent_id: null, owner_kind: null } satisfies OwnerPatch);
 
   const serviceOrigin = ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, input.contact_id ?? null);
-  const { data: lead, error: insErr } = await supabase
+  const composto =
+    input.person !== undefined || input.company !== undefined || (input.participants?.length ?? 0) > 0;
+  let resultadoComposto: ResultadoDoNegocio | null = null;
+
+  const { data: lead, error: insErr } = composto
+    ? await (async () => {
+        if (ctx.actor.type !== "user" || !opts?.papel) {
+          throw new ApiError(422, "validation_error", undefined, ctx.requestId, traduzir("Pessoa, empresa e participantes só pela sessão de um usuário.", ctx.idioma ?? "pt-BR"));
+        }
+        resultadoComposto = await criarNegocioComposto({
+          supabase,
+          admin: createAdminClient(),
+          ctx: {
+            organizationId: ctx.organization_id,
+            actorUserId: ctx.actor.id,
+            papel: opts.papel,
+            requestId: ctx.requestId,
+            idioma: ctx.idioma,
+          },
+          negocio: {
+            pipeline_id: input.pipeline_id,
+            stage_id: input.stage_id,
+            title: input.title,
+            description: input.description ?? null,
+            value_cents: input.value_cents ?? null,
+            currency: input.currency ?? "BRL",
+            ...ownerPatch,
+            assigned_at: ownerPatch.owner_kind === null ? null : new Date().toISOString(),
+            expected_close_date: input.expected_close_date ?? null,
+            tags: input.tags ?? [],
+            source: input.source,
+            source_metadata: input.source_metadata ?? {},
+            external_id: input.external_id ?? null,
+            custom_fields: input.custom_fields ?? {},
+            position_in_stage: nextPos,
+          },
+          // `contact_id` do topo é a forma antiga de dizer "a pessoa deste negócio": junto de `company`/`participants` ele
+          // ENTRA como `person` (o schema só o proíbe COM `person`). Sem isto o negócio nasceria sem a pessoa, em silêncio.
+          entrada: {
+            person: input.person ?? (input.contact_id ? { contact_id: input.contact_id } : undefined),
+            company: input.company,
+            participants: input.participants,
+          },
+        });
+        return supabase.from("crm_leads").select(LEAD_COLS).eq("id", resultadoComposto.lead_id).single();
+      })()
+    : await supabase
     .from("crm_leads")
     .insert({
       organization_id: ctx.organization_id,
@@ -331,6 +382,8 @@ export async function createLeadHandler(
     );
   }
 
+  const compostoFeito = resultadoComposto as ResultadoDoNegocio | null;
+
   const a = actorAuditPayload(ctx.actor);
   await createAdminClient()
     .rpc("emit_event", {
@@ -365,7 +418,55 @@ export async function createLeadHandler(
     },
   });
 
+  if (compostoFeito) await registrarEfeitosDoComposto(ctx, a, (lead as { id: string }).id, compostoFeito);
+
   return lead as Record<string, unknown>;
+}
+
+/**
+ * Audit e evento do que o cadastro composto criou e vinculou (CA-11). Só ids e booleanos: CPF, e-mail, telefone e nome
+ * da pessoa nunca entram em `api_audit_log` nem em `event_log` (LGPD).
+ */
+async function registrarEfeitosDoComposto(
+  ctx: HandlerCtx,
+  a: ReturnType<typeof actorAuditPayload>,
+  leadId: string,
+  r: ResultadoDoNegocio,
+): Promise<void> {
+  const emitir = (tipo: string, entidade: string, id: string, payload: Record<string, unknown>) =>
+    createAdminClient()
+      .rpc("emit_event", {
+        p_event_type: tipo,
+        p_entity_kind: entidade,
+        p_entity_id: id,
+        p_payload: payload,
+        p_metadata: { request_id: ctx.requestId, ...a.metadataActor },
+        p_organization_id: ctx.organization_id,
+      })
+      .then(({ error }) => {
+        if (error) console.error(`[${tipo}] emit_event failed`, error.message);
+      });
+  const auditar = (action: AuditAction, resourceType: string, recursoId: string, metadata: Record<string, unknown>) =>
+    audit({
+      action,
+      actorUserId: a.actorUserId,
+      organizationId: ctx.organization_id,
+      resourceType,
+      resourceId: recursoId,
+      requestId: ctx.requestId,
+      metadata: { ...a.metadataActor, lead_id: leadId, ...metadata },
+    });
+
+  if (r.contact_created && r.contact_id) await auditar("contact.created", "contact", r.contact_id, { via: "lead_create" });
+  if (r.company_created && r.company_id) await auditar("company.created", "crm_company", r.company_id, { via: "lead_create" });
+  if (r.company_id) {
+    await auditar("lead.company_linked", "crm_lead", leadId, { company_id: r.company_id });
+    await emitir("lead.company_linked", "crm_lead", leadId, { company_id: r.company_id });
+  }
+  for (const participanteId of r.participant_ids) {
+    await auditar("lead.participant_added", "crm_lead", leadId, { participant_id: participanteId });
+    await emitir("lead.participant_added", "crm_lead", leadId, { participant_id: participanteId });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -411,6 +512,20 @@ export async function updateLeadHandler(
   if (input.title !== undefined) patch.title = input.title;
   if (input.description !== undefined) patch.description = input.description;
   if (input.contact_id !== undefined) patch.contact_id = input.contact_id;
+  if (input.company_id !== undefined) {
+    // A empresa tem de estar no ALCANCE de quem edita (pelo MCP o client é service-role: o filtro de organização é explícito).
+    if (input.company_id !== null) {
+      const { data: empresa, error: empresaErr } = await supabase
+        .from("crm_companies")
+        .select("id")
+        .eq("organization_id", ctx.organization_id)
+        .eq("id", input.company_id)
+        .maybeSingle();
+      if (empresaErr) throw new ApiError(500, "internal_error", undefined, ctx.requestId, traduzir("Erro interno. Tente de novo em instantes.", ctx.idioma ?? "pt-BR"));
+      if (!empresa) throw new ApiError(404, "not_found", undefined, ctx.requestId, traduzir("Empresa não encontrada.", ctx.idioma ?? "pt-BR"));
+    }
+    patch.company_id = input.company_id;
+  }
   if (input.value_cents !== undefined) patch.value_cents = input.value_cents;
   if (input.currency !== undefined) patch.currency = input.currency;
   // Dono do negócio (0070): regra em lib/leads/owner-patch.ts, compartilhada
@@ -558,6 +673,33 @@ export async function updateLeadHandler(
     requestId: ctx.requestId,
     metadata: { ...a.metadataActor, fields },
   });
+
+  // Trocar ou tirar a empresa do negócio é uma mutação própria (CA-11): 1 audit e 1 evento, só com ids.
+  const empresaAntes = (existing as { company_id?: string | null }).company_id ?? null;
+  const empresaDepois = (updated as { company_id?: string | null }).company_id ?? null;
+  if (input.company_id !== undefined && empresaAntes !== empresaDepois) {
+    await audit({
+      action: "lead.company_linked",
+      actorUserId: a.actorUserId,
+      organizationId: existing.organization_id,
+      resourceType: "crm_lead",
+      resourceId: leadId,
+      requestId: ctx.requestId,
+      metadata: { ...a.metadataActor, company_id: empresaDepois, previous_company_id: empresaAntes },
+    });
+    await createAdminClient()
+      .rpc("emit_event", {
+        p_event_type: "lead.company_linked",
+        p_entity_kind: "crm_lead",
+        p_entity_id: leadId,
+        p_payload: { company_id: empresaDepois, previous_company_id: empresaAntes },
+        p_metadata: { request_id: ctx.requestId, ...a.metadataActor },
+        p_organization_id: existing.organization_id,
+      })
+      .then(({ error }) => {
+        if (error) console.error("[lead.company_linked] emit_event failed", error.message);
+      });
+  }
 
   return updated as Record<string, unknown>;
 }

@@ -130,3 +130,19 @@ stack em operação, não o WAHA isolado — e a folga existe justamente porque 
 parcela por sessão não é conhecida com precisão.
 
 Ao terminar, feche o ciclo — merge na `main` e volte a VPS pra imagem oficial.
+
+## Cadastro só por convite (obrigatório conferir)
+
+Não existe cadastro público: contas nascem por convite do admin, e a primeira
+pelo `bootstrap-owner`. O provedor de auth precisa recusar cadastro direto:
+`GOTRUE_DISABLE_SIGNUP=true` no GoTrue próprio (obrigatório), ou *Allow new
+users to sign up* desligado no Supabase Cloud (`bash setup-kit/marca-emails.sh`
+com `SUPABASE_ACCESS_TOKEN` faz e confere).
+
+O app não consegue ligar isso sozinho, então confira depois de instalar ou
+migrar. Com a URL e a anon key do `.env`, a resposta tem de ser recusa
+(`signup_disabled`), nunca um usuário:
+
+```bash
+curl -s "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/signup"   -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY" -H "Content-Type: application/json"   -d '{"email":"teste-cadastro@exemplo.invalid","password":"nao-deve-criar-123456"}'
+```

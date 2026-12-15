@@ -108,6 +108,23 @@ Três lacunas e um ajuste menor no **contrato**, achados na revisão da spec. S�
 | **Q11** (**confirmado em 2026-12-09**) | O `id` de serviço é único em **todo** o catálogo da organização, ou só dentro da empresa? | Em todo o catálogo | G2 |
 | **Q12** (**decidido em 2026-12-09: G1b**) | O G1 (#291), já aprovado, absorve o catálogo aninhado e a falta nova num **commit adicional** (nova aprovação) ou num **PR "G1b"** depois do merge? | G1b, para não invalidar a aprovação | G1 |
 
+## Pagador = vínculo do negócio (decisão do dono, 2026-12-13)
+
+**Decisão:** o pagador começa como a **empresa** (`crm_leads.company_id`) ou, sem empresa, a **pessoa** (`crm_leads.contact_id`) do negócio, ambos da
+Frente 8. Pode ser trocado, e **não existe um segundo vínculo paralelo**.
+
+| O que muda | Onde |
+|---|---|
+| `resolverPagador` lê `crm_leads.company_id`, não `contacts.company_id` | `02` §2.4 |
+| Trocar o pagador grava no vínculo do negócio, sem coluna nem tabela de pagador | `02` §2.4 |
+| O selo (`fn_ganho_estado_hash`) cobre o `company_id` do negócio | `02` §2.4 |
+| O P4 (N empresas por contato) deixa de ser pendência: o pagador não passa por `contacts.company_id` | `02` §1, item 8 |
+
+**Interpretação minha, a confirmar:** "pode ser trocado" = trocar **o vínculo do negócio** (a empresa ou a pessoa dele), de modo que a mudança
+também aparece na tela do negócio. Se a intenção era poder trocar o pagador **sem** mexer no negócio, isso exigiria o segundo vínculo que a
+decisão proíbe; não adotei.
+**Dependência:** o G3 só começa depois da T1 da Frente 8 estar na `develop`. Esta rodada é só documentação.
+
 ## NÃO VERIFICADO
 NV-1 se `required` é cobrado fora da tela · NV-2 **resolvido** (`crm_companies` está no `baseline.sql`) · NV-3 **resolvido** (ninguém lê `settings.billing`; a chave vai para `settings.faturamento`) · NV-4 se automação e webhook de entrada hoje
 engolem a recusa · NV-5 busca de CEP existente no repo · NV-6 **resolvido** (empresa: `fn_role_at_least(...,'agent')` da `crm_companies_update`; contato: `fn_can_view_contact` da `tenant_isolation_contacts_update`, papel mínimo da rota) · NV-7 se algum gatilho de automação "entrou na etapa X" dispararia na etapa aberta intermediária da criação de negócio já ganho · NV-8 `set_config` local de `auth.uid()` dentro da função `definer`: roda só **depois** da conferência de identidade, sempre `is_local = true`, e a atribuição da mudança ao `p_actor` pelos gatilhos é o **comportamento desejado** (auditoria); falta só a prova (invariante do G5, `03-testes.md`); alternativa descartada: reescrever os predicados com o ator por parâmetro, que duplica a regra de acesso · o que o #265 (gatilhos de ganho/perda) já faz no ganho

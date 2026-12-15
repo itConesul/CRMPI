@@ -4,7 +4,7 @@
  *
  * O convite não tem linha em tabela nenhuma — é um token HMAC auto-contido. E o
  * aceite exige sessão. Então quem é convidado e ainda não tem conta precisa
- * criar uma, e nesse instante `ensureTenantForUser` não encontra vínculo algum
+ * criar uma, e nesse instante não há vínculo algum
  * e faz o que faria com qualquer visitante novo: cria uma organização e o torna
  * ADMIN dela. A pessoa termina com uma empresa fantasma, um wizard de
  * onboarding que não é dela e o gate de MFA de administrador — e só depois, se
