@@ -1,4 +1,4 @@
--- 0273 — P1b do piloto: tarefa, pedido e captura de webhook seguem o alcance; contato só é escrito por quem tem papel
+-- 0274 — P1b do piloto: tarefa, pedido e captura de webhook seguem o alcance; contato só é escrito por quem tem papel
 -- (docs/piloto/hierarquia-e-acesso.md, divergências D-1, D-6 e D-11; decisão do dono em 2026-12-14: "sair já correto").
 --
 --  * D-1  `crm_tasks`: a tarefa segue o NEGÓCIO a que está ligada (`fn_can_view_lead`); a ligada só a CONTATO segue o contato

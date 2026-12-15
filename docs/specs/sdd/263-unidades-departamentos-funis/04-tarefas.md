@@ -122,7 +122,7 @@ O item 5 ficou fora da constante porque está inteiro como feito (#272 e #274).
 **De SEGURANÇA (visibilidade) — bloqueiam ligar:**
 1. Token de API/MCP não conhece funil (Q-9), e a busca de contato por token não aplica a regra (5.3).
 2. Os 61 pontos da varredura de AST de card, funil e etapa (4.3, `06-inventario-4a.md`), classificados um a um; relatórios e conversões com client administrativo.
-3. Tabelas filhas de contato com política só por organização, além de `orders` e `webhook_lead_captures` (feitos no P1b, migration 0273; `lgpd_requests` já é só do admin e saiu da pendência): legíveis por quem não vê o contato.
+3. Tabelas filhas de contato com política só por organização, além de `orders` e `webhook_lead_captures` (feitos no P1b, migration 0274; `lgpd_requests` já é só do admin e saiu da pendência): legíveis por quem não vê o contato.
 4. PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.
 5. As correções de RLS pedidas na revisão: ~~gerente cria funil~~ (corrigido no #272: a policy de SELECT lê o departamento da própria linha) e atendente cadastra contato com o interruptor ligado (`insert … returning`, #274), e o gerente editar funis (Q-7): **feito no #272**, com a chave ligada só o `admin` escreve em `crm_pipelines`; o gerente lê (`funil-criar-com-interruptor-ligado.test.ts`).
 9. Contato do participante do negócio (D-3 do piloto): a regra do contato olha o negócio principal e a conversa, não os participantes; quem vê o negócio vê "Fulano (indicador)" na lista e leva 404 ao abrir o contato. Não vaza dado (some em vez de aparecer), mas o piloto "sai já correto": uma linha a mais em `fn_can_view_contact`.

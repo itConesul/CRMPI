@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { countAs, sql, writeCountAs } from "./gov-helpers";
 
 /**
- * P1b DO PILOTO (migration 0273): tarefa, pedido e captura de webhook seguem o alcance; contato só é escrito por quem tem papel
+ * P1b DO PILOTO (migration 0274): tarefa, pedido e captura de webhook seguem o alcance; contato só é escrito por quem tem papel
  * (docs/piloto/hierarquia-e-acesso.md, D-1, D-6 e D-11).
  *
  * Fixture: duas unidades (A e B), um gerente por unidade, um atendente por unidade, um leitor com acesso ao funil de A.
@@ -94,7 +94,7 @@ beforeAll(() => {
   `);
 });
 
-describe("0273 · DESLIGADO = como hoje", () => {
+describe("0274 · DESLIGADO = como hoje", () => {
   it("todo membro vê toda tarefa e todo pedido; o gerente lê as capturas, o atendente não", () => {
     for (const quem of [ADMIN, GER_A, GER_B, AG_A, AG_B, LEITOR]) {
       expect(tarefas(quem), `tarefas de ${quem}`).toBe(9);
@@ -105,7 +105,7 @@ describe("0273 · DESLIGADO = como hoje", () => {
   });
 });
 
-describe("0273 · D-1 tarefas, LIGADO", () => {
+describe("0274 · D-1 tarefas, LIGADO", () => {
   beforeAll(() => ligar(true));
 
   it("o admin vê todas", () => expect(tarefas(ADMIN)).toBe(9));
@@ -193,7 +193,7 @@ describe("0273 · D-1 tarefas, LIGADO", () => {
   });
 });
 
-describe("0273 · D-6 pedidos e capturas, LIGADO", () => {
+describe("0274 · D-6 pedidos e capturas, LIGADO", () => {
   beforeAll(() => ligar(true));
 
   it("o pedido herda o contato: quem vê o contato A vê o pedido de A, não o de B", () => {
@@ -233,7 +233,7 @@ describe("0273 · D-6 pedidos e capturas, LIGADO", () => {
   });
 });
 
-describe("0273 · D-11 contato só é escrito por quem tem papel (interruptor desligado E ligado)", () => {
+describe("0274 · D-11 contato só é escrito por quem tem papel (interruptor desligado E ligado)", () => {
   for (const ligado of [false, true]) {
     describe(ligado ? "LIGADO" : "DESLIGADO", () => {
       beforeAll(() => ligar(ligado));
@@ -306,7 +306,7 @@ describe("0273 · D-11 contato só é escrito por quem tem papel (interruptor de
  * `fn_can_view_contact`), em todas as combinações de modo de visibilidade e isolamento por departamento. Quem mudar a regra de
  * referência sem mudar a cópia reprova aqui. Namespace `0273bbbb`.
  */
-describe("0273 · as regras com contexto são IGUAIS às de referência", () => {
+describe("0274 · as regras com contexto são IGUAIS às de referência", () => {
   const E = "0273bbbb-0000-4000-8000-000000000001";
   const V = (n: number) => `0273bbbb-1111-4000-8000-00000000000${n}`;
   const EU = { ger_x: V(1), ger_y: V(2), ag_x: V(3), ag_y: V(4), ag_livre: V(5), leitor_x: V(6), leitor_livre: V(7), ger_livre: V(8) };

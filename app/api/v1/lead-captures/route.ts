@@ -3,7 +3,7 @@
  *
  * Auth: sessão por cookie, papel `manager`+ (a mesma exigência da tela de
  * Webhooks). A RLS de `webhook_lead_captures` exige `manager`, e `admin` quando o
- * acesso por unidade está ligado (migration 0273): ligado, o gerente passa aqui
+ * acesso por unidade está ligado (migration 0274): ligado, o gerente passa aqui
  * e recebe a lista VAZIA — a RLS decide, a rota não repete a regra. A porta HTTP
  * e a porta do PostgREST concordam — o arquivo forense
  * (`webhook_events_log`) é o contra-exemplo: a rota pede manager e a policy é
