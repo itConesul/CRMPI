@@ -77,10 +77,10 @@ Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "O
 | N3 | **Atividades, vínculos e notas do negócio** | herdam do negócio | herdam | herdam | herdam | ✅ (leitura). Escrita: ❓ | M-08 |
 | N4 | **Participantes do negócio** (pessoas ligadas ao negócio) | herdam do negócio | herdam | herdam | herdam | ⚠️ D-3: o contato do participante **não** vira visível por ser participante | M-09 |
 | N5 | **Contato** — ver | todos | os que têm negócio num funil que ela vê, **ou** conversa que ela vê; mais os **sem negócio nem conversa** (órfãos) | os que têm negócio num funil que ela vê (e o modo deixa), **ou** conversa que ela vê; órfão só se **ela mesma cadastrou** | idem atendente (sem o órfão: leitor não cadastra) | ⚠️ D-4 (conversa sem departamento) | M-10 · `contato-por-alcance` |
-| N6 | **Contato** — criar | sim | sim | sim (precisa cadastrar cliente novo) | ⚠️ D-11: a API recusa, o banco não | ⚠️ D-11 | M-11 · `contato-criar-com-interruptor-ligado` |
-| N7 | **Contato** — editar / apagar | edita e apaga | edita e apaga os que vê | edita os que vê; **não apaga** | ⚠️ D-11: a API recusa, o banco não | ⚠️ D-11 | M-12 |
+| N6 | **Contato** — criar | sim | sim | sim (precisa cadastrar cliente novo) | **não** (API e banco recusam: P1b, migration 0274) | ✅ | M-11 · `contato-criar-com-interruptor-ligado`, `tarefa-pedido-captura-contato-por-papel` |
+| N7 | **Contato** — editar / apagar | edita e apaga | edita e apaga os que vê | edita os que vê; **não apaga** | **não** (API e banco recusam: P1b, migration 0274) | ✅ | M-12 |
 | N8 | **CPF/CNPJ de contato fora do alcance** | acha tudo | só responde "cliente já existe" (409 `contact_exists_out_of_scope`, sem nome, sem id) | idem | idem | ✅ na API de sessão. **MCP: pendente** (P1c) | M-13 · `contatos-cpf-fora-do-alcance` |
-| N9 | **Empresa do contato**, **pedidos**, **capturas de webhook** | ❓ | ⚠️ D-6: pedidos e capturas aparecem para a organização inteira | ⚠️ D-6 (pedidos) | ⚠️ D-6 (pedidos) | ⚠️ D-6 | M-14 |
+| N9 | **Empresa do contato**, **pedidos**, **capturas de webhook** | ❓ | **pedidos:** os dos contatos que vê (os **sem contato**: só o admin). **Capturas de webhook: só o admin** | **pedidos:** os dos contatos que vê | idem atendente | ✅ pedidos e capturas (P1b, 0274). Empresa do contato: ❓ | M-14 · `tarefa-pedido-captura-contato-por-papel` |
 
 ### 2.3 Conversas, tarefas, notificações, relatórios
 
@@ -88,7 +88,7 @@ Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "O
 |---|---|---|---|---|---|---|---|
 | C1 | **Conversa e mensagens** — ver | todas | as dos departamentos das unidades dela, mais as de departamento **sem unidade** e as **sem departamento** | só as dos departamentos de que é **membro**, e dentro delas o que o modo deixa ver (as dela / sem responsável). Conversa **sem departamento** segue só o modo (⚠️ D-4) | as dos departamentos de que é membro (sem modo); sem departamento: todas | ⚠️ D-4 → **decidido**: a conversa segue o número → funil de entrada; vê quem tem acesso a esse funil (ver 7.0). **Muda o código** | M-15 · `visibilidade-por-unidade` |
 | C2 | **Notas internas da conversa** | herdam da conversa | herdam | herdam | herdam | ✅ | M-16 · `notas-internas-visibilidade-e-realtime` |
-| C3 | **Tarefa** (`crm_tasks`) | todas | ⚠️ D-1: **todas da organização** | ⚠️ D-1: todas da organização | ⚠️ D-1: lê todas | ⚠️ D-1 | M-17 |
+| C3 | **Tarefa** (`crm_tasks`) | todas | as do negócio ou contato que ela alcança; as **sem negócio nem contato** de quem criou ou recebeu na **unidade dela** (gerente de outra unidade não vê) | as do negócio ou contato que vê, mais as que **criou** ou **recebeu** | as do negócio ou contato que vê | ✅ (P1b, 0274) | M-17 · `tarefa-pedido-captura-contato-por-papel` |
 | C4 | **Compromisso da agenda** | todos | todos | os da conversa que ela vê; sem conversa: ❓ | idem | ❓ | M-18 |
 | C5 | **Notificação / Central de avisos** | tudo | avisos de conversa que ela vê; **todo** aviso do tipo "operação" (roteamento, envio travado, acesso removido…), ⚠️ D-7: de **qualquer unidade** | avisos de conversa que ela vê; avisos sem conversa de tipos "geral" são da organização inteira (⚠️ D-7) | idem | ⚠️ D-7 → **decidido**: segue o acesso ao funil/departamento/unidade de origem (7.0) | M-19 · `acesso-removido-avisa-gerente` |
 | C6 | **Métricas por atendente / atrito** | todas | só o que a sessão dela enxerga | só o que ela enxerga | idem | ✅ (as funções rodam com a permissão de quem chama) | M-20 |
@@ -158,9 +158,9 @@ pedir os dois.
 **O que é:** `organizations.settings.unit_access.enabled`. Fábrica: **desligado**.
 
 **Hoje não dá para ligar.** O `PATCH /api/v1/settings/unit-access` responde `409 unit_access_blocked_by_pending_security`
-enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens (três hoje: token de API/MCP sem funil; os 61
-pontos da varredura; tabelas filhas de contato com política só por organização. A sobrecarga antiga de `fn_can_view_lead` já foi
-descartada, P1a, migration 0272).
+enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens (quatro hoje: token de API/MCP sem funil; os 61
+pontos da varredura; as tabelas filhas de contato que ainda têm política só por organização (pedidos, capturas e tarefas já foram, P1b,
+migration 0274); o contato do participante do negócio, D-3. A sobrecarga antiga de `fn_can_view_lead` já foi descartada, P1a, migration 0272).
 O P1 existe para esvaziá-la. As divergências D-1, D-2, D-6 e D-7 abaixo são **novas** e precisam entrar nessa lista (ou ser
 escondidas), senão a lista esvazia e o sistema liga com vazamento.
 
@@ -209,6 +209,9 @@ Conferi: **não segue**. A policy de leitura é só "é da organização". Com o
 tarefas (títulos, prazos, o que está escrito) de negócios da Montanes.
 → *Recomendo:* tarefa herda do negócio a que está ligada; tarefa só de contato herda do contato; tarefa sem vínculo é de quem a
 criou, de quem recebeu e do gerente/admin. Entra no P1 e na lista de pendências.
+→ **Feito no P1b (migration 0274).** A tarefa **sem negócio nem contato** é de quem a criou, de quem a recebeu e do **gerente da
+unidade de quem criou ou de quem recebeu** (`fn_can_view_task`): gerente de outra unidade não a vê, e criador/responsável sem
+unidade nenhuma só a veem eles e o admin. Criador e responsável veem a própria tarefa mesmo com o negócio fora do alcance.
 
 **D-2 · Relatório de atividades (`fn_activity_report`) filtra só por organização.** A função roda com permissão elevada e,
 pelo que li, não consulta funil nem unidade; qualquer papel (até o leitor) alcança a atividade de todos os negócios.
@@ -218,6 +221,8 @@ pelo que li, não consulta funil nem unidade; qualquer papel (até o leitor) alc
 **D-3 · Participante do negócio não torna o contato visível.** A regra de contato olha o negócio principal e a conversa, não
 os participantes. O atendente vê "Fulano (indicador)" na lista do negócio e leva 404 ao abrir.
 → *Recomendo:* o contato de um participante é visível a quem vê o negócio. É uma linha a mais na regra do contato (P1).
+→ **Pendente, registrado** como item 9 da lista de pendências (`contato_do_participante_do_negocio`, em
+`lib/visibilidade/pendencias-ativacao.ts`): não vaza dado (o contato some em vez de aparecer), mas bloqueia ligar até a linha entrar.
 
 **D-4 · Conversa sem departamento atravessa unidades.** Número sem departamento gera conversa sem departamento; a regra manda
 mostrá-la a todo gerente e, pelo modo, a todo atendente e leitor, e ela ainda libera o contato. A spec chamou isso de
@@ -234,6 +239,8 @@ não-admin com o interruptor ligado, em vez de esperar.
 webhook: qualquer gerente lê (de todas as unidades). `lgpd_requests` é só do admin, então **não** é vazamento (o inventário
 a listava como pendência).
 → *Recomendo:* pedidos herdam do contato; capturas de webhook só para o admin no piloto. Tirar `lgpd_requests` da pendência 3.
+→ **Feito no P1b (migration 0274)** para pedidos (herdam o contato; sem contato: só o admin, porque a tabela não guarda unidade, funil nem criador para saber de que unidade é o gerente) e capturas (só admin, com o
+interruptor ligado). `lgpd_requests` saiu da pendência 3. O que resta nela: as demais tabelas filhas de contato.
 
 **D-7 · Central de avisos: o gerente vê os avisos de operação de todas as unidades.** Para os tipos "operação"
 (roteamento sem responsável, envio travado, acesso removido…), a regra é "gerente ou mais", **sem unidade**. Os outros
@@ -257,6 +264,8 @@ spec descreve (Q-5: "segue o acesso por funil"), mas é mais amplo que o atenden
 quem barra o leitor é a rota da API. Um leitor com a chave de sessão falando direto com o banco criaria e editaria contatos
 que enxerga. Vale para qualquer interruptor, mas com o piloto o leitor passa a existir de verdade.
 → *Recomendo:* policy de escrita de contato exige papel `agent` ou mais (uma migration pequena, no P1b).
+→ **Feito no P1b (migration 0274), com o interruptor ligado ou desligado.** Quem escreve contato sem sessão de papel (ingestão do
+WhatsApp, captura de webhook, agente de IA, importações) usa `service_role`/`pg` direto ou rota com `requireRole("agent")`: ver o PR.
 
 **Fora de questão (✅):** só o admin edita funil e acesso (Q-7); cadeia de passagem A→B→C permitida; atendente cadastra
 contato com o interruptor ligado; CPF fora do alcance responde só "já existe" na API de sessão.
