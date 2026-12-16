@@ -580,12 +580,19 @@ describe("presença e recuperação transacionais", () => {
       await c.query("select set_config('request.jwt.claims',$1,true)", [
         JSON.stringify({ sub: GOV_AGENT_A, role: "authenticated" }),
       ]);
-      await expect(
-        c.query(
+      // Antes da 0279 a linha era visível e o gatilho de geração recusava com 42501; agora a sessão não tem policy
+      // de DELETE, a linha nem é alcançada e nada é apagado. O que importa é o mesmo: a sessão não apaga evento.
+      const apagou = await c
+        .query(
           "delete from followup_enrollment_events where enrollment_id=$1 and idempotency_key='t:2'",
           [enr],
-        ),
-      ).rejects.toMatchObject({ code: "42501" });
+        )
+        .then((r) => r.rowCount)
+        .catch((e: { code?: string }) => {
+          expect(e.code).toBe("42501");
+          return 0;
+        });
+      expect(apagou).toBe(0);
     } finally {
       await c.query("rollback");
       c.release();
