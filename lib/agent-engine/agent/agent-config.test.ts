@@ -8,7 +8,6 @@ const baseRow = {
   provider: 'anthropic', model: 'claude-sonnet-4-6', credential_id: null,
   max_steps: 8, history_message_window: 30, history_token_window: 8000,
   handoff_keywords: null, handoff_tool_enabled: true, tool_ids: null,
-  version_created_by: null, agent_created_by: null,
   active_kb_version_id: 'kb-1',
   config: { rag_top_k: 7, rag_similarity_threshold: 0.8 },
 };

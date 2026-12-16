@@ -107,7 +107,7 @@ export default async function AtendimentoSettingsPage() {
   }
 
   // Tokens que o isolamento restringe (T6b). Só o admin os lê (RLS) e só ele vê o interruptor. Os efêmeros do agente
-  // (`dsk_run_`) ficam de fora: duram minutos e não são integração de ninguém.
+  // (`kind = 'runtime'`) ficam de fora: duram minutos e não são integração de ninguém.
   let tokensRestritos: number | null = null;
   if (activeOrg.role === "admin") {
     const { count, error } = await supabase
@@ -116,7 +116,7 @@ export default async function AtendimentoSettingsPage() {
       .eq("organization_id", activeOrg.orgId)
       .eq("department_scope", "departments")
       .is("revoked_at", null)
-      .not("prefix", "like", "dsk_run_%")
+      .eq("kind", "user")
       .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
     if (!error && count !== null) tokensRestritos = count;
   }
