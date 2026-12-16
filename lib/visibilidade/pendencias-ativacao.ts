@@ -32,7 +32,12 @@ export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[]
   {
     id: "tabelas_filhas_de_contato",
     item: 3,
-    descricao: "Tabelas filhas de contato (solicitações de LGPD, pedidos, capturas de webhook e semelhantes) ainda têm política só por organização.",
+    descricao: "Tabelas filhas de contato além de pedidos e capturas de webhook (feitos no P1b; solicitações de LGPD já são só do administrador) ainda têm política só por organização.",
+  },
+  {
+    id: "contato_do_participante_do_negocio",
+    item: 9,
+    descricao: "O contato de um participante do negócio ainda não fica visível a quem vê o negócio (D-3): a lista mostra o participante e abrir o contato dá 404.",
   },
 ];
 
