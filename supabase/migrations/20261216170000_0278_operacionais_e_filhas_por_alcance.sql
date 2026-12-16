@@ -1,4 +1,4 @@
--- 0277 — P1d-1 do piloto: as tabelas operacionais e as filhas do atendimento deixam de ser abertas a qualquer membro
+-- 0278 — P1d-1 do piloto: as tabelas operacionais e as filhas do atendimento deixam de ser abertas a qualquer membro
 -- (docs/piloto/p1d-lista.md; decisões do dono em 2026-12-16).
 --
 -- O QUE MEDIU: policy só-de-organização E privilégio concedido a `authenticated` (as duas condições; uma sem a outra não

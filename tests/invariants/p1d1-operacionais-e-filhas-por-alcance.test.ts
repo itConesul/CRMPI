@@ -16,7 +16,7 @@ function writeCountAs(userId: string, dml: string): number {
 }
 
 /**
- * P1d-1 DO PILOTO (migration 0277): as tabelas operacionais e as filhas do atendimento que estavam abertas a qualquer membro
+ * P1d-1 DO PILOTO (migration 0278): as tabelas operacionais e as filhas do atendimento que estavam abertas a qualquer membro
  * (docs/piloto/p1d-lista.md; decisões do dono de 2026-12-16).
  *
  *  OPERACIONAIS
@@ -114,7 +114,7 @@ beforeAll(() => {
   `);
 });
 
-describe("0277 · DESLIGADO = como hoje (menos o que nunca foi da sessão)", () => {
+describe("0278 · DESLIGADO = como hoje (menos o que nunca foi da sessão)", () => {
   beforeAll(() => ligar(false));
 
   it("filhas do atendimento: todo membro lê tudo, como antes", () => {
@@ -149,7 +149,7 @@ describe("0277 · DESLIGADO = como hoje (menos o que nunca foi da sessão)", () 
   });
 });
 
-describe("0277 · LIGADO: filhas do atendimento seguem o contato e o negócio", () => {
+describe("0278 · LIGADO: filhas do atendimento seguem o contato e o negócio", () => {
   beforeAll(() => ligar(true));
 
   it("score e estado de risco seguem o NEGÓCIO", () => {
@@ -170,7 +170,7 @@ describe("0277 · LIGADO: filhas do atendimento seguem o contato e o negócio", 
   });
 });
 
-describe("0277 · LIGADO: operacionais", () => {
+describe("0278 · LIGADO: operacionais", () => {
   beforeAll(() => ligar(true));
 
   it("llm_calls: SÓ o admin lê (o gerente não)", () => {
@@ -245,7 +245,7 @@ describe("0277 · LIGADO: operacionais", () => {
   });
 });
 
-describe("0277 · LIGADO: quem escreve atividade e vínculo do negócio", () => {
+describe("0278 · LIGADO: quem escreve atividade e vínculo do negócio", () => {
   beforeAll(() => ligar(true));
 
   const atividade = (lead: string, tag: string) =>

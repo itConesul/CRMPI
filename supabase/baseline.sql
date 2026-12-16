@@ -26865,8 +26865,8 @@ revoke execute on function public.fn_criar_api_token(uuid, uuid, text, text, byt
 grant execute on function public.fn_criar_api_token(uuid, uuid, text, text, bytea, jsonb, timestamptz, text, uuid[])
   to service_role;
 
--- ---- operacionais e filhas do atendimento por alcance: as FUNÇÕES (migration 0277) ----
--- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon (cria função). P1d-1 do piloto; o racional está em supabase/migrations/20261216170000_0277_*.sql.
+-- ---- operacionais e filhas do atendimento por alcance: as FUNÇÕES (migration 0278) ----
+-- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon (cria função). P1d-1 do piloto; o racional está em supabase/migrations/20261216170000_0278_*.sql.
 -- As POLÍTICAS vêm no FIM do arquivo, depois de todo bloco que recria estas políticas com a regra antiga.
 -- O papel do usuário na organização, dentro do contexto lido uma vez por comando (`public.fn_ctx_alcance`).
 -- Leitura operacional: desligado, todo membro (como hoje); ligado, SÓ o `admin` (decisão do dono, 2026-12-16: `llm_calls` guarda trecho
@@ -28172,7 +28172,7 @@ drop function if exists public.fn_conv_visible_ctx(uuid, uuid, uuid, text, boole
 drop function if exists public.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid);
 drop function if exists public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid, jsonb, uuid);
 
--- ---- operacionais e filhas do atendimento por alcance: as POLÍTICAS (migration 0277) ----
+-- ---- operacionais e filhas do atendimento por alcance: as POLÍTICAS (migration 0278) ----
 -- No FIM do arquivo: as funções vêm antes da VARREDURA anon.
 -- send_ledger: só o servidor.
 drop policy if exists tenant_isolation_send_ledger_all on public.send_ledger;
