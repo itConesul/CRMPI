@@ -193,7 +193,7 @@ const DIVIDA_RBAC_CONHECIDA = new Set([
   "org_memory_pointers", "org_memory_versions", "organizations", "outbound_copies",
   "pacing_ledger", "playbook_pointers", "playbook_versions", "promise_table_pointers",
   "promise_table_versions", "reentry_knob_pointers", "reentry_knob_versions",
-  "reentry_template_pointers", "reentry_template_versions", "send_ledger",
+  "reentry_template_pointers", "reentry_template_versions",
   "skill_activations", "skill_pointers", "skill_versions", "storage_redaction_queue",
   "user_recovery_codes",
 ]);

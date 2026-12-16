@@ -59,3 +59,10 @@ Todas decididas pelo dono do produto em 2026-12-14 ([comentário na #72](https:/
 - [x] **Aprovação de schema (Q-7), Opção A, pelo dono do produto** (Sciuba, 2026-12-14): https://github.com/itConesul/CRMPI/issues/72#issuecomment-7704442558. A regra da #72 está cumprida. O aceite anterior do autor (cMoreiraSul), registrado em https://github.com/itConesul/CRMPI/issues/72#issuecomment-7702953744, valia só como proposta e foi substituído por esta
 - [x] **Q-1 a Q-6 e Q-8 decididas** pelo dono, no mesmo comentário: a proposta da spec foi aceita em todas
 - [x] **Aprovada por:** Sciuba (dono do produto), em 2026-12-14 — implementação liberada, começando pela T0 (a decisão e a aprovação do PR #325 estão no comentário acima e na revisão do #325)
+
+## Decisões do dono de 2026-12-16 (decisões transversais)
+| Data | Decisão | Fonte |
+|---|---|---|
+| 2026-12-16 | RF-05: o TME conta no expediente (o da organização, até existir o do departamento), com o tempo corrido ao lado (CA-16) | DECISÃO DO DONO · 2026-12-16 · #72 (DT-03) |
+| 2026-12-16 | RF-09: o alcance do gerente é a sua **unidade** (CA-17) | DECISÃO DO DONO · 2026-12-16 · #72 (DT-04) |
+| 2026-12-16 | RNF-05: meta de 30 000 conversas com p95 < 3 s. O limite provisório de 2026-12-15 (5 000 com o interruptor ligado, 12 000 desligado) **continua valendo** até a segunda frente da #332; a spec só é concluída ao atingir a meta (CA-18) | DECISÃO DO DONO · 2026-12-16 · #72 (EP-02) |

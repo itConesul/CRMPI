@@ -50,3 +50,22 @@ do gerente por unidade.
 | CA-13 | RF-10 | unitário | O gate `navegacao-completude` passa com a tela declarada no catálogo. |
 | CA-14 | RNF-04 | integração + E2E | Organização sem conversa: todos os números em 0, TME "—", tabela com a explicação "ninguém atendendo ainda" quando não há operador. |
 | CA-15 | RF-07 | unitário | Clicar em "Na fila" abre `/app/inbox?filter=unassigned`; "Em atendimento", `?filter=attending`; "Finalizados", `?filter=closed`. |
+
+## Alinhamento com as decisões transversais (2026-12-16)
+Fonte: [`docs/produto/decisoes-transversais.md`](../../../produto/decisoes-transversais.md). Prevalece sobre o texto acima onde divergir.
+
+**Decisões aplicáveis:** EP-02 (volume), DT-03 (relógio), DT-04 (alcance), DT-06 e RP-03 (tela).
+
+| ID | Ajuste | DT |
+|---|---|---|
+| RF-05 (emenda) | O TME conta **só dentro do expediente**: o da organização, até existir o do departamento. O painel mostra também o TME em **tempo corrido**, ao lado | DT-03 |
+| RF-09 (emenda) | O alcance segue a matriz do piloto, sem regra nova: o **gerente vê a sua unidade** (não "um setor"), o admin vê tudo. A visão do atendente sobre os próprios atendimentos é de relatório, não deste painel (continua manager+) | DT-04 |
+| RNF-05 (novo) | **Volume:** meta de 30 000 conversas com p95 < 3 s, medido como gerente com o interruptor de unidades ligado. Até a segunda frente da #332 terminar, vale o **limite provisório** aprovado na #72 em 2026-12-15: até 5 000 conversas com o interruptor ligado e até 12 000 com ele desligado, com erro explicado acima disso, nunca número parcial | EP-02 |
+
+**Critérios de aceite acrescentados:**
+
+| ID | Cobre | Nível | Dado / Quando / Então |
+|---|---|---|---|
+| CA-16 | RF-05 | integração | Dado o expediente 08–18, uma sessão aberta às 17:50 e a primeira resposta humana às 08:10 do dia seguinte, então o TME no expediente é de 20 min e o TME corrido é de 14 h 20 min. |
+| CA-17 | RF-09 | invariante | Um gerente da unidade Cone Sul não tem no painel nada da Montanes; um gerente das duas unidades tem as duas. |
+| CA-18 | RNF-05 | medição | Com 30 000 conversas, como gerente e com o interruptor ligado, o p95 da leitura do painel fica abaixo de 3 s. Enquanto isso não for verdade, a tela recusa com erro explicado acima do limite provisório. |
