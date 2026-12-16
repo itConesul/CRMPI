@@ -17,3 +17,11 @@
 
 ## Aprovação
 - [ ] **Aprovada por:** ______ em ______ — implementação liberada
+
+## Decisões do dono de 2026-12-16 (decisões transversais)
+| Data | Pergunta / mudança | Decisão | Quem |
+|---|---|---|---|
+| 2026-12-16 | Q-3 | Vale o departamento da conversa (DT-01) | DECISÃO DO DONO · 2026-12-16 · #68 |
+| 2026-12-16 | D2 (ninguém disponível) | Fila do departamento + aviso ao **gerente da unidade** (DT-05). Confirma D2 e acrescenta o destinatário; o texto e o destino do aviso ficam pendentes (RF-03, emenda) | DECISÃO DO DONO · 2026-12-16 · #68 |
+| 2026-12-16 | Casos negativos | Entram CA-11 a CA-14 (offline no meio, capacidade cheia, fora do expediente, aviso ao gerente) | DECISÃO DO DONO · 2026-12-16 · #68 |
+| 2026-12-16 | Expediente | O da organização, até existir o do departamento (nota da DT-03) | DECISÃO DO DONO · 2026-12-16 · DT-03 |
