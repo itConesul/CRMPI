@@ -1,8 +1,40 @@
-# P1d — lista ANTES de corrigir (2026-12-16)
+# P1d — lista (corrigida em 2026-12-16)
+
+## ⚠️ CORREÇÃO DA PRIMEIRA VERSÃO DESTA LISTA
+
+A primeira versão contou **policies**, e isso superestimou o problema por dois motivos que a medição não considerava. Quem leu
+"184 pares em 61 tabelas" leu um número errado; o certo está abaixo.
+
+1. **Policies `conversa_visivel_*` são RESTRITIVAS** (`AS RESTRICTIVE`). Elas se somam por E à policy de organização, e não por OU.
+   As "7 em que a policy de organização anula a de visibilidade" (`lead_notes`, `lead_state`, `lead_checkpoints`,
+   `crm_lead_reactivations`, `contact_field_proposals`, `followup_enrollments`, `agent_cases`), mais `demandas`, `calendar_appointments`
+   (leitura) e `ai_agent_runs`, **não vazam por esse caminho**: a restritiva vale. Ficaram de fora do P1d-1 por isso.
+2. **Policy sem `GRANT` não expõe nada.** O acesso efetivo é *privilégio de tabela E policy*. `job_queue`, `lead_state_transitions`,
+   `ai_invocations` e `ai_router_decisions` não têm nenhum `GRANT` a `authenticated` (e a maioria das tabelas de configuração só tem
+   `SELECT`), então a policy de organização delas não é alcançável pela sessão. Só 22 tabelas têm escrita aberta de fato a quem tem a
+   sessão, e várias dessas são falso positivo do classificador (`organizations`, `incidents`: só admin de plataforma).
+
+O que o P1d-1 fecha (migration 0277, `tests/invariants/p1d1-operacionais-e-filhas-por-alcance.test.ts`), todos com vazamento
+provado antes da correção: `send_ledger`, `llm_calls`, `ai_agent_runs`, `before_send_traces`, `cron_jobs`, `crm_lead_scores`,
+`crm_lead_risk_states`, `crm_lead_activities` (INSERT: leitor escrevia), `crm_lead_links` (INSERT/UPDATE/DELETE).
+
+Descoberta lateral: o gatilho `fn_validate_activity_lead_org` já recusava (`lead_not_found`) atividade de negócio que a pessoa não
+enxerga, porque lê `crm_leads` pela RLS. A policy nova faz o mesmo na borda e acrescenta o piso de papel (`agent`).
+
+Pendente para o P1d-2 (escrita aberta com GRANT, medida acima): `agent_case_events` (INSERT), `orders` (INSERT), `api_audit_log`
+(INSERT por membro) e as tabelas de configuração com escrita pela sessão (`channel_session_warmup`, `followup_*`, `knowledge_searches`,
+`meta_templates`, `nuvemshop_products`, `org_memory_*`, `skill_activations`, `storage_redaction_queue`, `idempotency_keys`), cada uma
+com o caminho de código de quem escreve. E o piso de papel `agent` na escrita das tabelas já restringidas por visibilidade: a verificar
+com teste antes de afirmar (a hipótese: o leitor que vê a conversa escreveria nelas direto no banco; a rota recusa, o banco talvez não).
+
+---
+
 
 Gerada do `supabase/baseline.sql` aplicado num Postgres efêmero (`pg_policies`), mais a varredura de AST. **Nada foi corrigido.** O classificador é **grosseiro**: chama de "só organização" a policy cujo texto não consulta papel, visibilidade, vínculo nem o próprio usuário. Cada linha é candidata e vira caso de teste ANTES de virar correção. Policy permissiva é OR: vale a mais aberta de cada comando, e uma `FOR ALL` só de organização anula a policy de visibilidade que existir ao lado.
 
 Vínculo: **L**=lead_id, **C**=contact_id, **V**=conversation_id, **P**=pipeline_id.
+
+> **As seções (a) a (e) abaixo são a primeira versão, preservadas como registro. Os números e a lista de "anuladas" delas estão superados pela correção acima.**
 
 ## (a) Tabelas operacionais — só admin com o interruptor ligado
 

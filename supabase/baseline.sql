@@ -26865,6 +26865,53 @@ revoke execute on function public.fn_criar_api_token(uuid, uuid, text, text, byt
 grant execute on function public.fn_criar_api_token(uuid, uuid, text, text, bytea, jsonb, timestamptz, text, uuid[])
   to service_role;
 
+-- ---- operacionais e filhas do atendimento por alcance: as FUNÇÕES (migration 0277) ----
+-- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon (cria função). P1d-1 do piloto; o racional está em supabase/migrations/20261216170000_0277_*.sql.
+-- As POLÍTICAS vêm no FIM do arquivo, depois de todo bloco que recria estas políticas com a regra antiga.
+-- O papel do usuário na organização, dentro do contexto lido uma vez por comando (`public.fn_ctx_alcance`).
+-- Leitura operacional: desligado, todo membro; ligado, `manager` e `admin`.
+create or replace function private_acesso.fn_leitura_operacional_ctx(p_org uuid, p_ctx jsonb) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(
+    case when e.papel is null then false
+         when not e.ligado then true
+         else e.papel in ('manager', 'admin') end, false)
+    from (select p_ctx -> p_org::text ->> 'papel' as papel,
+                 coalesce((p_ctx -> p_org::text ->> 'ligado')::boolean, false) as ligado) e;
+$$;
+revoke all on function private_acesso.fn_leitura_operacional_ctx(uuid, jsonb) from public, anon;
+grant execute on function private_acesso.fn_leitura_operacional_ctx(uuid, jsonb) to authenticated, service_role;
+
+-- Filha de NEGÓCIO: desligado, todo membro (como hoje); ligado, quem vê o negócio. `p_lead` nulo ou de outra organização: não.
+create or replace function private_acesso.fn_lead_id_ctx(p_org uuid, p_lead uuid, p_ctx jsonb, p_uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(
+    case when e.papel is null then false
+         when not e.ligado then true
+         else exists (select 1 from public.crm_leads l
+                       where l.id = p_lead and l.organization_id = p_org
+                         and private_acesso.fn_lead_visible_ctx(p_org, l.pipeline_id, l.owner_user_id, e.papel, e.ligado, e.modo, p_uid)) end, false)
+    from (select p_ctx -> p_org::text ->> 'papel' as papel,
+                 coalesce((p_ctx -> p_org::text ->> 'ligado')::boolean, false) as ligado,
+                 p_ctx -> p_org::text ->> 'modo' as modo) e;
+$$;
+revoke all on function private_acesso.fn_lead_id_ctx(uuid, uuid, jsonb, uuid) from public, anon;
+grant execute on function private_acesso.fn_lead_id_ctx(uuid, uuid, jsonb, uuid) to authenticated, service_role;
+
+-- Filha de CONTATO: desligado, todo membro; ligado, quem vê o contato. Linha SEM contato: só o admin, ligado.
+create or replace function private_acesso.fn_contato_ou_admin_ctx(p_org uuid, p_contact uuid, p_ctx jsonb, p_uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(
+    case when e.papel is null then false
+         when not e.ligado then true
+         when p_contact is null then e.papel = 'admin'
+         else private_acesso.fn_can_view_contact_ctx(p_org, p_contact, p_ctx, p_uid) end, false)
+    from (select p_ctx -> p_org::text ->> 'papel' as papel,
+                 coalesce((p_ctx -> p_org::text ->> 'ligado')::boolean, false) as ligado) e;
+$$;
+revoke all on function private_acesso.fn_contato_ou_admin_ctx(uuid, uuid, jsonb, uuid) from public, anon;
+grant execute on function private_acesso.fn_contato_ou_admin_ctx(uuid, uuid, jsonb, uuid) to authenticated, service_role;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
@@ -28123,3 +28170,97 @@ drop function if exists public.fn_lead_visible_ctx(uuid, uuid, uuid, text, text,
 drop function if exists public.fn_conv_visible_ctx(uuid, uuid, uuid, text, boolean, text, uuid);
 drop function if exists public.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid);
 drop function if exists public.fn_can_view_task(uuid, uuid, uuid, uuid, uuid, jsonb, uuid);
+
+-- ---- operacionais e filhas do atendimento por alcance: as POLÍTICAS (migration 0277) ----
+-- No FIM do arquivo: as funções vêm antes da VARREDURA anon.
+-- send_ledger: só o servidor.
+drop policy if exists tenant_isolation_send_ledger_all on public.send_ledger;
+
+-- llm_calls
+drop policy if exists tenant_isolation_llm_calls_all on public.llm_calls;
+drop policy if exists llm_calls_select on public.llm_calls;
+create policy llm_calls_select on public.llm_calls for select to authenticated using (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids()))
+      and private_acesso.fn_leitura_operacional_ctx(organization_id, (select public.fn_ctx_alcance())))
+);
+
+-- ai_agent_runs: a leitura por conversa (restritiva, `conversa_visivel_ai_agent_runs_*`) continua valendo por cima.
+drop policy if exists tenant_isolation_ai_agent_runs_all on public.ai_agent_runs;
+drop policy if exists ai_agent_runs_select on public.ai_agent_runs;
+create policy ai_agent_runs_select on public.ai_agent_runs for select to authenticated using (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids()))
+      and private_acesso.fn_leitura_operacional_ctx(organization_id, (select public.fn_ctx_alcance())))
+);
+
+-- before_send_traces: herda o contato.
+drop policy if exists tenant_isolation_before_send_traces_all on public.before_send_traces;
+drop policy if exists before_send_traces_select on public.before_send_traces;
+create policy before_send_traces_select on public.before_send_traces for select to authenticated using (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids()))
+      and private_acesso.fn_contato_ou_admin_ctx(organization_id, contact_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+);
+
+-- cron_jobs: herda o contato na leitura; o INSERT é do `agent` para contato que vê (a restritiva `cron_jobs_insert_agent` segue
+-- exigindo `kind = 'at'` e `job_kind = 'followup_turn'`).
+drop policy if exists tenant_isolation_cron_jobs_all on public.cron_jobs;
+drop policy if exists cron_jobs_select on public.cron_jobs;
+drop policy if exists cron_jobs_insert on public.cron_jobs;
+create policy cron_jobs_select on public.cron_jobs for select to authenticated using (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids()))
+      and private_acesso.fn_contato_ou_admin_ctx(organization_id, contact_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+);
+create policy cron_jobs_insert on public.cron_jobs for insert to authenticated with check (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+      and private_acesso.fn_contato_ou_admin_ctx(organization_id, contact_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+);
+
+-- crm_lead_scores e crm_lead_risk_states: seguem o negócio; a escrita é do servidor.
+drop policy if exists tenant_isolation_crm_lead_scores_all on public.crm_lead_scores;
+drop policy if exists crm_lead_scores_select on public.crm_lead_scores;
+create policy crm_lead_scores_select on public.crm_lead_scores for select to authenticated using (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids()))
+      and private_acesso.fn_lead_id_ctx(organization_id, lead_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+);
+drop policy if exists tenant_isolation_crm_lead_risk_states_all on public.crm_lead_risk_states;
+drop policy if exists crm_lead_risk_states_select on public.crm_lead_risk_states;
+create policy crm_lead_risk_states_select on public.crm_lead_risk_states for select to authenticated using (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids()))
+      and private_acesso.fn_lead_id_ctx(organization_id, lead_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+);
+
+-- crm_lead_activities (INSERT) e crm_lead_links (INSERT/UPDATE/DELETE): `agent` ou mais, e o negócio visível (ligado).
+drop policy if exists crm_lead_activities_insert on public.crm_lead_activities;
+create policy crm_lead_activities_insert on public.crm_lead_activities for insert with check (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+      and private_acesso.fn_lead_id_ctx(organization_id, lead_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+);
+drop policy if exists crm_lead_links_insert on public.crm_lead_links;
+drop policy if exists crm_lead_links_update on public.crm_lead_links;
+drop policy if exists crm_lead_links_delete on public.crm_lead_links;
+create policy crm_lead_links_insert on public.crm_lead_links for insert with check (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+      and private_acesso.fn_lead_id_ctx(organization_id, lead_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+);
+create policy crm_lead_links_update on public.crm_lead_links for update using (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+      and private_acesso.fn_lead_id_ctx(organization_id, lead_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+) with check (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+      and private_acesso.fn_lead_id_ctx(organization_id, lead_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+);
+create policy crm_lead_links_delete on public.crm_lead_links for delete using (
+  (select public.fn_is_platform_admin())
+  or ((organization_id in (select public.fn_user_org_ids())) and public.fn_role_at_least(organization_id, 'agent')
+      and private_acesso.fn_lead_id_ctx(organization_id, lead_id, (select public.fn_ctx_alcance()), (select auth.uid())))
+);
