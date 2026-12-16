@@ -8553,6 +8553,10 @@ export type Database = {
           pipeline_id: string
         }[]
       }
+      fn_contadores_por_comando: {
+        Args: { p_comandos_fila: string[]; p_org: string }
+        Returns: Json
+      }
       fn_painel_supervisao: {
         Args: { p_fila_inclui_automatico?: boolean; p_org: string }
         Returns: Json
