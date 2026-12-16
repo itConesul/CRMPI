@@ -41,6 +41,20 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "eu" } }, error: null }) },
     from: () => consultaDeContagem(),
+    // O RPC roda no banco; aqui só se prova a FIAÇÃO da rota (organização e conjunto da Fila
+    // repassados, resposta lida). A conta em si é provada em tests/invariants/contadores-por-comando.test.ts.
+    rpc: async (_nome: string, args: { p_org: string; p_comandos_fila: string[] }) => {
+      const doOrg = banco.conversas.filter((l) => l.organization_id === args.p_org);
+      const conta = (f: (l: Record<string, unknown>) => boolean) => doOrg.filter(f).length;
+      return {
+        data: {
+          fila: conta((l) => args.p_comandos_fila.includes(String(l.comando_da_conversa))),
+          automatico: conta((l) => l.comando_da_conversa === "automatico"),
+          attending: conta((l) => l.comando_da_conversa === "humano" && !["closed", "archived"].includes(String(l.status))),
+        },
+        error: null,
+      };
+    },
   }),
 }));
 vi.mock("@/lib/auth/server", () => ({

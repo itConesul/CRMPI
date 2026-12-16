@@ -1,6 +1,6 @@
 -- PILOTO · P1c — o token de API deixa de ter dono-que-é-pessoa no runtime, e a criação fica fechada.
--- Decisão do dono (2026-12-15): só o administrador cria token, logo todo token de pessoa age como o admin que o criou, com o
--- alcance dele (coerente com a matriz de `docs/piloto/hierarquia-e-acesso.md`). O "caminho completo" (actor_user_id + pool sob
+-- Decisão do dono (2026-12-15): só o administrador cria token, logo os dados que o token lê são os da organização inteira (client de
+-- serviço, sem regra de funil/unidade/contato: o alcance de um admin, coerente com a matriz de `docs/piloto/hierarquia-e-acesso.md`). O "caminho completo" (actor_user_id + pool sob
 -- RLS + teto de papel) é trabalho pós-piloto, descrito no mesmo doc.
 --
 --  1. `api_tokens.kind` (`user` | `runtime`). O token efêmero do agente nativo é `runtime`, sem `created_by` (dono estável:

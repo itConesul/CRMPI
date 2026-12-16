@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * O caminho que cria o token do runtime nativo continua funcionando depois do P1c (migration 0275): a linha vai DIRETO para
+ * O caminho que cria o token do runtime nativo continua funcionando depois do P1c (migration 0276): a linha vai DIRETO para
  * `api_tokens` (nunca por `fn_criar_api_token`, que é a porta do token de PESSOA e só aceita a lista fechada de
  * `lib/mcp/escopos.ts`), como `kind = 'runtime'`, sem dono, e com os escopos que o agente usa, `role:ai_operator` inclusive.
  * O invariante `tests/invariants/token-so-admin-cria.test.ts` insere esta mesma forma de linha no banco real.

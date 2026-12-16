@@ -5,7 +5,7 @@ import { ESCOPOS_DE_TOKEN_DE_PESSOA } from "../../lib/mcp/escopos";
 import { sql } from "./gov-helpers";
 
 /**
- * P1c DO PILOTO · O TOKEN DE API AGE COMO O ADMIN QUE O CRIOU, E SÓ ADMIN CRIA (migration 0275).
+ * P1c DO PILOTO · O TOKEN DE API AGE COMO O ADMIN QUE O CRIOU, E SÓ ADMIN CRIA (migration 0276).
  *
  * Decisão do dono (2026-12-15), caminho curto: como só o administrador cria token, todo token de pessoa tem o alcance do admin
  * (a organização inteira), que é o que a matriz de `docs/piloto/hierarquia-e-acesso.md` diz na linha C9. Isso só é verdade
@@ -64,7 +64,7 @@ beforeAll(() => {
   `);
 });
 
-describe("0275 · só o administrador cria token", () => {
+describe("0276 · só o administrador cria token", () => {
   it("o admin da organização cria", () => {
     expect(falhaCom(criar(ADMIN, '["mcp:read"]')), MENSAGEM).toBe("");
   });
@@ -87,7 +87,7 @@ describe("0275 · só o administrador cria token", () => {
   });
 });
 
-describe("0275 · escopos de lista fechada", () => {
+describe("0276 · escopos de lista fechada", () => {
   it("todo escopo de `lib/mcp/escopos.ts` a função aceita (a lista é a mesma nos dois lados)", () => {
     for (const escopo of ESCOPOS_DE_TOKEN_DE_PESSOA) {
       expect(falhaCom(criar(ADMIN, JSON.stringify([escopo]))), escopo).toBe("");
@@ -108,7 +108,7 @@ describe("0275 · escopos de lista fechada", () => {
   });
 });
 
-describe("0275 · kind: o token do runtime não é de pessoa", () => {
+describe("0276 · kind: o token do runtime não é de pessoa", () => {
   it("o runtime nasce sem dono; o token de pessoa sem dono é recusado; kind fora do vocabulário também", () => {
     const base = (kind: string, dono: string): string =>
       `set role service_role; insert into public.api_tokens (organization_id, created_by, name, prefix, token_hash, kind)
