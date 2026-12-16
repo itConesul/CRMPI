@@ -79,7 +79,7 @@ Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "O
 | N5 | **Contato** — ver | todos | os que têm negócio num funil que ela vê, **ou** conversa que ela vê; mais os **sem negócio nem conversa** (órfãos) | os que têm negócio num funil que ela vê (e o modo deixa), **ou** conversa que ela vê; órfão só se **ela mesma cadastrou** | idem atendente (sem o órfão: leitor não cadastra) | ⚠️ D-4 (conversa sem departamento) | M-10 · `contato-por-alcance` |
 | N6 | **Contato** — criar | sim | sim | sim (precisa cadastrar cliente novo) | **não** (API e banco recusam: P1b, migration 0274) | ✅ | M-11 · `contato-criar-com-interruptor-ligado`, `tarefa-pedido-captura-contato-por-papel` |
 | N7 | **Contato** — editar / apagar | edita e apaga | edita e apaga os que vê | edita os que vê; **não apaga** | **não** (API e banco recusam: P1b, migration 0274) | ✅ | M-12 |
-| N8 | **CPF/CNPJ de contato fora do alcance** | acha tudo | só responde "cliente já existe" (409 `contact_exists_out_of_scope`, sem nome, sem id) | idem | idem | ✅ na API de sessão. **MCP: pendente** (P1c) | M-13 · `contatos-cpf-fora-do-alcance` |
+| N8 | **CPF/CNPJ de contato fora do alcance** | acha tudo | só responde "cliente já existe" (409 `contact_exists_out_of_scope`, sem nome, sem id) | idem | idem | ✅ na API de sessão. **MCP:** o token lê a organização inteira, sem a regra de funil, unidade ou contato (P1c) | M-13 · `contatos-cpf-fora-do-alcance` |
 | N9 | **Empresa do contato**, **pedidos**, **capturas de webhook** | ❓ | **pedidos:** os dos contatos que vê (os **sem contato**: só o admin). **Capturas de webhook: só o admin** | **pedidos:** os dos contatos que vê | idem atendente | ✅ pedidos e capturas (P1b, 0274). Empresa do contato: ❓ | M-14 · `tarefa-pedido-captura-contato-por-papel` |
 
 ### 2.3 Conversas, tarefas, notificações, relatórios
@@ -93,8 +93,8 @@ Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "O
 | C5 | **Notificação / Central de avisos** | tudo | avisos de conversa que ela vê; **todo** aviso do tipo "operação" (roteamento, envio travado, acesso removido…), ⚠️ D-7: de **qualquer unidade** | avisos de conversa que ela vê; avisos sem conversa de tipos "geral" são da organização inteira (⚠️ D-7) | idem | ⚠️ D-7 → **decidido**: segue o acesso ao funil/departamento/unidade de origem (7.0) | M-19 · `acesso-removido-avisa-gerente` |
 | C6 | **Métricas por atendente / atrito** | todas | só o que a sessão dela enxerga | só o que ela enxerga | idem | ✅ (as funções rodam com a permissão de quem chama) | M-20 |
 | C7 | **Relatório de atividades** | tudo | ⚠️ D-2 | ⚠️ D-2 | ⚠️ D-2 | ⚠️ D-2: a função filtra só por organização | M-21 |
-| C8 | **Busca** (listas com campo de busca; a paleta de comandos só navega) | tudo | o que ela vê (as listas passam pela regra) | idem | idem | ✅ nas telas. Ferramenta de busca do MCP: pendente (P1c) | M-22 |
-| C9 | **Ferramenta MCP / token de API** | token da organização: tudo; token de departamentos: os departamentos dele | idem (o token não carrega papel nem pessoa) | idem | idem | ⚠️ D-5: o token **não conhece funil**, e hoje lê todos os negócios | M-23 |
+| C8 | **Busca** (listas com campo de busca; a paleta de comandos só navega) | tudo | o que ela vê (as listas passam pela regra) | idem | idem | ✅ nas telas. Ferramenta de busca do MCP: o token lê a organização inteira (P1c) | M-22 |
+| C9 | **Ferramenta MCP / token de API** | token da organização: tudo; token de departamentos: os departamentos dele | idem (o token não carrega papel nem pessoa) | idem | idem | ✅ por decisão (P1c): **só admin cria token, e o token lê os dados da organização inteira** (o papel dele vem do escopo `role:`, não de quem o criou) (a rota e `fn_criar_api_token`; travado por `token-so-admin-cria`). Token de não-admin exige o caminho completo, pós-piloto | M-23 |
 | C10 | **Agente de IA nativo** | — | — | — | — | ✅ lê tudo da organização por desenho; **escreve só nos funis marcados** (`pipeline_ids`). Fora do piloto isolar a leitura dele | M-24 |
 
 > **Plataforma (suporte):** o administrador da plataforma vê e edita tudo, em qualquer organização, como o `admin`. Não é um papel do cliente.
@@ -158,9 +158,10 @@ pedir os dois.
 **O que é:** `organizations.settings.unit_access.enabled`. Fábrica: **desligado**.
 
 **Hoje não dá para ligar.** O `PATCH /api/v1/settings/unit-access` responde `409 unit_access_blocked_by_pending_security`
-enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens (quatro hoje: token de API/MCP sem funil; os 61
-pontos da varredura; as tabelas filhas de contato que ainda têm política só por organização (pedidos, capturas e tarefas já foram, P1b,
-migration 0274); o contato do participante do negócio, D-3. A sobrecarga antiga de `fn_can_view_lead` já foi descartada, P1a, migration 0272).
+enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens (três hoje: os 61 pontos da varredura; as tabelas
+filhas de contato que ainda têm política só por organização (pedidos, capturas e tarefas já foram, P1b, migration 0274); o contato
+do participante do negócio, D-3. O token de API/MCP já saiu, P1c, migration 0276, e a sobrecarga antiga de `fn_can_view_lead`,
+P1a, migration 0272).
 O P1 existe para esvaziá-la. As divergências D-1, D-2, D-6 e D-7 abaixo são **novas** e precisam entrar nessa lista (ou ser
 escondidas), senão a lista esvazia e o sistema liga com vazamento.
 
@@ -195,8 +196,8 @@ pendências, e o sistema volta ao comportamento antigo imediatamente. Os cadastr
 4. **A regra de conversa SUBSTITUI a de membro do departamento.** Acesso ao funil de entrada do número dá a conversa, sem
    exigir ser membro do departamento. O departamento segue como organização (equipe, rodízio), não como chave de acesso. A
    conversa fica no funil de entrada do número, mesmo que o negócio passe depois para outro funil.
-5. **Token de API/MCP não é usado no piloto** (D-5). O P1c segue na ordem e é feito, mas não bloqueia o piloto; se alguém
-   precisar de token antes, ele sobe para o primeiro lugar.
+5. **Token de API/MCP: só admin cria, e o token lê os dados da organização inteira** (D-5, decidido no P1c em 2026-12-15). Não há token de
+   atendente nem de gerente no piloto. O caminho completo fica para depois do piloto (seção "Token de API: caminho completo").
 6. **Mantidos como estão:** contato órfão visível a gerente e admin e a quem o cadastrou (D-8); leitor vê todos os negócios dos
    funis liberados (D-10). **Depois do piloto:** `pipeline_moved_department` e o aviso de "gerente perdeu a unidade" (D-9).
 
@@ -230,10 +231,34 @@ mostrá-la a todo gerente e, pelo modo, a todo atendente e leitor, e ela ainda l
 → *Recomendo:* o assistente **não liga** enquanto houver número sem departamento, e, ligado, conversa sem departamento só
 para admin e gerente sem restrição de unidade... ou, mais simples, só para o admin. Preciso da sua escolha entre as duas.
 
-**D-5 · Token de API e MCP não conhecem funil.** Hoje lê todos os negócios da organização. É a pendência 1 já registrada;
-confirmo que o P1c a cobre, incluindo a busca de contato (que não aplica a regra do CPF) e `crm_list_leads`.
-→ *Pergunto:* até o P1c, o piloto **usa** token de API/MCP? Se não, posso revogar/esconder a criação de token para
-não-admin com o interruptor ligado, em vez de esperar.
+**D-5 · Token de API e MCP não conhecem funil. → DECIDIDO no P1c (2026-12-15), caminho curto.** Só o administrador cria
+token (a rota exige `admin`, e `fn_criar_api_token` recusa quem não é admin da organização), então todo token de pessoa age
+os dados que o token lê são os da organização inteira: as ferramentas usam o client de serviço e filtram só por organização
+(e por departamento nas conversas), sem a regra de funil, unidade ou contato, e esse é o alcance de um admin, coerente com a
+matriz (linha C9). **Cuidado com a leitura de "age como o admin":** o token NÃO herda o papel de quem o criou. O papel vem do
+escopo `role:` (sem ele, `agent`) e só decide QUAIS ferramentas ele pode chamar; o alcance de departamento (`department_scope`,
+padrão `departments`) só filtra conversas. Tokens criados antes do P1c seguem valendo como estavam (inclusive um
+`role:ai_operator` ou `actor:ai_agent` digitado à mão): dívida registrada, sem migration que os normalize. A pendência
+`token_e_mcp_sem_funil` saiu da constante por esta decisão escrita, e o invariante `tests/invariants/token-so-admin-cria.test.ts`
+a trava: se a criação for aberta a gerente ou atendente, ele reprova com "token de não-admin exige o caminho completo
+(actor_user_id + pool sob RLS), ver docs/piloto". O token do agente nativo (`kind = 'runtime'`) não tem dono, é isento em
+processo como antes e é recusado por HTTP (401).
+
+### Token de API: caminho completo (pós-piloto)
+Necessário antes de qualquer token de não-admin. Desenho:
+1. **Ator explícito.** `api_tokens.actor_user_id` (a pessoa que o token representa; padrão: quem o criou). O alcance é o dessa
+   pessoa, nunca acima do admin que criou o token. Dono revogado ou rebaixado: o token falha fechado e não vê nada.
+2. **Leitura sob RLS, pelo pool.** O app não tem segredo para assinar JWT; usa `getRequestPool()` (`SUPABASE_DB_URL`) com uma
+   transação por chamada: `set local role authenticated` + `set_config('request.jwt.claims', '{"sub":"<ator>"}', true)`,
+   consultas em SQL (sem `security definer` por ferramenta). Antes: sonda `select pg_has_role(current_user,'authenticated','member')`
+   na instalação real; se falso, `grant authenticated to <role>` no kit de atualização. Falha fechada se a sonda falhar.
+3. **Escrita.** Antes de gravar, um `select` sob o ator confirma que o alvo é visível; a escrita segue pelo handler.
+4. **Teto de papel.** Papel efetivo = o menor entre o do token (`role:` nos escopos) e o do ator, aplicado em `ensureRole`
+   (ou por uma claim `app_role_cap` lida por `fn_user_role_in_org`, com a medição de ≤ 300 ms refeita).
+5. **Criação.** Escopos e alcance do token não podem passar do papel e do alcance do ator; a regra mora também em
+   `fn_criar_api_token`.
+6. **Invariantes a escrever:** atendente não lê negócio de funil não liberado; gerente só a sua unidade; ator rebaixado vê o
+   que um leitor vê; dono revogado vê nada; interruptor desligado igual a hoje; teto de papel; runtime recusado por HTTP.
 
 **D-6 · Pedidos (`orders`) e capturas de webhook são da organização inteira.** `orders`: qualquer membro lê. Capturas de
 webhook: qualquer gerente lê (de todas as unidades). `lgpd_requests` é só do admin, então **não** é vazamento (o inventário

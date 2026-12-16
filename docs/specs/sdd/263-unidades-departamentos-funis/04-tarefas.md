@@ -120,7 +120,7 @@ continua sempre permitido. **Fechar uma pendência exige tirá-la da constante**
 O item 5 ficou fora da constante porque está inteiro como feito (#272 e #274).
 
 **De SEGURANÇA (visibilidade) — bloqueiam ligar:**
-1. Token de API/MCP não conhece funil (Q-9), e a busca de contato por token não aplica a regra (5.3).
+1. ~~Token de API/MCP não conhece funil (Q-9), e a busca de contato por token não aplica a regra (5.3).~~ **Fechado por decisão do dono (P1c do piloto, 2026-12-15, migration 0276):** só o administrador cria token, e os dados que o token lê são os da organização inteira, sem a regra de funil, unidade ou contato (o alcance de um admin, coerente com a matriz, linha C9; o papel do token vem do escopo `role:`, não de quem o criou). Travado por `tests/invariants/token-so-admin-cria.test.ts`: se a criação for aberta a outro papel, o teste reprova e exige o caminho completo (`actor_user_id` + pool sob RLS + teto em `ensureRole`), descrito em `docs/piloto/hierarquia-e-acesso.md`. Saiu da constante `PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO`.
 2. Os 61 pontos da varredura de AST de card, funil e etapa (4.3, `06-inventario-4a.md`), classificados um a um; relatórios e conversões com client administrativo.
 3. Tabelas filhas de contato com política só por organização, além de `orders` e `webhook_lead_captures` (feitos no P1b, migration 0274; `lgpd_requests` já é só do admin e saiu da pendência): legíveis por quem não vê o contato.
 4. ~~PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.~~ **Feito no P1a do piloto (migration 0272).** Saiu da constante `PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO`.

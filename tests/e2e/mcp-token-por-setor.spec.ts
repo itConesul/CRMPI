@@ -68,7 +68,7 @@ async function emitirToken(
   nome: string,
   escopo: "organization" | "departments",
   setores: string[],
-  papel: "agent" | "ai_operator" = "agent",
+  papel: "agent" | "manager" = "agent",
 ): Promise<string> {
   const prefixo = `dsk_e2es_${randomBytes(3).toString("hex")}`;
   const texto = `${prefixo}_${randomBytes(32).toString("base64url")}`;
@@ -384,7 +384,7 @@ test.describe("o token do MCP só alcança o seu setor", () => {
     const ids = (c: Chamada, campo: string): string[] => ((c.dados[campo] as Array<{ id: string }>) ?? []).map((x) => x.id);
 
     test.beforeAll(async () => {
-      operadorA = await emitirToken("operador-a", "departments", [setorA], "ai_operator");
+      operadorA = await emitirToken("operador-a", "departments", [setorA], "manager");
 
       for (const chave of ["a", "b", "s"] as const) {
         const { data, error } = await admin.from("conversations").select("contact_id").eq("id", conversas[chave]).single();

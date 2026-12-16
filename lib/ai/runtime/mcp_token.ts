@@ -7,11 +7,9 @@
  * audit FK (`api_audit_log.actor_api_token_id`) and provide a real handle for
  * downstream tracing.
  *
- * `created_by` is required by the schema. Resolution order:
- *   1. version.created_by (passed by the caller)
- *   2. agent.created_by (passed by the caller)
- *   3. first admin in user_organizations for the org
- * If none, throws — runtime aborts with `error_code='no_actor_user'`.
+ * The row is `kind = 'runtime'` with NO `created_by`: it belongs to the runtime, not to a person, so it survives anyone
+ * leaving the organization (the old "first user of the org" lookup is gone). `validateBearerToken` refuses this kind over
+ * HTTP, so a leaked ephemeral token cannot act as anyone; the in-process path stays exempt as before.
  */
 import { createHash, randomBytes } from "node:crypto";
 
@@ -24,8 +22,6 @@ export interface MintEphemeralTokenInput {
   readOnly?: boolean;
   organizationId: string;
   runId: string;
-  versionCreatedBy?: string | null;
-  agentCreatedBy?: string | null;
   ttlSec?: number;
 }
 
@@ -66,35 +62,8 @@ export function buildEphemeralPrefix(runId: string): string {
   return `dsk_run_${runId.slice(0, 8)}_${randomBytes(4).toString("hex")}`;
 }
 
-async function resolveCreatedBy(
-  organizationId: string,
-  ...candidates: Array<string | null | undefined>
-): Promise<string | null> {
-  for (const c of candidates) {
-    if (c) return c;
-  }
-  const admin = createAdminClient();
-  const { data } = await admin
-    .from("user_organizations")
-    .select("user_id, role")
-    .eq("organization_id", organizationId)
-    .order("role", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return (data?.user_id as string | undefined) ?? null;
-}
-
 export async function mintEphemeralToken(input: MintEphemeralTokenInput): Promise<EphemeralToken> {
   const ttl = input.ttlSec ?? EPHEMERAL_TOKEN_TTL_SEC;
-  const createdBy = await resolveCreatedBy(
-    input.organizationId,
-    input.versionCreatedBy,
-    input.agentCreatedBy,
-  );
-  if (!createdBy) {
-    throw new Error("no_actor_user_for_ephemeral_token");
-  }
-
   const prefix = buildEphemeralPrefix(input.runId);
   const secret = randomBytes(32).toString("base64url");
   const plaintext = `${prefix}_${secret}`;
@@ -106,7 +75,9 @@ export async function mintEphemeralToken(input: MintEphemeralTokenInput): Promis
     .from("api_tokens")
     .insert({
       organization_id: input.organizationId,
-      created_by: createdBy,
+      // Dono ESTÁVEL: nenhum. O token do runtime não é de uma pessoa (P1c do piloto) e não some quando alguém sai da organização.
+      kind: "runtime",
+      created_by: null,
       name: `agent-run:${input.runId}`,
       prefix,
       token_hash: `\\x${tokenHash.toString("hex")}`,

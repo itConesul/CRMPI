@@ -47,11 +47,9 @@ const AGENT: PublishedAgentConfig = {
   ragTopK: 5,
   ragSimilarityThreshold: 0.72,
   janelaDeAtendimento: null,
-  versionCreatedBy: null,
   operatorEnabled: false,
   operatorModel: null,
   operatorToolIds: [], pipelineIds: [],
-  agentCreatedBy: null,
 };
 
 function contextResult(overrides: Partial<LeadContextResult & { ok: true }> = {}): LeadContextResult {

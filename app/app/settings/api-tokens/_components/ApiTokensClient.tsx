@@ -1,5 +1,6 @@
 "use client";
 
+import type { EscopoDeTokenDePessoa } from "@/lib/mcp/escopos";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -43,7 +44,8 @@ import { useT } from "@/hooks/i18n/useT";
  * inalcançável — a API sempre aceitou os escopos; só o catálogo daqui os
  * escondia.
  */
-const SCOPES: { id: string; label: string }[] = [
+// `id` é do tipo fechado: escopo fora de `lib/mcp/escopos.ts` não compila (a rota recusa o que não está na lista).
+const SCOPES: { id: EscopoDeTokenDePessoa; label: string }[] = [
   { id: "mcp:read", label: "Agentes de IA podem LER o CRM (MCP)" },
   { id: "mcp:write", label: "Agentes de IA podem AGIR no CRM (MCP)" },
   // Sem isto o token nasce como 'agent' e as ferramentas de nível gerente
@@ -82,7 +84,7 @@ export function ApiTokensClient() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
-  const [scopes, setScopes] = useState<string[]>([]);
+  const [scopes, setScopes] = useState<EscopoDeTokenDePessoa[]>([]);
   const [expiresInDays, setExpiresInDays] = useState<string>("");
   const [created, setCreated] = useState<CreatedApiToken | null>(null);
   // Sem opção pré-marcada: quem cria TEM de escolher (CA-11). Empresa inteira só por escolha explícita (RF-2).
@@ -126,7 +128,7 @@ export function ApiTokensClient() {
     }
   };
 
-  const toggleScope = (s: string) => {
+  const toggleScope = (s: EscopoDeTokenDePessoa) => {
     setScopes((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
   };
 
