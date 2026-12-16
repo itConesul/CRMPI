@@ -38,8 +38,8 @@ vi.mock("@/lib/supabase/admin", () => {
   return { createAdminClient: () => ({ from: chain, rpc: async () => ({ data: null, error: null }) }) };
 });
 
-vi.mock("@/lib/mcp/auth", async (original) => ({
-  ...(await original<typeof import("@/lib/mcp/auth")>()),
+vi.mock("@/lib/mcp/auth", async () => ({
+  ...(await vi.importActual<Record<string, unknown>>("@/lib/mcp/auth")),
   validateBearerToken: (...a: unknown[]) => {
     bearerChamado(...a);
     throw new Error("o token do runtime foi apresentado a validateBearerToken");
