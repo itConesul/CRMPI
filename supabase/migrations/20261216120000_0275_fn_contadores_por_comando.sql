@@ -21,9 +21,10 @@
 -- 2. O CONJUNTO de comandos da Fila chega por parâmetro (`p_comandos_fila`), não é decidido aqui: quem sabe se a organização
 --    tem automático de pé é a rota, que resolve com `comandosDaFila` (`lib/inbox/comando-da-conversa.ts`). A função não
 --    ganha uma segunda cópia dessa regra.
--- Contato INVISÍVEL a quem chama (a RLS de `contacts` o esconde; `conversations.contact_id` é NOT NULL, então "ausente" não
--- existe) conta como "sem trava" (`coalesce(..., false)`), que é o comportamento de `comando_da_conversa(c)` hoje; com o
--- interruptor de unidades ligado isso fica mais frequente, e é declarado.
+-- O `coalesce(..., false)` é cinto de segurança: contato INVISÍVEL a quem chama contaria como "sem trava", que é o comportamento
+-- de `comando_da_conversa(c)` hoje. Medido, ele é inalcançável: `fn_can_view_contact` libera o contato quando a pessoa vê QUALQUER
+-- conversa dele, pela mesma regra de `conversations_select`, e `conversations.contact_id` é NOT NULL. Quem vê a conversa vê o
+-- contato, com o interruptor de unidades ligado ou desligado (provado em tests/invariants/contadores-por-comando.test.ts).
 --
 -- Devolve: { fila, automatico, attending }. `attending` exclui os terminais (`closed`, `archived`), como a aba.
 create or replace function public.fn_contadores_por_comando(
