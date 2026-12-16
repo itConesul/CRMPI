@@ -26869,13 +26869,14 @@ grant execute on function public.fn_criar_api_token(uuid, uuid, text, text, byte
 -- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon (cria função). P1d-1 do piloto; o racional está em supabase/migrations/20261216170000_0277_*.sql.
 -- As POLÍTICAS vêm no FIM do arquivo, depois de todo bloco que recria estas políticas com a regra antiga.
 -- O papel do usuário na organização, dentro do contexto lido uma vez por comando (`public.fn_ctx_alcance`).
--- Leitura operacional: desligado, todo membro; ligado, `manager` e `admin`.
+-- Leitura operacional: desligado, todo membro (como hoje); ligado, SÓ o `admin` (decisão do dono, 2026-12-16: `llm_calls` guarda trecho
+-- de conversa sem filtro de unidade, então a leitura do gerente vazaria conversa de outra unidade; a IA está fora da Fase 1).
 create or replace function private_acesso.fn_leitura_operacional_ctx(p_org uuid, p_ctx jsonb) returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce(
     case when e.papel is null then false
          when not e.ligado then true
-         else e.papel in ('manager', 'admin') end, false)
+         else e.papel = 'admin' end, false)
     from (select p_ctx -> p_org::text ->> 'papel' as papel,
                  coalesce((p_ctx -> p_org::text ->> 'ligado')::boolean, false) as ligado) e;
 $$;

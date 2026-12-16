@@ -6,7 +6,7 @@
 -- GRANT a `authenticated` e já estão fechadas por isso: esta migration não mexe nelas (o teste vigia que o GRANT não volte).
 --
 --  * `send_ledger` ............ a policy `FOR ALL` de organização sai. Ninguém a lê pela sessão (só o servidor): a sessão não alcança nada.
---  * `llm_calls` .............. lê o `manager` e o `admin` (as rotas de Uso e Execuções exigem `manager`). Desligado, como hoje: todo membro.
+--  * `llm_calls` .............. ligado: SÓ o `admin` lê (o gerente não: o dado guarda trecho de conversa sem filtro de unidade). Desligado, como hoje: todo membro.
 --  * `ai_agent_runs` .......... idem; o atendente deixa de ler até a execução da conversa que ele vê. A escrita é só do servidor.
 --  * `before_send_traces` ..... lê quem vê o CONTATO (a tela "por que o envio foi retido" continua); linha sem contato: só o admin, ligado.
 --  * `cron_jobs` .............. idem na leitura; INSERT de `agent` para contato que vê (o follow-up que a pessoa autoriza). Não há
@@ -22,13 +22,14 @@
 -- `revoke ... from public, anon` + grant só a quem precisa (as duas origens). Idempotente.
 
 -- O papel do usuário na organização, dentro do contexto lido uma vez por comando (`public.fn_ctx_alcance`).
--- Leitura operacional: desligado, todo membro; ligado, `manager` e `admin`.
+-- Leitura operacional: desligado, todo membro (como hoje); ligado, SÓ o `admin` (decisão do dono, 2026-12-16: `llm_calls` guarda trecho
+-- de conversa sem filtro de unidade, então a leitura do gerente vazaria conversa de outra unidade; a IA está fora da Fase 1).
 create or replace function private_acesso.fn_leitura_operacional_ctx(p_org uuid, p_ctx jsonb) returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce(
     case when e.papel is null then false
          when not e.ligado then true
-         else e.papel in ('manager', 'admin') end, false)
+         else e.papel = 'admin' end, false)
     from (select p_ctx -> p_org::text ->> 'papel' as papel,
                  coalesce((p_ctx -> p_org::text ->> 'ligado')::boolean, false) as ligado) e;
 $$;

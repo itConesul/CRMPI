@@ -14,6 +14,8 @@ A primeira versão contou **policies**, e isso superestimou o problema por dois 
    `SELECT`), então a policy de organização delas não é alcançável pela sessão. Só 22 tabelas têm escrita aberta de fato a quem tem a
    sessão, e várias dessas são falso positivo do classificador (`organizations`, `incidents`: só admin de plataforma).
 
+**Decisão do dono (2026-12-16):** `llm_calls` e `ai_agent_runs` são lidas **só pelo admin** com o interruptor ligado. O gerente não lê: `llm_calls` guarda trecho de conversa (prompt e resposta) sem filtro de unidade, e a leitura do gerente vazaria conversa de outra unidade. A IA está fora da Fase 1; leitura do gerente filtrada pela visibilidade da conversa fica para quando a IA entrar. Desligado: como hoje (todo membro lê `llm_calls`; `ai_agent_runs` segue a restritiva por conversa).
+
 O que o P1d-1 fecha (migration 0277, `tests/invariants/p1d1-operacionais-e-filhas-por-alcance.test.ts`), todos com vazamento
 provado antes da correção: `send_ledger`, `llm_calls`, `ai_agent_runs`, `before_send_traces`, `cron_jobs`, `crm_lead_scores`,
 `crm_lead_risk_states`, `crm_lead_activities` (INSERT: leitor escrevia), `crm_lead_links` (INSERT/UPDATE/DELETE).

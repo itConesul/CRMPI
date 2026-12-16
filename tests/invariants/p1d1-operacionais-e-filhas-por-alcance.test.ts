@@ -21,7 +21,8 @@ function writeCountAs(userId: string, dml: string): number {
  *
  *  OPERACIONAIS
  *   send_ledger ................ só o servidor lê e escreve (nenhuma tela a lê com a sessão): a sessão não alcança nada, ligado ou não.
- *   llm_calls, ai_agent_runs ... DESLIGADO como hoje; LIGADO só manager e admin (o atendente não lê nem a execução de uma conversa que vê).
+ *   llm_calls, ai_agent_runs ... DESLIGADO como hoje; LIGADO SÓ o admin (decisão do dono, 2026-12-16: o gerente não lê, porque `llm_calls`
+ *                                guarda trecho de conversa sem filtro de unidade; o atendente não lê nem a execução da conversa que vê).
  *   before_send_traces, cron_jobs  herdam o CONTATO (a tela de retenção e a fila de follow-ups continuam); linha sem contato: só admin ligado.
  *   Nenhuma escreve pela sessão, salvo o INSERT de `cron_jobs` do follow-up autorizado (agent+, contato visível).
  *  FILHAS DO ATENDIMENTO
@@ -131,6 +132,13 @@ describe("0277 · DESLIGADO = como hoje (menos o que nunca foi da sessão)", () 
     }
   });
 
+  it("ai_agent_runs DESLIGADO = como hoje: o admin e o gerente leem as duas; o atendente, a da conversa que vê; o leitor, a da conversa que vê", () => {
+    expect(n(ADMIN, "ai_agent_runs")).toBe(2);
+    expect(n(GER_A, "ai_agent_runs")).toBe(2);
+    expect(n(AG_A, "ai_agent_runs")).toBe(1);
+    expect(n(LEITOR, "ai_agent_runs")).toBe(1);
+  });
+
   it("send_ledger: a sessão não alcança nada nem desligado (ninguém a lê pela sessão)", () => {
     for (const quem of TODOS) expect(n(quem, "send_ledger"), `send_ledger de ${quem}`).toBe(0);
   });
@@ -165,19 +173,21 @@ describe("0277 · LIGADO: filhas do atendimento seguem o contato e o negócio", 
 describe("0277 · LIGADO: operacionais", () => {
   beforeAll(() => ligar(true));
 
-  it("llm_calls: só manager e admin leem", () => {
+  it("llm_calls: SÓ o admin lê (o gerente não)", () => {
     expect(n(ADMIN, "llm_calls")).toBe(1);
-    expect(n(GER_A, "llm_calls")).toBe(1);
+    expect(n(GER_A, "llm_calls")).toBe(0);
+    expect(n(GER_B, "llm_calls")).toBe(0);
     expect(n(AG_A, "llm_calls")).toBe(0);
     expect(n(LEITOR, "llm_calls")).toBe(0);
   });
 
-  it("ai_agent_runs: manager e admin leem; o atendente NÃO lê nem a execução de uma conversa que ele vê", () => {
+  it("ai_agent_runs: SÓ o admin lê; nem o gerente, nem o atendente na execução da conversa que ele vê", () => {
     expect(n(ADMIN, "ai_agent_runs")).toBe(2);
     expect(n(AG_A, "ai_agent_runs", `and conversation_id = '${CONV_A}'`), "atendente na execução da conversa dele").toBe(0);
     expect(n(AG_A, "ai_agent_runs")).toBe(0);
     expect(n(LEITOR, "ai_agent_runs")).toBe(0);
-    expect(n(GER_A, "ai_agent_runs", "and conversation_id is null")).toBe(1);
+    expect(n(GER_A, "ai_agent_runs")).toBe(0);
+    expect(n(GER_B, "ai_agent_runs")).toBe(0);
   });
 
   it("before_send_traces e cron_jobs herdam o contato; a linha sem contato é só do admin", () => {
