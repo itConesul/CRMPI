@@ -36,6 +36,11 @@ neste documento. Não há integração com as duas ferramentas.
 Toda spec que lê ou lista dados declara no `01-requisitos.md` um requisito não funcional com esses números e um
 critério de aceite que os mede. Acima do volume medido, a tela mostra erro explicado, nunca número parcial.
 
+**Limite provisório em vigor (DECISÃO DO DONO · 2026-12-16 · painel e caixa de entrada, #72 e #332).** Continua
+valendo o limite aprovado na #72 em 2026-12-15: até **5 000** conversas com o interruptor de unidades ligado e até
+**12 000** com ele desligado, com erro explicado acima disso. Ele vale até a segunda frente da #332 terminar. A
+spec só é concluída quando a meta desta seção for atingida.
+
 ### EP-03 · O que entra para o desligamento do ChatGuru e do Pipedrive
 **DECISÃO DO DONO · 2026-12-16 · planejamento**
 
@@ -78,6 +83,12 @@ Depois do desligamento: sincronização completa com Gmail.
 
 Resolve: a precedência entre número com departamento (#135), URA (#73) e fila (#68).
 
+> **Pendência de schema (DECISÃO DO DONO · 2026-12-16 · #73).** Hoje o número pertence a **um departamento**, e a
+> unidade vem dele (`docs/piloto/hierarquia-e-acesso.md` §1, #135). Para existir um "número da unidade sem
+> departamento fixo" (itens 1 e 3), o número precisa poder apontar para a unidade, o que é mudança de schema.
+> Ela é proposta e aprovada na #73, antes de qualquer migration. Até lá, vale o item 2 para todo número com
+> departamento.
+
 ### DT-02 · Nota ao transferir
 **DECISÃO DO DONO · 2026-12-16 · transferência (#68, #162)**
 
@@ -91,6 +102,12 @@ Resolve: o conflito entre o motivo opcional da #68 e a nota obrigatória da #162
 
 - Espera, tempo de atendimento e SLA contam **só dentro do expediente do departamento**.
 - O relatório mostra **também o tempo corrido**, ao lado.
+
+> **Enquanto não existe expediente por departamento (DECISÃO DO DONO · 2026-12-16 · DT-03 e DT-05).** Hoje o
+> expediente é **da organização** (`organizations.settings.business_hours`, spec 67, Q9). Até haver uma definição
+> para o expediente do departamento, onde esta e a DT-05 dizem "expediente do departamento" vale o **expediente da
+> organização**. O expediente por departamento é uma evolução prevista (spec 67 §4.1) e, quando definido, entra
+> primeiro aqui.
 
 ### DT-04 · Alcance de relatórios e painel
 **DECISÃO DO DONO · 2026-12-16 · painel de supervisão (#72), relatórios**
@@ -108,7 +125,7 @@ Relatórios e painel seguem a matriz do piloto, **sem regra nova**:
 
 - Distribui **só entre atendentes online do departamento** da conversa.
 - Ninguém online → a conversa fica na **fila do departamento**, e o **gerente da unidade é avisado**.
-- Fora do expediente → **ausência da URA** (DT-01, #73).
+- Fora do expediente → **ausência da URA** (DT-01, #73). Expediente: ver a nota da DT-03.
 
 ### DT-06 · Banco antes da tela
 **DECISÃO DO DONO · 2026-12-16 · toda spec com tela**
