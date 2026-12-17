@@ -43,5 +43,5 @@ só segue com a proposta de schema aprovada na issue #68. T1 e T2 não mudam sch
 - [ ] Fora de escopo está explícito
 - [x] Impacto em schema, RLS, API e `.changes/` declarado
 - [ ] Living System Checklist respondido em `02-design.md`
-- [ ] Perguntas Q-1 a Q-6 decididas no review (Q-6 pendente do dono)
+- [ ] Perguntas Q-1 a Q-7 decididas no review (Q-6 e Q-7 pendentes do dono)
 - [ ] Dono reaprovou o texto de 2026-12-17 em `05-revisao.md`

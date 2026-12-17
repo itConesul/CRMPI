@@ -82,6 +82,7 @@ mandar a conversa para o setor certo.
 | CA-18 | RF-11, RF-12 | unitário | Transferir, para colega ou para setor, sem `reason` (ausente, vazio ou só espaços): a rota responde 422 e nada muda. |
 | CA-19 | RF-12 | unitário | Gerente com acesso só à unidade A: o diálogo lista só os departamentos de A, e a rota recusa `to_department_id` de departamento da unidade B sem mudar nada. Administrador: lista e aceita os de todas as unidades. |
 | CA-20 | RF-17 | tela | Gerente escolhe um destino que tira a conversa da vista dele: o diálogo mostra o aviso antes de confirmar. Destino que ele continua vendo: sem aviso. |
+| CA-21 | RF-11, RF-12 | unitário | Chamada à rota com sessão **e** com token, sem `reason`: a resposta é 422 com o campo `reason` apontado em `details`, e a conversa não muda (nenhum evento de atribuição, nenhuma atividade, nenhum audit de transferência). Com `reason`, a resposta é a de hoje. |
 
 ## Riscos
 - **A transferência para setor é atômica, e por isso é schema.** Decisão do dono (Q-1): a troca de setor e a
@@ -94,10 +95,27 @@ mandar a conversa para o setor certo.
 - **A espera passa a depender do expediente da organização.** O relógio de espera precisa conhecer
   `organizations.settings.business_hours` na tela (ver `02-design.md` §2.2). Organização sem expediente vê tempo corrido;
   esse é o comportamento "sempre dentro" de `dentroDoExpediente`, e é falha aberta de propósito.
-- **A nota obrigatória muda um contrato que já existe.** `POST /api/v1/conversations/[id]/transfer` hoje aceita sem
-  `reason`. Quem chama sem ele passa a receber 422. Chamadores a conferir na T3: `components/inbox/ReassignDialog.tsx`,
-  `components/inbox/CRMSidePanel.tsx`, `hooks/inbox/useTransferConversation.ts` e a ferramenta MCP em
-  `lib/mcp/tools/governance.ts`. **NÃO VERIFICADO:** o que cada um envia hoje.
+- **A nota obrigatória quebra um contrato versionado.** `POST /api/v1/conversations/[id]/transfer` (v1) hoje aceita
+  sem `reason`. Quem chama sem ele passa a receber 422, **venha da tela ou de token**: a regra é da rota, não da tela
+  (RF-11, CA-21). Isso é mudança incompatível dentro da v1; o dono decidiu a nota obrigatória em toda transferência
+  (DT-02, 2026-12-17), e a consequência é declarada: o fragmento da T3 em `.changes/` é `exige_acao` (ver `02-design.md` §3).
+  **Chamadores, medidos em `origin/docs/68-spec-b-operador-espera-transferencia`** (o que vale na T3 é repetir os
+  comandos na `develop` de então):
+  - **Tela:** só `hooks/inbox/useTransferConversation.ts` chama a rota (`git grep -nE "/transfer" -- hooks components app lib workers`),
+    e só `components/inbox/ReassignDialog.tsx` usa o hook. Hoje o hook envia `reason` só se preenchido
+    (`...(args.reason ? { reason } : {})`) e o diálogo o rotula "Motivo (opcional)": os dois mudam na T3.
+    `CRMSidePanel.tsx` **não** chama a rota (só invalida o cache de conversas).
+  - **MCP:** `crm_assign_conversation` (`lib/mcp/tools/governance.ts`) **não passa pela rota**: chama `fn_conversation_assign`
+    direto, e o `reason` dele é o tipo da atribuição (`transfer` | `release`), não uma nota. Não quebra, mas grava
+    transferência sem nota. É a Q-7.
+  - **Handoff, roteamento, retomada, claim, release e pause-ai:** usam `fn_conversation_assign` direto
+    (`lib/mcp/tools/handoff.ts`, `lib/routing/worker.ts`, `lib/escalacao/retomada.ts`, `conversations/[id]/claim|release|pause-ai`,
+    `conversations/_handler.ts`), nenhum pela rota. Não são transferência entre pessoas e ficam fora da DT-02.
+  - **Automações:** a varredura de `lib/ai`, `lib/followup`, `lib/automations`, `lib/workflows`, `workers` e `app/api/v1/webhooks`
+    não achou chamada à rota nem à ferramenta.
+  - **Integração externa por token:** o código não a enxerga. **NÃO VERIFICADO:** se a rota aceita `Authorization: Bearer`
+    (ela abre o cliente por cookie e passa por `requireRole`); a T3 prova com um teste de rota. O comportamento definido
+    vale nos dois casos: sem `reason`, 422 e nada muda.
 - **Ruído de cor:** limiares fixos em 5/15 min podem não servir a todo negócio (Q-2).
 
 ## Perguntas em aberto
@@ -109,3 +127,4 @@ mandar a conversa para o setor certo.
 | Q-4 | A espera conta só conversa com humano no comando (ou na Fila)? | Sim: o cliente que fala com o robô não está esperando um atendente |
 | Q-5 | A opção de setor some com o isolamento desligado? | Sim (RF-13): nesse modo a troca não muda quem recebe |
 | Q-6 | Com `unit_access` **desligado** (fora do piloto), o gerente escolhe entre todos os departamentos da organização ou só entre os da própria unidade? O dono decidiu só o piloto (ambos ligados). | Todos os da organização: sem o interruptor ligado não há "unidades a que ele tem acesso" para restringir. **Pendente do dono** |
+| Q-7 | A ferramenta MCP `crm_assign_conversation` com `reason='transfer'` também passa a exigir nota? Hoje ela transfere sem nota e não passa pela rota. | Sim, na T3: campo `note` obrigatório quando `reason='transfer'` (a DT-02 diz "toda transferência"); `release` não é transferência e fica como está. Mesma declaração `exige_acao`. **Pendente do dono** |

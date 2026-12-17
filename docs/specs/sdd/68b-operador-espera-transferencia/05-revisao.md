@@ -20,6 +20,7 @@
 ## Comentários de review
 | Data | Revisor | Comentário | Resolução |
 |---|---|---|---|
+| 2026-12-17 | revisão automática (`itConesul`, 14:58) | A nota obrigatória quebra chamadores da rota `/transfer`, e a API é versionada: listar chamadores (tela, MCP, automações, handoff), definir o comportamento para token e declarar o impacto em `.changes/` | Resolvido: lista medida em `01-requisitos.md` (Riscos); 422 sem `reason` por sessão e token (CA-21); T3 `exige_acao` (`02-design.md` §3). Fica a **Q-7** (ferramenta MCP), pendente do dono |
 | 2026-12-17 | revisão automática (`itConesul`) | A spec precede as decisões transversais e conflita com a DT-02 (RF-12, CA-16), a DT-03 (espera só no expediente) e a DT-01 (RF-12 sem os departamentos que o gerente escolhe); RF-13 sem o interruptor; `status` e checklist do README incoerentes | Resolvido nesta revisão: RF-07, RF-11 a RF-14, RF-17, CA-06, CA-08, CA-10, CA-15, CA-16, CA-18 a CA-20, README. Fica a **Q-6** (`unit_access` desligado) |
 
 ## Aprovação

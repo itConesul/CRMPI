@@ -23,11 +23,12 @@
 | RF-11, RF-12 | CA-18 | unitário | `app/api/v1/conversations/[id]/transfer/route.setor.test.ts` | T3 | - | pendente |
 | RF-12 | CA-19 | unitário | `app/api/v1/conversations/[id]/transfer/route.setor.test.ts` | T3 | - | pendente |
 | RF-17 | CA-20 | tela | `tests/e2e/transferir-conversa.spec.ts` | T3 | `.superpowers/evidence/` | pendente |
+| RF-11, RF-12 | CA-21 | unitário | `app/api/v1/conversations/[id]/transfer/route.setor.test.ts` (sessão e token, sem `reason`) | T3 | - | pendente |
 
 Cada teste é visto vermelho antes do código e vermelho de novo sob **sabotagem que de fato altera o resultado**:
 - T1: trocar `isHeartbeatStale` por `false` faz CA-02 falhar.
 - T2: inverter a comparação `last_inbound_at > last_outbound_at`, e mover uma fronteira de 5 para 6, fazem CA-05/CA-06 falharem; contar minutos corridos no lugar dos de expediente faz o caso 17:55 → 09:05 do CA-06 falhar.
-- T3: tirar a transação da função (gravar o setor e deixar a liberação falhar sem desfazer) faz CA-14 falhar; trocar o setor sem liberar o dono faz CA-11 falhar; remover o `requireRole("manager")` faz CA-12 falhar; voltar `reason` a opcional faz CA-18 falhar; tirar o filtro de unidades do gerente faz CA-19 falhar.
+- T3: tirar a transação da função (gravar o setor e deixar a liberação falhar sem desfazer) faz CA-14 falhar; trocar o setor sem liberar o dono faz CA-11 falhar; remover o `requireRole("manager")` faz CA-12 falhar; voltar `reason` a opcional faz CA-18 e CA-21 falharem; tirar o filtro de unidades do gerente faz CA-19 falhar.
 
 ## Prova pela tela
 Obrigatória nas três (as três tocam UI). Ambiente fresco estilo VPS:

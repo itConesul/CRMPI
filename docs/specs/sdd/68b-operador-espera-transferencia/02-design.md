@@ -139,7 +139,9 @@ pelo `GET /api/v1/attendants/availability` (cruzando no cliente); sem consulta n
 - **Schema/RLS:** T1 e T2, nenhuma mudança. **T3:** a função `fn_conversation_transfer_department`, pela tripla completa (migration com o próximo número livre, apêndice idempotente no `baseline.sql` ANTES do bloco de varredura anon, linha no MANIFEST) e `lib/database.types.ts` regenerado. Nenhuma tabela nova.
 - **API:** `transferConversationSchema` aceita `to_department_id`; resposta e status existentes mantidos para o
   caso do colega. Documento `docs/specs/` da API atualizado se o contrato estiver descrito lá.
-- **`.changes/`:** T1 `capacidade_nova`; T2 `capacidade_nova`; T3 `capacidade_nova`. Nenhuma `exige_acao`.
+- **`.changes/`:** T1 `capacidade_nova`; T2 `capacidade_nova`; T3 `exige_acao`, porque a nota obrigatória em `POST /api/v1/conversations/[id]/transfer` é incompatível
+  com quem chama sem `reason` (RF-11, CA-21). O fragmento diz ao operador: "quem integra por token e transfere conversa
+  precisa passar a enviar `reason`; a tela já pede a nota". T1 e T2 seguem sem `exige_acao`.
 - **Audit:** T1 pelo PATCH existente; T3 novo `to_department_id` na ação existente. Nada auditado por minuto.
 - **Rate limit / Zod:** a rota já valida o corpo com Zod; sem rota pública nova.
 
