@@ -75,7 +75,7 @@ Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "O
 | N1 | **Negócio (card)** — ver | todos | todos os dos funis que ela alcança (E3) | os dos **funis liberados**, **e** dentro deles só o que o modo de visibilidade deixa (padrão: os dela + os sem responsável) | os dos funis liberados, **todos** (ignora o modo) | ✅ | M-06 · `visibilidade-por-unidade` |
 | N2 | **Negócio** — criar/editar/mover/ganhar/perder | sim | sim, nos funis que vê | sim, nos que vê (e que o modo deixa) | **não** (leitor não escreve) | ✅ | M-07 |
 | N3 | **Atividades, vínculos e notas do negócio** | herdam do negócio | herdam | herdam | herdam | ✅ (leitura). Escrita: ❓ | M-08 |
-| N4 | **Participantes do negócio** (pessoas ligadas ao negócio) | herdam do negócio | herdam | herdam | herdam | ⚠️ D-3: o contato do participante **não** vira visível por ser participante | M-09 |
+| N4 | **Participantes do negócio** (pessoas ligadas ao negócio) | herdam do negócio | herdam | herdam | herdam | D-3 (fechado, migration 0280): o contato do participante abre para quem vê o negócio | M-09 |
 | N5 | **Contato** — ver | todos | os que têm negócio num funil que ela vê, **ou** conversa que ela vê; mais os **sem negócio nem conversa** (órfãos) | os que têm negócio num funil que ela vê (e o modo deixa), **ou** conversa que ela vê; órfão só se **ela mesma cadastrou** | idem atendente (sem o órfão: leitor não cadastra) | ⚠️ D-4 (conversa sem departamento) | M-10 · `contato-por-alcance` |
 | N6 | **Contato** — criar | sim | sim | sim (precisa cadastrar cliente novo) | **não** (API e banco recusam: P1b, migration 0274) | ✅ | M-11 · `contato-criar-com-interruptor-ligado`, `tarefa-pedido-captura-contato-por-papel` |
 | N7 | **Contato** — editar / apagar | edita e apaga | edita e apaga os que vê | edita os que vê; **não apaga** | **não** (API e banco recusam: P1b, migration 0274) | ✅ | M-12 |
@@ -117,7 +117,7 @@ O que o sistema faz **hoje** com o interruptor ligado. Quando diverge do que faz
 | B7 | **Conversa num número sem departamento** | **Decidido (7.0):** com o interruptor ligado o número precisa de departamento e funil de entrada, senão o assistente não liga; conversa antiga sem funil: só admin. Comportamento de hoje, a corrigir no P1: ⚠️ D-4: a conversa nasce sem departamento e fica visível a **todo gerente** e, pelo modo de visibilidade, a **todo atendente e leitor** de qualquer unidade. Também torna o contato visível. | M-36 |
 | B8 | **Negócio que passou de um funil a outro** | O negócio **não muda de funil**. A passagem ("ganho em A cria card em B") cria um **negócio novo** em B, ligado ao de A. O de A continua ganho em A. Cada um segue a visibilidade do **seu** funil. Quem vê só B não vê A, e vice-versa; o vínculo só aparece a quem vê um dos dois. | M-37 · `passagem-entre-funis` |
 | B9 | **Funil que muda de departamento** | Os negócios acompanham o funil (nada é reescrito). Gerentes da unidade antiga perdem de vista, os da nova passam a ver. Não existe ainda o aviso `pipeline_moved_department` (pendência de acabamento). | M-38 |
-| B10 | **Participante do negócio** | ⚠️ D-3: o participante aparece na lista do negócio para quem vê o negócio, mas o **contato** dele só abre se a pessoa já teria acesso a ele por outro caminho. | M-39 |
+| B10 | **Participante do negócio** | D-3 (fechado, migration 0280): o participante aparece na lista e o **contato** dele abre para quem vê o negócio; participante de negócio fora do alcance segue fora. | M-39 |
 | B11 | **Atendente perde um funil em que tinha negócios** | Os negócios **não mudam de dono**. Ele deixa de vê-los. O gerente e o admin recebem um aviso com a contagem (`access_removed_with_cards`). | M-40 · `acesso-removido-avisa-gerente` |
 | B12 | **Gerente perde a unidade** | Perde de vista o que era da unidade. Os negócios em nome dele ficam. ⚠️ Não há aviso ao admin hoje (a spec prometia). | M-41 |
 | B13 | **Contato sem negócio nem conversa (órfão)** | Admin e **todo gerente** veem. O atendente vê o que ele mesmo cadastrou, até surgir um vínculo. ⚠️ D-8: um órfão é visível ao gerente das duas unidades. | M-42 |
@@ -223,8 +223,7 @@ pelo que li, não consulta funil nem unidade; qualquer papel (até o leitor) alc
 **D-3 · Participante do negócio não torna o contato visível.** A regra de contato olha o negócio principal e a conversa, não
 os participantes. O atendente vê "Fulano (indicador)" na lista do negócio e leva 404 ao abrir.
 → *Recomendo:* o contato de um participante é visível a quem vê o negócio. É uma linha a mais na regra do contato (P1).
-→ **Pendente, registrado** como item 9 da lista de pendências (`contato_do_participante_do_negocio`, em
-`lib/visibilidade/pendencias-ativacao.ts`): não vaza dado (o contato some em vez de aparecer), mas bloqueia ligar até a linha entrar.
+→ **Feito no P1d-3 (migration 0280):** a regra do contato passou a olhar os participantes dos negócios que a pessoa vê (`tests/invariants/p1d3-contato-do-participante.test.ts`); a pendência `contato_do_participante_do_negocio` saiu da constante.
 
 **D-4 · Conversa sem departamento atravessa unidades.** Número sem departamento gera conversa sem departamento; a regra manda
 mostrá-la a todo gerente e, pelo modo, a todo atendente e leitor, e ela ainda libera o contato. A spec chamou isso de
