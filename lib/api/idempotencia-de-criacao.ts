@@ -7,7 +7,8 @@
  *  - mesma chave e mesmo corpo (até 24 h): devolve a resposta guardada com 200 e `Idempotent-Replay: true`, sem criar nada;
  *  - mesma chave e OUTRO corpo: `409 idempotency_conflict`, sem criar.
  *
- * A chave é por organização e por endpoint (`unique (organization_id, key, endpoint)`), e a organização vem da SESSÃO.
+ * A chave é por organização e por endpoint (`unique (organization_id, key, endpoint)`), e a organização vem da SESSÃO. O recibo é DE QUEM
+ * criou (`created_by`) e a tabela só é alcançável pelo cliente de serviço (P1d-3): ver `recibo-de-idempotencia.ts`.
  *
  * ⚠️ Limite conhecido, o mesmo de `POST /companies`: a chave só é gravada DEPOIS de criar. Duas requisições com a mesma chave
  * que cheguem no mesmo instante, antes de a primeira gravar, criam as duas (a segunda perde só a gravação da chave). O retry
@@ -15,13 +16,11 @@
  */
 import { createHash } from "node:crypto";
 
+import { reciboDeIdempotencia } from "@/lib/api/recibo-de-idempotencia";
 import { fail, ok } from "@/lib/api/wrappers";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import type { createClient } from "@/lib/supabase/server";
-
-type Sessao = Awaited<ReturnType<typeof createClient>>;
 
 interface Guardada {
   request_hash: string;
@@ -30,7 +29,8 @@ interface Guardada {
 
 /** Cria (ou reproduz) e devolve a `Response` pronta: 201 ao criar, 200 + `Idempotent-Replay` ao reproduzir. */
 export async function criarComIdempotencia(args: {
-  supabase: Sessao;
+  /** Quem cria: o recibo é DESTA pessoa (P1d-3). Vem da sessão, nunca do corpo. */
+  userId: string;
   organizationId: string;
   endpoint: string;
   /** O header cru; `null`/vazio = sem idempotência. */
@@ -41,7 +41,7 @@ export async function criarComIdempotencia(args: {
   idioma?: Idioma;
   criar: () => Promise<unknown>;
 }): Promise<Response> {
-  const { supabase, organizationId, endpoint, requestId } = args;
+  const { organizationId, endpoint, requestId } = args;
   const chave = args.chave?.trim().slice(0, 200) || null;
 
   if (!chave) return ok(await args.criar(), { status: 201, requestId });
@@ -49,18 +49,8 @@ export async function criarComIdempotencia(args: {
   // A coluna é `bytea`: o PostgREST a lê e a grava como `\x` + hexadecimal. É este mesmo valor que se compara no retry.
   const hash = `\\x${createHash("sha256").update(JSON.stringify(args.corpo)).digest("hex")}`;
 
-  /** A chave guardada que ainda vale: as que passaram de 24 h (`expires_at`) NÃO reproduzem. */
-  const ler = async (): Promise<Guardada | null> => {
-    const { data } = await supabase
-      .from("idempotency_keys")
-      .select("request_hash, response_body")
-      .eq("organization_id", organizationId)
-      .eq("key", chave)
-      .eq("endpoint", endpoint)
-      .gt("expires_at", new Date().toISOString())
-      .maybeSingle();
-    return data as Guardada | null;
-  };
+  const recibo = reciboDeIdempotencia({ organizationId, userId: args.userId, endpoint, chave });
+  const ler = (): Promise<Guardada | null> => recibo.ler();
 
   const decidir = (guardada: Guardada): Response => {
     if (guardada.request_hash !== hash) {
@@ -81,10 +71,7 @@ export async function criarComIdempotencia(args: {
 
   const criado = await args.criar();
 
-  const { error } = await supabase.from("idempotency_keys").insert({
-    organization_id: organizationId,
-    key: chave,
-    endpoint,
+  const { error } = await recibo.gravar({
     request_hash: hash,
     response_body: criado,
     status_code: 201,

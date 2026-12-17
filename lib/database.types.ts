@@ -5202,6 +5202,7 @@ export type Database = {
       }
       idempotency_keys: {
         Row: {
+          created_by: string | null
           tenant_creation_trusted: boolean
           created_at: string
           endpoint: string
@@ -5214,6 +5215,7 @@ export type Database = {
           status_code: number
         }
         Insert: {
+          created_by?: string | null
           tenant_creation_trusted?: boolean
           created_at?: string
           endpoint: string
@@ -5226,6 +5228,7 @@ export type Database = {
           status_code: number
         }
         Update: {
+          created_by?: string | null
           tenant_creation_trusted?: boolean
           created_at?: string
           endpoint?: string

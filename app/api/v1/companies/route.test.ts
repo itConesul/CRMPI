@@ -48,6 +48,9 @@ vi.mock("@/lib/impersonate/support", () => ({
   requireSupportWrite: vi.fn(async () => (suporteBloqueia ? new Response(null, { status: 403 }) : null)),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => clienteFalso() }));
+// P1d-3: o recibo de `Idempotency-Key` é lido e gravado pelo cliente de SERVIÇO (a sessão não alcança a tabela). O mesmo falso
+// serve aos dois, e as consultas à tabela continuam registradas em `consultas`.
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
 
 const empresa = { id: EMPRESA, organization_id: ORG, name: "Padaria Sol", cnpj: "12345678000195" };
 
@@ -290,6 +293,15 @@ describe("Idempotency-Key e erro 500 (#197)", () => {
     await POST(comChave({ name: "X" }));
     const leitura = consultas.find((c) => c.tabela === "idempotency_keys" && c.operacao === "select")!;
     expect(leitura.filtros.some(([op, coluna]) => op === "gt" && coluna === "expires_at")).toBe(true);
+  });
+
+  it("o recibo é DE QUEM criou: a leitura filtra por `created_by` e a gravação o leva (P1d-3)", async () => {
+    await POST(comChave({ name: "X" }));
+    const leitura = consultas.find((c) => c.tabela === "idempotency_keys" && c.operacao === "select")!;
+    expect(leitura.filtros).toContainEqual(["eq", "created_by", USER]);
+    expect(leitura.filtros).toContainEqual(["eq", "organization_id", ORG]);
+    const gravada = consultas.find((c) => c.tabela === "idempotency_keys" && c.operacao === "insert")!.linha!;
+    expect(gravada).toMatchObject({ created_by: USER, organization_id: ORG });
   });
 
   it("erro do banco não leva o texto do Postgres ao cliente", async () => {

@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 
@@ -17,6 +18,7 @@ vi.mock("@/lib/env", () => ({ env: { CPF_ENCRYPTION_KEY: "k3y-de-teste-com-mais-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: vi.fn() }));
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
@@ -30,6 +32,7 @@ const CHAVE = "0270cccc-0000-4000-8000-000000000001";
 
 interface Linha {
   organization_id: string;
+  created_by: string;
   key: string;
   endpoint: string;
   request_hash: string;
@@ -41,7 +44,14 @@ interface Linha {
 let tabela: Linha[];
 
 function banco() {
+  // P1d-3: a SESSÃO não toca em `idempotency_keys` (sem política e sem GRANT para `authenticated`). Quem lê e grava o recibo é o
+  // cliente de serviço, e a sessão que tentasse explodiria aqui.
   vi.mocked(createClient).mockResolvedValue({
+    from: (nome: string) => {
+      throw new Error(`a sessão não deve tocar em tabela nenhuma neste caminho: ${nome}`);
+    },
+  } as never);
+  vi.mocked(createAdminClient).mockReturnValue({
     from: (nome: string) => {
       if (nome !== "idempotency_keys") throw new Error(`tabela inesperada: ${nome}`);
       const filtros: Record<string, string> = {};
@@ -57,6 +67,7 @@ function banco() {
               tabela.find(
                 (l) =>
                   l.organization_id === filtros.organization_id &&
+                  l.created_by === filtros.created_by &&
                   l.key === filtros.key &&
                   l.endpoint === filtros.endpoint &&
                   (apos === null || l.expires_at > apos),
@@ -75,8 +86,8 @@ function banco() {
   } as never);
 }
 
-function sessao(org = ORG, papel: Role = "agent") {
-  const user = { id: "u1", email: "a@x.co", organizations: [] } as unknown as AuthUser;
+function sessao(org = ORG, papel: Role = "agent", id = "u1") {
+  const user = { id, email: "a@x.co", organizations: [] } as unknown as AuthUser;
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
     ROLE_RANK[papel] >= ROLE_RANK[min]
       ? { ok: true, user, org: { orgId: org, name: "Org", role: papel } }
@@ -152,6 +163,23 @@ describe("POST /leads com Idempotency-Key", () => {
     const r = await POST(pedido(COMPOSTO));
     expect(r.status).toBe(201);
     expect(createLeadHandler).toHaveBeenCalledTimes(2);
+  });
+
+  it("o recibo é DE QUEM criou: outra pessoa da mesma organização com a MESMA chave não recebe a resposta alheia", async () => {
+    const a = await POST(pedido(COMPOSTO));
+    sessao(ORG, "agent", "u2");
+    const b = await POST(pedido(COMPOSTO));
+    expect(b.status).toBe(201);
+    expect(b.headers.get("Idempotent-Replay")).toBeNull();
+    expect((await corpoDe(b)).data?.id).not.toBe((await corpoDe(a)).data?.id);
+    // O handler rodou para as DUAS: a segunda pessoa criou o seu próprio negócio em vez de ler o recibo da primeira.
+    expect(createLeadHandler).toHaveBeenCalledTimes(2);
+  });
+
+  it("o recibo grava QUEM criou e a organização da sessão, nunca do corpo", async () => {
+    await POST(pedido({ ...COMPOSTO, organization_id: OUTRA_ORG }));
+    expect(tabela).toHaveLength(1);
+    expect(tabela[0]).toMatchObject({ organization_id: ORG, created_by: "u1" });
   });
 
   it("chave expirada (mais de 24 h) não reproduz: cria de novo", async () => {

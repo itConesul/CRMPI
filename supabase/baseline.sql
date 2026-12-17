@@ -28522,3 +28522,12 @@ begin
     execute format('create policy %I on public.%I as restrictive for delete to authenticated using ((select public.fn_is_platform_admin()) or public.fn_role_at_least(organization_id, %L))', t || '_piso_de_papel_delete', t, papel);
   end loop;
 end $$;
+
+-- ---- idempotency_keys só do servidor: o recibo é DE QUEM criou e a sessão não alcança a tabela (migration 0280) ----
+-- No FIM do arquivo: o dump recria `idempotency_tenant` e o GRANT a anon/authenticated mais acima, e isto os desfaz DEPOIS, também
+-- na re-aplicação (`update.sh`). Não cria função. P1d-3 do piloto; o racional está em supabase/migrations/20261217180000_0280_*.sql.
+alter table public.idempotency_keys
+  add column if not exists created_by uuid references auth.users(id) on delete set null;
+drop policy if exists idempotency_tenant on public.idempotency_keys;
+revoke all on table public.idempotency_keys from anon, authenticated;
+grant all on table public.idempotency_keys to service_role;

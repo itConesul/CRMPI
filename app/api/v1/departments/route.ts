@@ -14,6 +14,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
+import { reciboDeIdempotencia } from "@/lib/api/recibo-de-idempotencia";
 import { logger } from "@/lib/logger";
 import { validateRequest } from "@/lib/schemas";
 import { departmentCreateSchema, type DepartmentCreate } from "@/lib/schemas/departments";
@@ -60,18 +61,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     // A coluna é `bytea`: o PostgREST a lê e a grava como `\x` + hexadecimal. É este mesmo valor que se compara no retry.
     const hash = `\\x${createHash("sha256").update(JSON.stringify(input)).digest("hex")}`;
 
-    /** A chave guardada que ainda vale: as que passaram de 24 h (`expires_at`) NÃO reproduzem. */
-    const lerChave = async () => {
-      const { data } = await supabase
-        .from("idempotency_keys")
-        .select("request_hash, response_body")
-        .eq("organization_id", orgId)
-        .eq("key", chave!)
-        .eq("endpoint", ENDPOINT)
-        .gt("expires_at", new Date().toISOString())
-        .maybeSingle();
-      return data as { request_hash: string; response_body: unknown } | null;
-    };
+    /** O recibo da chave: só da organização e DE QUEM chama (P1d-3), pelo cliente de serviço. */
+    const recibo = chave
+      ? reciboDeIdempotencia({ organizationId: orgId, userId: authz.user.id, endpoint: ENDPOINT, chave })
+      : null;
+    const lerChave = async () => (recibo ? recibo.ler() : null);
     /** Mesmo corpo: reproduz a resposta guardada. Outro corpo com a mesma chave: recusa, sem gravar. */
     const decidir = (guardada: { request_hash: string; response_body: unknown }): Response => {
       if (guardada.request_hash !== hash) {
@@ -109,10 +103,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
 
     if (chave) {
-      const { error: erroDaChave } = await supabase.from("idempotency_keys").insert({
-        organization_id: orgId,
-        key: chave,
-        endpoint: ENDPOINT,
+      const { error: erroDaChave } = await recibo!.gravar({
         request_hash: hash,
         response_body: department,
         status_code: 201,
