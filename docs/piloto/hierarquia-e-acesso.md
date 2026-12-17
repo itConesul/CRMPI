@@ -92,7 +92,7 @@ Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "O
 | C4 | **Compromisso da agenda** | todos | todos | os da conversa que ela vê; sem conversa: ❓ | idem | ❓ | M-18 |
 | C5 | **Notificação / Central de avisos** | tudo | avisos de conversa que ela vê; **todo** aviso do tipo "operação" (roteamento, envio travado, acesso removido…), ⚠️ D-7: de **qualquer unidade** | avisos de conversa que ela vê; avisos sem conversa de tipos "geral" são da organização inteira (⚠️ D-7) | idem | ⚠️ D-7 → **decidido**: segue o acesso ao funil/departamento/unidade de origem (7.0) | M-19 · `acesso-removido-avisa-gerente` |
 | C6 | **Métricas por atendente / atrito** | todas | só o que a sessão dela enxerga | só o que ela enxerga | idem | ✅ (as funções rodam com a permissão de quem chama) | M-20 |
-| C7 | **Relatório de atividades** | tudo | ⚠️ D-2 | ⚠️ D-2 | ⚠️ D-2 | ⚠️ D-2: a função filtra só por organização | M-21 |
+| C7 | **Relatório de atividades** | tudo | só o que vê | só o que vê | só o que vê | tudo (D-2 provado: a função é *invoker* e a policy da atividade herda o card) | M-21 |
 | C8 | **Busca** (listas com campo de busca; a paleta de comandos só navega) | tudo | o que ela vê (as listas passam pela regra) | idem | idem | ✅ nas telas. Ferramenta de busca do MCP: o token lê a organização inteira (P1c) | M-22 |
 | C9 | **Ferramenta MCP / token de API** | token da organização: tudo; token de departamentos: os departamentos dele | idem (o token não carrega papel nem pessoa) | idem | idem | ✅ por decisão (P1c): **só admin cria token, e o token lê os dados da organização inteira** (o papel dele vem do escopo `role:`, não de quem o criou) (a rota e `fn_criar_api_token`; travado por `token-so-admin-cria`). Token de não-admin exige o caminho completo, pós-piloto | M-23 |
 | C10 | **Agente de IA nativo** | — | — | — | — | ✅ lê tudo da organização por desenho; **escreve só nos funis marcados** (`pipeline_ids`). Fora do piloto isolar a leitura dele | M-24 |
@@ -215,10 +215,10 @@ criou, de quem recebeu e do gerente/admin. Entra no P1 e na lista de pendências
 unidade de quem criou ou de quem recebeu** (`fn_can_view_task`): gerente de outra unidade não a vê, e criador/responsável sem
 unidade nenhuma só a veem eles e o admin. Criador e responsável veem a própria tarefa mesmo com o negócio fora do alcance.
 
-**D-2 · Relatório de atividades (`fn_activity_report`) filtra só por organização.** A função roda com permissão elevada e,
-pelo que li, não consulta funil nem unidade; qualquer papel (até o leitor) alcança a atividade de todos os negócios.
-→ *Recomendo:* para quem não é admin, **esconder** o relatório com o interruptor ligado no piloto, e corrigir depois
-(é recurso fora do piloto: relatórios avançados). Entra como pendência até esconder.
+**D-2 · Relatório de atividades (`fn_activity_report`). Medido: respeita o alcance.** A leitura anterior estava errada: a função é
+`security invoker` (sem `security definer`) e a policy de SELECT de `crm_lead_activities` herda a visibilidade do card, então a
+contagem de quem consulta só soma atividade dos negócios que ele vê. Prova, com o interruptor ligado e desligado:
+`tests/invariants/p1d3-relatorio-de-atividade-por-alcance.test.ts`. Nada a esconder.
 
 **D-3 · Participante do negócio não torna o contato visível.** A regra de contato olha o negócio principal e a conversa, não
 os participantes. O atendente vê "Fulano (indicador)" na lista do negócio e leva 404 ao abrir.
