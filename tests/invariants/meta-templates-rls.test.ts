@@ -87,16 +87,18 @@ describe("0088 · o espelho de templates da Meta chega ao clone", () => {
     expect(
       sql(`select policyname from pg_policies
             where schemaname = 'public' and tablename = 'meta_templates' and permissive = 'PERMISSIVE' order by 1`),
-    ).toBe("tenant_isolation_meta_templates_all");
+    ).toBe("meta_templates_select");
   });
 
-  it("membro da org A escreve na própria org e lê de volta", () => {
+  it("membro da org A NÃO escreve (só o servidor sincroniza, P1d-2) e lê de volta o que o servidor gravou", () => {
     expect(
       writeCountAs(
         MT_MEMBER_A,
         `insert into public.meta_templates ${COLS} values ${values(MT_ORG_A, "pedido_confirmado", "pt_BR")}`,
       ),
-    ).toBe(1);
+    ).toBe(0);
+    // O servidor (service_role, que não passa por policy) grava; aqui o superusuário faz o papel dele.
+    sql(`insert into public.meta_templates ${COLS} values ${values(MT_ORG_A, "pedido_confirmado", "pt_BR")};`);
     expect(
       countAs(
         MT_MEMBER_A,
