@@ -92,8 +92,11 @@ Resolve: a precedência entre número com departamento (#135), URA (#73) e fila 
 ### DT-02 · Nota ao transferir
 **DECISÃO DO DONO · 2026-12-16 · transferência (#68, #162)**
 
-- A nota é **obrigatória** quando a conversa muda de **departamento** ou de **unidade**.
-- A nota é **opcional** quando a transferência é **dentro do mesmo departamento**.
+- A nota é **obrigatória em toda transferência**, por colega ou por setor, para dar contexto ao próximo atendente.
+
+> **Alterada em 2026-12-17 (DECISÃO DO DONO · spec 68b, #311).** Até 2026-12-16 a nota era obrigatória só quando a
+> conversa mudava de **departamento** ou de **unidade**, e **opcional** dentro do mesmo departamento. Fonte: comentário
+> "DECISÃO DO DONO · 2026-12-17 · spec 68b" no PR #311.
 
 Resolve: o conflito entre o motivo opcional da #68 e a nota obrigatória da #162.
 

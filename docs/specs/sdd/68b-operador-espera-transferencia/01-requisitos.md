@@ -5,6 +5,11 @@ A #68 pede três coisas além da distribuição (spec A): o operador alterna **O
 da roleta; a lista mostra **há quanto tempo o cliente espera** (verde < 5 min, amarelo 5–15, vermelho > 15);
 e a conversa pode ser **transferida para um colega ou para um setor**, com motivo registrado na timeline.
 
+**Decisões de 2026-12-17 (dono do produto, comentário no PR #311) entram aqui:** a espera conta só o expediente
+(DT-03), a nota é obrigatória em toda transferência (altera a DT-02), o gerente escolhe setor só entre as unidades a que
+tem acesso, e os interruptores `department_isolation` e `unit_access` ficam ligados no piloto. Os requisitos RF-07,
+RF-11 a RF-14 e RF-17 e os critérios CA-06, CA-08, CA-10, CA-15, CA-16 e CA-18 a CA-20 trazem essas decisões.
+
 A medição em `14209ed` mostrou que o texto da issue está desatualizado em um ponto e revelou dois buracos:
 
 - **O motivo da transferência já vai para a timeline** (`app/api/v1/conversations/[id]/transfer/route.ts`,
@@ -28,6 +33,9 @@ mandar a conversa para o setor certo.
 - Notificar o setor de destino além do que a distribuição já faz.
 - Relatório de TME (tempo médio de espera) ou histórico de espera por atendente (`fn_attendant_metrics`).
 - Mudar o modo de distribuição, a capacidade ou o expediente.
+- Expediente **por departamento**: não existe. Onde a DT-03 diz "expediente do departamento" vale o **da organização**
+  (`organizations.settings.business_hours`), pela nota da própria DT-03. Quando o expediente por departamento existir,
+  entra primeiro em `docs/produto/decisoes-transversais.md`.
 
 ## Requisitos
 | ID | Requisito | Origem |
@@ -38,15 +46,16 @@ mandar a conversa para o setor certo.
 | RF-04 | Se a gravação falha, o controle volta ao estado anterior e diz o que aconteceu. | acréscimo: sem isso a tela mente sobre estar no rodízio |
 | RF-05 | `viewer` e acompanhamento de suporte não veem o controle. | acréscimo: a rota recusa os dois |
 | RF-06 | Uma conversa **espera resposta** quando está aberta e tem mensagem do cliente sem resposta posterior: `last_inbound_at` preenchido e (`last_outbound_at` vazio ou anterior). Calculado, sem coluna nova. | #68 + DIRC "Calcular" |
-| RF-07 | A lista mostra, nas conversas que esperam, o tempo e a cor: verde abaixo de 5 min, amarelo de 5 a 15, vermelho acima de 15. A cor nunca é a única informação: o tempo aparece em texto. | #68 |
+| RF-07 | A lista mostra, nas conversas que esperam, o tempo e a cor: verde abaixo de 5 min, amarelo de 5 a 15, vermelho acima de 15. **Os minutos e a cor contam só o expediente da organização** (fora dele o relógio para), e ao lado aparece o **tempo corrido** (ex.: amarelo, "62 h corridas"). Sem expediente configurado, ou com a leitura dele falhando, o tempo útil é igual ao corrido. A cor nunca é a única informação: o tempo aparece em texto. | #68 + DT-03 (dono, 2026-12-17) |
 | RF-08 | Ao responder, o indicador some sem recarregar a página. | #68, aceite (2): "o badge some na hora" |
 | RF-09 | Sem ação do usuário, o tempo e a cor se atualizam ao longo do tempo. | acréscimo |
 | RF-10 | Conversa que a IA atende (sem humano no comando) não entra na conta de espera. | acréscimo: o cliente espera o robô, não uma pessoa. Q-4 |
-| RF-11 | Transferir para colega, com motivo opcional, continua como hoje e o motivo aparece na timeline da conversa. | #68 (já existe) |
-| RF-12 | Gerente e administrador transferem a conversa **para um departamento**, com motivo opcional. A conversa passa a pertencer a ele, fica sem dono e a distribuição (spec A) a entrega a um membro. | #68: "transferir para colega ou setor" |
-| RF-13 | A transferência para setor só é oferecida com o isolamento por departamento ligado. | acréscimo: desligado, vale o departamento do número (`lib/routing/eligibles.ts:47`) e a troca não mudaria quem recebe |
-| RF-14 | A transferência para setor deixa um registro na timeline (com o motivo) e uma entrada de audit. | #68 |
+| RF-11 | Transferir para colega **exige nota** (o campo `reason` deixa de ser opcional), e a nota aparece na timeline da conversa. Muda o comportamento de hoje, em que o motivo é opcional. | #68 (já existe) + DT-02 alterada (dono, 2026-12-17) |
+| RF-12 | Gerente e administrador transferem a conversa **para um departamento**, com **nota obrigatória**. O gerente escolhe só entre os departamentos das **unidades a que tem acesso** (no piloto, uma unidade); o administrador, entre todos. A conversa passa a pertencer ao departamento, fica sem dono e a distribuição (spec A) a entrega a um membro. | #68: "transferir para colega ou setor" + DT-01 e DT-02 (dono, 2026-12-17) |
+| RF-13 | A transferência para setor só é oferecida, e a rota só a aceita, com o interruptor **`department_isolation`** ligado. No piloto ele fica ligado, junto com `unit_access` (dono, 2026-12-17). | acréscimo: desligado, vale o departamento do número (`lib/routing/eligibles.ts:47`) e a troca não mudaria quem recebe |
+| RF-14 | A transferência para setor deixa um registro na timeline (com a nota) e uma entrada de audit. | #68 |
 | RF-15 | Se o departamento de destino não tem ninguém disponível, a conversa espera na fila e o gerente é avisado na própria tela, antes de confirmar. | spec A, RF-03 |
+| RF-17 | Quando o destino tira a conversa da vista de quem transfere (departamento fora das unidades a que a pessoa tem acesso, ou setor diferente do dela com o isolamento ligado), o diálogo **avisa antes de confirmar**. | decisão do dono, 2026-12-17 (item 2) |
 | RNF-01 | T1 e T2 não mudam schema, função nem política. A T3 traz UMA função nova no banco, `fn_conversation_transfer_department` (troca o setor, libera o dono e grava o evento numa transação), com a tripla de schema completa. | decisão do dono (Q-1, 2026-12-13) |
 | RNF-02 | `organization_id` e o usuário vêm da sessão, nunca do corpo. | `CLAUDE.md` |
 
@@ -58,18 +67,21 @@ mandar a conversa para o setor certo.
 | CA-03 | RF-04 | unitário | Quando a gravação falha, o controle volta e a mensagem de erro aparece. |
 | CA-04 | RF-05 | unitário | Com papel `viewer`, ou com acompanhamento de suporte, o controle não é renderizado. |
 | CA-05 | RF-06 | unitário | Aberta com cliente às 10:00 e resposta às 10:05: não espera. Com cliente às 10:10 depois da resposta: espera. Sem resposta alguma: espera. Fechada: não espera. |
-| CA-06 | RF-07 | unitário | 4 min59 → verde; 5 min → amarelo; 15 min → amarelo; 15 min01 → vermelho. O texto traz o tempo. |
+| CA-06 | RF-07 | unitário | Dentro do expediente: 4 min59 → verde; 5 min → amarelo; 15 min → amarelo; 15 min01 → vermelho. Com expediente 09:00–18:00, cliente às 17:55 e agora 09:05 do dia seguinte: 10 min de expediente → amarelo, e o texto traz também o tempo corrido (15 h 10 min). Cliente às 19:00 e agora 20:00: 0 min de expediente → verde, com 1 h corrida no texto. Sem expediente configurado: útil igual ao corrido. |
 | CA-07 | RF-08 | tela | Conversa vermelha na lista; o atendente responde; o indicador some sem recarregar. |
-| CA-08 | RF-09 | unitário | Com o relógio avançando, a cor muda ao cruzar 5 e 15 min, sem nova consulta. |
+| CA-08 | RF-09 | unitário | Com o relógio avançando dentro do expediente, a cor muda ao cruzar 5 e 15 min de expediente, sem nova consulta de conversa. Fora do expediente a cor não muda, e o tempo corrido do texto continua avançando. |
 | CA-09 | RF-10 | unitário | Conversa em `ai_handling` com `last_inbound_at` antigo não mostra espera. |
-| CA-10 | RF-11 | tela | Transferir para colega com motivo "cliente pediu financeiro": a timeline mostra "Transferiu a conversa: cliente pediu financeiro". |
+| CA-10 | RF-11 | tela | Transferir para colega com a nota "cliente pediu financeiro": a timeline mostra "Transferiu a conversa: cliente pediu financeiro". Sem nota, o botão de confirmar fica desabilitado. |
 | CA-11 | RF-12 | integração | Gerente transfere conversa de A (com dono de A) para B; ela passa a ter departamento B e nenhum dono; a rodada seguinte a entrega a um membro de B. |
 | CA-12 | RF-12 | unitário | `agent` chamando a transferência para setor recebe 403 e nada muda. |
 | CA-13 | RF-12 | unitário | Setor que não existe, ou de outra organização: 404/422 e nada muda. |
 | CA-14 | RF-12 | integração | Se a liberação do dono falha dentro da função, a transação inteira é desfeita: setor e dono ficam como estavam e a resposta é erro. Não existe estado parcial. |
-| CA-15 | RF-13 | unitário | Com o isolamento desligado, a opção de setor não aparece e a rota recusa. |
-| CA-16 | RF-14 | unitário | A transferência para setor grava a atividade com o motivo e o audit `conversation.transferred` com `to_department_id`. |
+| CA-15 | RF-13 | unitário | Com `department_isolation` desligado, a opção de setor não aparece e a rota recusa. |
+| CA-16 | RF-14 | unitário | A transferência para setor grava a atividade com a nota e o audit `conversation.transferred` com `to_department_id`. |
 | CA-17 | RF-15 | tela | Setor sem ninguém disponível: o diálogo avisa antes de confirmar; confirmando, a conversa vai para a fila. |
+| CA-18 | RF-11, RF-12 | unitário | Transferir, para colega ou para setor, sem `reason` (ausente, vazio ou só espaços): a rota responde 422 e nada muda. |
+| CA-19 | RF-12 | unitário | Gerente com acesso só à unidade A: o diálogo lista só os departamentos de A, e a rota recusa `to_department_id` de departamento da unidade B sem mudar nada. Administrador: lista e aceita os de todas as unidades. |
+| CA-20 | RF-17 | tela | Gerente escolhe um destino que tira a conversa da vista dele: o diálogo mostra o aviso antes de confirmar. Destino que ele continua vendo: sem aviso. |
 
 ## Riscos
 - **A transferência para setor é atômica, e por isso é schema.** Decisão do dono (Q-1): a troca de setor e a
@@ -79,6 +91,13 @@ mandar a conversa para o setor certo.
 - **Dono antigo perde a conversa de vista.** Com o isolamento ligado, quem não é do setor novo deixa de vê-la
   quando o setor muda (`fn_can_view_conversation`). É a intenção, e o diálogo diz isso.
 - **Espera na Fila × espera em "Minhas":** a mesma conversa pode estar vermelha nas duas visões. É o mesmo dado.
+- **A espera passa a depender do expediente da organização.** O relógio de espera precisa conhecer
+  `organizations.settings.business_hours` na tela (ver `02-design.md` §2.2). Organização sem expediente vê tempo corrido;
+  esse é o comportamento "sempre dentro" de `dentroDoExpediente`, e é falha aberta de propósito.
+- **A nota obrigatória muda um contrato que já existe.** `POST /api/v1/conversations/[id]/transfer` hoje aceita sem
+  `reason`. Quem chama sem ele passa a receber 422. Chamadores a conferir na T3: `components/inbox/ReassignDialog.tsx`,
+  `components/inbox/CRMSidePanel.tsx`, `hooks/inbox/useTransferConversation.ts` e a ferramenta MCP em
+  `lib/mcp/tools/governance.ts`. **NÃO VERIFICADO:** o que cada um envia hoje.
 - **Ruído de cor:** limiares fixos em 5/15 min podem não servir a todo negócio (Q-2).
 
 ## Perguntas em aberto
@@ -89,3 +108,4 @@ mandar a conversa para o setor certo.
 | Q-3 | Entra o detector de inatividade da spec 04 §8.2 (15 min sem mouse/teclado vira Offline)? | Não. O auto-offline por aba fechada já existe; mudar o sentido de "Online" para "está mexendo agora" é decisão de produto |
 | Q-4 | A espera conta só conversa com humano no comando (ou na Fila)? | Sim: o cliente que fala com o robô não está esperando um atendente |
 | Q-5 | A opção de setor some com o isolamento desligado? | Sim (RF-13): nesse modo a troca não muda quem recebe |
+| Q-6 | Com `unit_access` **desligado** (fora do piloto), o gerente escolhe entre todos os departamentos da organização ou só entre os da própria unidade? O dono decidiu só o piloto (ambos ligados). | Todos os da organização: sem o interruptor ligado não há "unidades a que ele tem acesso" para restringir. **Pendente do dono** |
