@@ -270,8 +270,7 @@ interruptor ligado). `lgpd_requests` saiu da pendência 3. O que resta nela: as 
 **D-7 · Central de avisos: o gerente vê os avisos de operação de todas as unidades.** Para os tipos "operação"
 (roteamento sem responsável, envio travado, acesso removido…), a regra é "gerente ou mais", **sem unidade**. Os outros
 tipos sem conversa são da organização inteira. A spec dizia "itens da unidade dele".
-→ *Recomendo:* o aviso carrega o departamento/funil de origem, e o gerente só recebe o da unidade dele; admin vê todos.
-Se o dono preferir o simples no piloto: avisos de operação só para o admin.
+→ **Decidido e feito no P1d-3 (migration 0280, o simples do piloto):** aviso COM conversa segue a visibilidade da conversa; aviso de operação SEM conversa é só do admin com o acesso por unidade ligado (desligado, segue como hoje). Prova: `tests/invariants/p1d3-avisos-sem-origem.test.ts`.
 
 **D-8 · Contato órfão visível a todo gerente.** Decidido (Q-6). Num piloto de duas empresas, um contato recém-importado
 (sem negócio) aparece para o gerente da outra unidade.

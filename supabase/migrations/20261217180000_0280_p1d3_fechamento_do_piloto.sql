@@ -88,3 +88,63 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function private_acesso.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) from public, anon;
 grant execute on function private_acesso.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) to authenticated, service_role;
+
+-- ---- D-7: aviso sem conversa de origem, com o acesso por unidade ligado, é só do admin (migration 0280) ----
+-- Aviso COM conversa já segue a visibilidade da conversa (o ramo `conversation_id is not null`). Os de "operação" SEM conversa
+-- (roteamento, envio travado, acesso removido...) eram do gerente de QUALQUER unidade; ligado o interruptor, passam a ser só do
+-- admin (decisão do dono, 2026-12-17: o simples no piloto). Desligado, segue como hoje (gerente). Sem coluna nova.
+-- As policies são RESTRITIVAS e ficam no FIM do arquivo (o apêndice anterior as recria na re-aplicação).
+drop policy if exists conversa_visivel_agent_inbox_items_select on public.agent_inbox_items;
+create policy conversa_visivel_agent_inbox_items_select on public.agent_inbox_items as restrictive for select to authenticated
+  using (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin()
+      or public.fn_role_at_least(agent_inbox_items.organization_id, case when public.fn_unit_access_on(agent_inbox_items.organization_id) then 'admin' else 'manager' end)
+    else true
+  end);
+drop policy if exists conversa_visivel_agent_inbox_items_update on public.agent_inbox_items;
+create policy conversa_visivel_agent_inbox_items_update on public.agent_inbox_items as restrictive for update to authenticated
+  using (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin()
+      or public.fn_role_at_least(agent_inbox_items.organization_id, case when public.fn_unit_access_on(agent_inbox_items.organization_id) then 'admin' else 'manager' end)
+    else true
+  end)
+  with check (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin()
+      or public.fn_role_at_least(agent_inbox_items.organization_id, case when public.fn_unit_access_on(agent_inbox_items.organization_id) then 'admin' else 'manager' end)
+    else true
+  end);
+drop policy if exists conversa_visivel_agent_inbox_items_delete on public.agent_inbox_items;
+create policy conversa_visivel_agent_inbox_items_delete on public.agent_inbox_items as restrictive for delete to authenticated
+  using (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin()
+      or public.fn_role_at_least(agent_inbox_items.organization_id, case when public.fn_unit_access_on(agent_inbox_items.organization_id) then 'admin' else 'manager' end)
+    else true
+  end);
