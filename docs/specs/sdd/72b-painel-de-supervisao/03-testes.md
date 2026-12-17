@@ -24,7 +24,9 @@ são confirmados na implementação.
 | RNF-03 | CA-12 | E2E (medição) | `tests/e2e/painel-de-supervisao.spec.ts::CA-12` | T3 | `playwright test …` | pendente |
 | RF-10 | CA-13 | unitário | `tests/unit/navegacao-completude.test.ts` (existe) | T2 | `pnpm exec vitest run tests/unit/navegacao-completude.test.ts` | pendente |
 | RNF-04 | CA-14 | integração + E2E | `tests/invariants/painel-supervisao.test.ts::organização vazia`; E2E `CA-14` | T0, T3 | idem | pendente |
-| RF-07 | CA-15 | unitário | `app/app/supervisao/_painel.test.tsx::os cartões levam às abas` | T2 | `pnpm exec vitest run app/app/supervisao` | pendente |
+| RF-07 | CA-15 | unitário | `app/app/supervisao/_painel.test.tsx::mostra os quatro números e cada contador leva à aba dele` | T2 | `pnpm exec vitest run app/app/supervisao` | pendente |
+| RNF-04 | CA-14 (tela) | unitário | `app/app/supervisao/_painel.test.tsx::organização vazia…` | T2 | idem | pendente |
+| RNF-05 | risco 4 (tela) | unitário | `app/app/supervisao/_painel.test.tsx::acima do limite: mostra o motivo da rota, nenhum número, e chama a rota UMA vez` | T2 | idem | pendente |
 
 ## Como cada prova é feita (e como ela é sabotada)
 **Regra desta spec:** toda prova nova é **sabotada uma vez** antes de ser dada como válida, e o resultado
@@ -34,7 +36,9 @@ entra no PR. Prova que passa com a função quebrada não prova nada.
 |---|---|
 | CA-02 | Trocar o critério da Fila na função por `status in ('open','pending')`. |
 | CA-02 (rota) | Passar `p_fila_inclui_automatico: automaticoDaOrg ?? false` em vez de derivar de `comandosDaFila`. **Feita na T1: 3 de 9 casos reprovaram.** |
-| risco 4 (rota) | Desligar o ramo do `57014`. **Feita na T1: 1 de 9 reprovou** (o timeout virou `500 internal_error`). |
+| risco 4 (rota) | Desligar o ramo do `57014`. **Feita na T1: 1 de 9 reprovou** (o timeout virou `500 internal_error`). Voltar o status para `503`: **feita na T2, 1 de 9 reprovou.** |
+| CA-15 | Trocar o destino de "Em atendimento" para `?filter=mine`. **Feita na T2: 1 de 5 reprovou.** |
+| risco 4 (tela) | Tirar o `retry: false` do hook. **Feita na T2: 2 de 5 reprovaram** (o erro de volume chamou a rota mais de uma vez). |
 | CA-03 | Tirar o filtro de status terminal de "Em atendimento". |
 | CA-04 | Trocar `date_trunc('day', now() at time zone o.timezone)` por `date_trunc('day', now())`. **Roda com o relógio do banco entre 00h e 03h UTC** (fuso de São Paulo), senão os dois dias coincidem e a sabotagem não aparece; é a mesma janela que já derrubou `agenda` (#314). |
 | CA-05 | Contar mensagem do robô (`sent_by_user_id is null`) como resposta. |
