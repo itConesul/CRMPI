@@ -113,6 +113,17 @@ Sem mudar a publicação (schema):
 `X-Request-Id`. Org da organização ativa. Sem auditoria (leitura). `403` para papel menor; `404`/`500`
 com o mesmo formato de erro das demais rotas.
 
+**Como a T1 implementou** (`app/api/v1/supervision/route.ts`):
+- `p_fila_inclui_automatico = comandosDaFila(automaticoDaOrg).includes("automatico")`. O parâmetro é o
+  **inverso** do fato: organização **sem** automático no ar => a Fila inclui o comando automático. Passar
+  `automaticoDaOrg` direto trocaria os dois casos (sabotagem provada no `route.test.ts`).
+- Cada operador ganha, na rota, `name` (só `full_name`, por `nomesDosAtendentes`; `null` sem service role) e
+  `last_heartbeat_at` (de `attendant_availability`, pelo client do usuário). É o horário que a §Operadores
+  pede ao lado do Online/Offline; a função não muda. Falha nessa leitura deixa o campo `null` e não derruba
+  o painel.
+- `statement_timeout` (SQLSTATE `57014`) => `503 painel_acima_do_limite`, sem número nenhum (risco 4 do
+  `05-revisao.md`). Qualquer outro erro do banco => `500 internal_error`.
+
 ### Tela
 `app/app/supervisao/page.tsx`: quatro cartões (cada um é link, RF-07) e a tabela. Textos em português pelo
 dicionário existente. Estados: carregando, vazio explicado (RNF-04), erro com "tentar de novo". Em 390 px a
