@@ -41,9 +41,11 @@ Todas decididas pelo dono do produto em 2026-12-14 ([comentário na #72](https:/
 
    **Isto é proposta de schema** (muda uma função que toda a RLS de acesso usa). Pela regra da #72 ela precisa de proposta na #72 e aprovação do dono antes de qualquer migration. O plano está na #332 e na #72. **Não está neste PR.**
 
-   **Volume que o painel suporta (proposta, a confirmar pelo dono; a medição linear dá cerca de 1,4 ms por conversa da organização hoje):**
-   - **Hoje, sem a #332:** até cerca de **5 000 conversas** na organização, onde a chamada fica abaixo dos 8 s. É interpolação linear entre 3 000 e 30 000: **estimativa, não medida em 5 000**.
-   - **Com a correção acima:** até cerca de **12 000** (mesma interpolação, **estimativa**).
+   **Volume que o painel suporta — limite provisório, decidido pelo dono na #72 em 2026-12-15 (21:17), depois de medir com o interruptor de acesso por unidade ligado e a matriz do piloto:**
+   - **Interruptor ligado: até 5 000 conversas** na organização. Medido com o corpo por `left join` (migration 0277): 7,3 s em 5 000 e 20,1 s em 12 000 (o corpo anterior: 10,8 s e 25,4 s). Em 5 000 a margem para os 8 s é pequena; uma VPS mais lenta que a máquina de medição (Docker no Windows) pode passar.
+   - **Interruptor desligado: até 12 000 conversas.** Medido: 3,0 s em 5 000 e 6,2 s em 12 000.
+   - **O limite só sobe depois de medir de novo.** O ponto de 10 000 é interpolação, não medição. A causa do custo que sobra com o interruptor ligado (a política de `contacts`) é hipótese, e a investigação é a segunda frente da #332.
+   - **Contato invisível conta como "sem trava".** Se quem chama não enxergasse o contato da conversa, a conta trataria a conversa como sem `force_human` e sem bloqueio, o mesmo que `comando_da_conversa(c)` sempre fez. Medido, o caso não ocorre hoje (`fn_can_view_contact` libera o contato a quem vê qualquer conversa dele), e `tests/invariants/painel-supervisao-left-join.test.ts` reprova se uma regra futura separar as duas visibilidades.
    - **Acima disso:** a chamada estoura o `statement_timeout`. O painel **não mostra número parcial nem zero**: a rota devolve erro no mesmo formato das demais e a tela mostra o estado de erro com "tentar de novo" (RNF-04). Ele falha à vista em vez de mentir. A T1 e a T2 tratam e provam o timeout (critério novo a entrar na T1).
    - **Refetch a cada 30 s:** com a chamada perto do limite, ela se repete sem terminar. A T2 não empilha chamadas: uma só em voo por vez (a medir na T2).
 
