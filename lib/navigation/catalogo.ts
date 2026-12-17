@@ -533,6 +533,27 @@ export const NAV_CATALOG = [
     sidebar: true,
   },
   {
+    // O AGORA, não o período: quem espera, quem está sendo atendido e quem está
+    // online neste momento (spec 72b). Mora em Análise porque é observação — a
+    // ação continua na caixa de entrada, para onde cada contador leva. Na mesma
+    // seção das três de cima e não numa "O agora" própria: uma seção de um item
+    // só seria um título a mais no hub sem agrupar nada.
+    //
+    // `manager`: a visão do atendente sobre os colegas é não-objetivo (Q-1).
+    //
+    // FORA do sidebar, por enquanto: ele já estourou a dobra em 900px uma vez
+    // (`navegacao-registry.test.ts`, e2e `navegacao.spec.ts`), e o grupo tem três
+    // itens nele. A porta é o hub `/app/analise` e o ⌘K. Subir para o sidebar é
+    // decisão de produto, a medir na dobra antes.
+    href: "/app/supervisao",
+    label: "Supervisão",
+    description: "Fila, atendimentos em andamento, finalizados hoje, TME e quem está online agora.",
+    icon: "Gauge",
+    group: "analise",
+    section: "Os números do período",
+    minRole: "manager",
+  },
+  {
     // Observabilidade, não configuração: por isso não fica junto dos agentes.
     href: "/app/ai/evolution",
     label: "Evolução da IA",

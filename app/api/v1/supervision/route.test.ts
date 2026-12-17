@@ -183,7 +183,9 @@ describe("GET /api/v1/supervision", () => {
     const { GET } = await import("./route");
     const res = await GET(req());
 
-    expect(res.status).toBe(503);
+    // 422, não 503: o 503 é repetido sozinho pelo apiClient e pelo TanStack, e
+    // cada repetição é outra leitura de ~8 s que estoura de novo.
+    expect(res.status).toBe(422);
     const body = (await res.json()) as { data?: unknown; error: { code: string; message: string } };
     expect(body.error.code).toBe("painel_acima_do_limite");
     expect(body.error.message).toMatch(/conversas/);

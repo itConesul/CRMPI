@@ -8605,6 +8605,33 @@ export const DICIONARIO: Traducoes = {
   "Saia da conta atual e abra o link do convite de novo.": { es: "Cierra la sesión actual y abre de nuevo el enlace de la invitación." },
   "Já existe uma conta para este e-mail. Entre, ou use Esqueci minha senha.": { es: "Ya existe una cuenta para este correo. Entra, o usa Olvidé mi contraseña." },
   "Já tenho conta": { es: "Ya tengo cuenta" },
+  // ---- Painel de supervisão (spec 72b, T2) ----
+  Supervisão: { es: "Supervisión" },
+  "O atendimento agora: quem espera, quem está sendo atendido e quem está online.": {
+    es: "La atención ahora: quién espera, quién está siendo atendido y quién está en línea.",
+  },
+  "Fila, atendimentos em andamento, finalizados hoje, TME e quem está online agora.": {
+    es: "Cola, atenciones en curso, finalizadas hoy, TMR y quién está en línea ahora.",
+  },
+  "A organização tem mais conversas do que o painel consegue ler a tempo. Os números não foram mostrados para não exibir uma contagem incompleta.": {
+    es: "La organización tiene más conversaciones de las que el panel puede leer a tiempo. Los números no se mostraron para no exhibir un conteo incompleto.",
+  },
+  "Não foi possível carregar o painel.": { es: "No se pudo cargar el panel." },
+  Agora: { es: "Ahora" },
+  "Na fila": { es: "En cola" },
+  "Finalizados hoje": { es: "Finalizadas hoy" },
+  "TME médio": { es: "TMR promedio" },
+  TME: { es: "TMR" },
+  "sessões respondidas hoje": { es: "sesiones respondidas hoy" },
+  "Nenhuma sessão respondida hoje": { es: "Ninguna sesión respondida hoy" },
+  "Ninguém atendendo ainda.": { es: "Nadie atendiendo todavía." },
+  "Quem tem papel de atendente, gerente ou administrador aparece aqui, com o status e as conversas abertas.": {
+    es: "Quien tiene rol de agente, gerente o administrador aparece aquí, con su estado y sus conversaciones abiertas.",
+  },
+  Operadores: { es: "Operadores" },
+  "Chats abertos": { es: "Chats abiertos" },
+  Online: { es: "En línea" },
+  Offline: { es: "Desconectado" },
 };
 
 /**

@@ -17,8 +17,16 @@
  * VOLUME (05-revisao.md, risco 4). Acima do limite provisório decidido pelo dono
  * na #72 (2026-12-15: 5 000 conversas com o acesso por unidade ligado, 12 000
  * desligado) a leitura estoura o `statement_timeout` do papel `authenticated`. A
- * rota devolve `503 painel_acima_do_limite`, sem número nenhum: o painel falha à
+ * rota devolve `422 painel_acima_do_limite`, sem número nenhum: o painel falha à
  * vista em vez de mostrar contagem parcial ou zero.
+ *
+ * 422 E NÃO 503 (corrigido na T2). A T1 respondia 503, e 503 é o status que as
+ * DUAS camadas do cliente repetem sozinhas: o `apiClient` (3 tentativas,
+ * `lib/api/client.ts`) e o `retry` padrão do TanStack (`lib/query/client.ts`,
+ * mais 2). Cada tentativa é uma leitura de ~8 s que vai estourar de novo, então
+ * uma carga do painel virava até 9 leituras pesadas e ~1 min de espera para dar
+ * o mesmo erro. Acima do limite não é indisponibilidade passageira: é a mesma
+ * recusa a cada pedido, até o volume ou a função mudarem.
  */
 import type { NextRequest } from "next/server";
 
@@ -83,7 +91,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         t(
           "A organização tem mais conversas do que o painel consegue ler a tempo. Os números não foram mostrados para não exibir uma contagem incompleta.",
         ),
-        503,
+        422,
         { requestId },
       );
     }
