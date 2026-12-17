@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Painel de supervisão",
+    "subtitle": "O gerente vê o agora (fila, em atendimento, finalizados hoje, TME, quem está online) com o alcance da RLS dele, e cada número leva à aba onde ele age (spec 72b, #72)",
+    "output": "painel-de-supervisao.html",
+    "quality_profile": "standard"
+  },
+  "lanes": [
+    { "id": "pessoas", "label": "Quem vê e quem age" },
+    { "id": "servidor", "label": "Servidor" },
+    { "id": "banco", "label": "Persistência" },
+    { "id": "vivo", "label": "Ao vivo" }
+  ],
+  "mainPath": ["tela", "hook", "rota", "funcao", "conversas", "tela", "inbox"],
+  "nodes": [
+    { "id": "porta", "lane": "pessoas", "col": 1, "type": "config", "label": "lib/navigation/catalogo.ts: Supervisão no grupo analise, manager+, hub /app/analise e ⌘K (fora do sidebar pela dobra de 900 px)" },
+    { "id": "tela", "lane": "pessoas", "col": 2, "type": "frontend", "label": "/app/supervisao: quatro contadores e a tabela por operador (cartões abaixo de md); agent volta para /app/inbox" },
+    { "id": "inbox", "lane": "pessoas", "col": 3, "type": "frontend", "label": "Caixa de entrada: abas Fila, Em atendimento e Finalizadas (?filter=unassigned|attending|closed), onde o gerente age" },
+    { "id": "hook", "lane": "vivo", "col": 2, "type": "lib", "label": "usePainelDeSupervisao: releitura de 30 s só com a aba visível, retry: false, uma leitura em voo por vez (cancelRefetch: false)" },
+    { "id": "realtime", "lane": "vivo", "col": 3, "type": "service", "label": "Supabase Realtime em conversations (herda a RLS), agrupado em 2 s por agruparRecargas" },
+    { "id": "rota", "lane": "servidor", "col": 2, "type": "route", "label": "GET /api/v1/supervision (manager+, client do usuário); 57014 vira 422 painel_acima_do_limite, nunca número parcial" },
+    { "id": "fila", "lane": "servidor", "col": 3, "type": "lib", "label": "orgTemAutomatico + comandosDaFila: a mesma regra da Fila da rota de contadores (o parâmetro é o inverso do fato)" },
+    { "id": "nomes", "lane": "servidor", "col": 4, "type": "lib", "label": "nomesDosAtendentes: só full_name, pelo admin client; null declarado sem service role" },
+    { "id": "funcao", "lane": "banco", "col": 2, "type": "database", "label": "fn_painel_supervisao (SECURITY INVOKER, migrations 0271 e 0277): contadores, TME por sessão e operadores" },
+    { "id": "conversas", "lane": "banco", "col": 3, "type": "database", "label": "conversations + contacts (left join) sob a RLS de quem vê: unidade, departamento, own*" },
+    { "id": "sessoes", "lane": "banco", "col": 4, "type": "database", "label": "demandas + demanda_conversas + messages: a sessão de atendimento e a primeira resposta humana (TME)" },
+    { "id": "presenca", "lane": "banco", "col": 5, "type": "database", "label": "attendant_availability: is_available (Online) e last_heartbeat_at, renovado pelo heartbeat do #310" },
+    { "id": "contadores", "lane": "servidor", "col": 5, "type": "route", "label": "GET /api/v1/conversations/counts: o badge das abas, que o painel tem de igualar (CA-02)" }
+  ],
+  "edges": [
+    { "id": "e1", "from": "porta", "to": "tela", "label": "leva o gerente à tela" },
+    { "id": "e2", "from": "tela", "to": "hook", "label": "lê e se mantém ao vivo" },
+    { "id": "e3", "from": "hook", "to": "rota", "label": "GET a cada 30 s e a cada aviso do Realtime" },
+    { "id": "e4", "from": "realtime", "to": "hook", "label": "avisa mudança de conversa" },
+    { "id": "e5", "from": "conversas", "to": "realtime", "label": "publicação supabase_realtime" },
+    { "id": "e6", "from": "rota", "to": "fila", "label": "resolve o conjunto da Fila" },
+    { "id": "e7", "from": "rota", "to": "funcao", "label": "rpc com o client do usuário" },
+    { "id": "e8", "from": "rota", "to": "nomes", "label": "nome de cada operador" },
+    { "id": "e9", "from": "rota", "to": "presenca", "label": "última atividade ao lado do Online/Offline" },
+    { "id": "e10", "from": "funcao", "to": "conversas", "label": "conta sob a RLS" },
+    { "id": "e11", "from": "funcao", "to": "sessoes", "label": "TME por sessão, janela até a sessão seguinte" },
+    { "id": "e12", "from": "funcao", "to": "presenca", "label": "Online e chats abertos por pessoa" },
+    { "id": "e13", "from": "tela", "to": "inbox", "label": "cada contador abre a aba dele (RF-07)" },
+    { "id": "e14", "from": "contadores", "to": "fila", "label": "a mesma regra, a mesma função" },
+    { "id": "e15", "from": "inbox", "to": "contadores", "label": "badge das abas" }
+  ],
+  "notLinked": [
+    {
+      "from": "tela",
+      "to": "ação sobre a conversa",
+      "why": "o painel só lê; reatribuir, transferir e finalizar continuam na caixa de entrada (não-objetivo da spec)"
+    },
+    {
+      "from": "presenca",
+      "to": "publicação supabase_realtime",
+      "why": "attendant_availability e demandas não estão na publicação; mudar isso é schema (Q-6). Por isso presença e TME vêm pela releitura de 30 s"
+    },
+    {
+      "from": "sessoes",
+      "to": "expediente da organização",
+      "why": "o TME na tela é tempo corrido; contá-lo só no expediente (DT-03, CA-16) muda o corpo da função e pede aprovação de schema na #72"
+    }
+  ]
+}
