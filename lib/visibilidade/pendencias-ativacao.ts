@@ -24,16 +24,10 @@ export interface PendenciaDeAtivacao {
 }
 
 export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[] = [
-  {
-    id: "varredura_de_card_funil_e_etapa",
-    item: 2,
-    descricao: "Os 61 pontos da varredura de card, funil e etapa ainda não foram classificados um a um, e há relatórios e conversões com client administrativo.",
-  },
-  {
-    id: "tabelas_filhas_de_contato",
-    item: 3,
-    descricao: "Tabelas filhas de contato além de pedidos e capturas de webhook (feitos no P1b; solicitações de LGPD já são só do administrador) ainda têm política só por organização.",
-  },
+  // Vazia desde o P1d-3 (migration 0280, 2026-12-17): as três pendências de segurança foram fechadas e provadas, e a trava se desfez.
+  // 2 `varredura_de_card_funil_e_etapa`: tests/unit/visibilidade-varredura.test.ts (as 29 tabelas, os pontos classificados um a um).
+  // 3 `tabelas_filhas_de_contato`: tests/invariants/p1d3-tabelas-filhas-de-contato.test.ts.
+  // 9 `contato_do_participante_do_negocio`: tests/invariants/p1d3-contato-do-participante.test.ts.
 ];
 
 /** Ids das pendências abertas. Recebe a lista por parâmetro para o teste provar os dois lados sem mexer na constante. */

@@ -114,3 +114,18 @@ Hoje **55** pontos (eram 61 em 2026-12-07), acrescentando `crm_leads`, `crm_pipe
 ## (e) Divergências da matriz ainda abertas
 
 D-2 (`fn_activity_report`), D-3 (contato do participante do negócio), D-4 (número → funil de entrada) e D-7 (avisos): `docs/piloto/hierarquia-e-acesso.md`.
+
+## (f) Fechamento no P1d-3 (migration 0280, 2026-12-17)
+
+- `idempotency_keys` só do servidor (`tests/invariants/p1d3-idempotency-so-servidor.test.ts`).
+- D-3 contato do participante (`p1d3-contato-do-participante.test.ts`); D-7 avisos sem origem só do admin (`p1d3-avisos-sem-origem.test.ts`);
+  D-2 relatório de atividade já respeitava o alcance (`p1d3-relatorio-de-atividade-por-alcance.test.ts`).
+- Varredura de AST: `crm_leads`, `crm_pipelines`, `crm_stages` e `crm_lead_links` entraram em `TABELAS_PROTEGIDAS` (29 tabelas). Cada arquivo
+  acusado foi classificado, com o motivo, em `tests/unit/visibilidade-varredura.excecoes.ts`: 6 como `sistema` (runtime, sem pessoa), 21 como
+  dívida `indeterminado` com o veredito escrito (o teto subiu de 25 para 46, registrado ali), e três arquivos já `classificada` ganharam as leituras novas.
+  **Ressalva honesta:** os 21 vereditos foram lidos pelo cabeçalho e pelos chamadores, não provados um a um por teste; o que os vigia é a
+  varredura (arquivo novo ou leitura nova reprova) e a RLS (client de sessão). MCP `crm_close_demand` e a reativação por `lead_id` ficam como
+  exceção consciente da D-5.
+- `tabelas_filhas_de_contato`: varredura de catálogo (`p1d3-tabelas-filhas-de-contato.test.ts`). **Achado lateral, não corrigido:**
+  `calendar_appointments` sem `conversation_id` é legível por qualquer membro da organização (a restritiva libera `conversation_id is null`).
+- As três pendências saíram de `PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO`; a lista está vazia e o `PATCH /settings/unit-access` deixa de dar 409.

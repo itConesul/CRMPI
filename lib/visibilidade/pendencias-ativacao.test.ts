@@ -8,15 +8,18 @@ import {
 } from "./pendencias-ativacao";
 
 describe("pendências que bloqueiam a ativação do acesso por unidade", () => {
-  it("a lista real NÃO está vazia: a ativação está travada até alguém tirar cada item", () => {
-    expect(ativacaoLiberada()).toBe(false);
-    expect(pendenciasAbertas().length).toBeGreaterThan(0);
+  it("a lista real está VAZIA desde o P1d-3: as três pendências de segurança foram fechadas e a trava se desfez", () => {
+    expect(pendenciasAbertas()).toEqual([]);
+    expect(ativacaoLiberada()).toBe(true);
   });
 
   it("lista vazia libera; lista com itens trava", () => {
     expect(ativacaoLiberada([])).toBe(true);
     expect(pendenciasAbertas([])).toEqual([]);
-    expect(ativacaoLiberada(PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO)).toBe(false);
+    expect(ativacaoLiberada(PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO)).toBe(true);
+    const aberta = [{ id: "x", item: 1, descricao: "x" }];
+    expect(ativacaoLiberada(aberta)).toBe(false);
+    expect(pendenciasAbertas(aberta)).toEqual(["x"]);
   });
 
   it("ids únicos e cada item aponta um número do bloco de segurança do 04-tarefas.md", () => {

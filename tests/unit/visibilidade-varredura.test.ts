@@ -69,7 +69,7 @@ describe("CA-6 · o analisador acusa cada forma de leitura (fontes sintéticas)"
 
   it("(c2) `tabela!inner(...)` e alias também são embutidas", () => {
     const a = analisar(
-      `export async function f() { const db = createAdminClient(); return db.from("crm_leads").select("id, c:conversations!inner(id)"); }`,
+      `export async function f() { const db = createAdminClient(); return db.from("contacts").select("id, c:conversations!inner(id)"); }`,
       "x.ts",
     );
     expect(formas(a)).toEqual(["embutida"]);
@@ -88,7 +88,7 @@ describe("CA-6 · o analisador acusa cada forma de leitura (fontes sintéticas)"
   it("(d2) `join` e SQL em constante do mesmo arquivo também contam", () => {
     const a = analisar(
       `import type { Pool } from "pg";
-       const SQL = "select m.id from crm_leads l join messages m on m.contact_id = l.contact_id";
+       const SQL = "select m.id from contacts l join messages m on m.contact_id = l.id";
        export async function f(pool: Pool) { return pool.query(SQL); }`,
       "x.ts",
     );
@@ -361,8 +361,9 @@ export async function g() { return ler("event_log"); }`;
     expect(sessao).toEqual([]);
   });
 
-  it("o conjunto protegido tem as 25 tabelas da spec (20 do F6 + 5)", () => {
-    expect(TABELAS_PROTEGIDAS).toHaveLength(25);
+  it("o conjunto protegido tem as 29 tabelas (20 do F6 + 5 da spec + 4 de card, funil e etapa do P1d-3)", () => {
+    expect(TABELAS_PROTEGIDAS).toHaveLength(29);
+    for (const t of ["crm_leads", "crm_pipelines", "crm_stages", "crm_lead_links"]) expect(TABELAS_PROTEGIDAS).toContain(t);
     expect(TABELAS_PROTEGIDAS).toContain("crm_lead_activities");
     expect(TABELAS_PROTEGIDAS).not.toContain("ai_chunks"); // fora por escolha, depende da P-B da T3.2
   });
