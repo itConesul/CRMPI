@@ -59,45 +59,52 @@ export async function GET(req?: Request): Promise<Response> {
   // convenção da regra: assume que há automático.
   const automaticoDaOrg = await orgTemAutomatico(supabase, org);
 
-  const [fila, automatico, mine, attending, all] = await Promise.all([
-    // A FILA DEIXOU DE SER "sem dono + status de espera".
+  const [porComando, mine, all] = await Promise.all([
+    // FILA, AUTOMÁTICO E EM ATENDIMENTO: UMA PASSADA, NO BANCO.
     //
-    // Aquele par contava como trabalho humano pendente tudo que o robô estava
-    // atendendo: medido na VPS em 2026-08-30, o badge dizia 83 enquanto 47
-    // daquelas conversas tinham o automático no comando. Agora ele conta o mesmo
-    // predicado que a aba pede — e o espelhamento entre badge e aba é vigiado
-    // por `tests/unit/badge-espelha-a-aba.test.ts`, porque um badge que conta o
-    // que a aba não mostra manda o atendente procurar trabalho que não existe.
-    countExact().in("comando_da_conversa", comandosDaFila(automaticoDaOrg)),
-    // A aba "Automático". Antes ela pedia `status='ai_handling'`, escrito por UM
-    // caminho só em produção — por isso vivia quase vazia.
-    countExact().eq("comando_da_conversa", "automatico"),
+    // Antes eram três `count` filtrando por `comando_da_conversa`, o campo
+    // calculado que lê `contacts` duas vezes POR CONVERSA sob a RLS. Medido com a
+    // matriz do piloto (interruptor de unidades ligado, agente): 9,7 a 14,7 s com
+    // 5 000 conversas e até 37,9 s com 12 000 — acima dos 8 s do statement_timeout.
+    // `fn_contadores_por_comando` (migration 0275) lê o contato por `left join` e
+    // devolve os três juntos. A regra do comando segue sendo UMA
+    // (`fn_comando_da_conversa`) e o conjunto da Fila segue vindo de
+    // `comandosDaFila`: a função não ganha segunda cópia de nenhum dos dois.
+    //
+    // A FILA DEIXOU DE SER "sem dono + status de espera": aquele par contava como
+    // trabalho humano pendente tudo que o robô estava atendendo (medido na VPS em
+    // 2026-08-30: badge 83, 47 delas com o automático no comando). O espelhamento
+    // entre badge e aba é o que `tests/invariants/contadores-por-comando.test.ts` prende.
+    // "Em atendimento" exclui as terminais, como a aba (`tabToFilter`).
+    supabase.rpc("fn_contadores_por_comando", {
+      p_org: org,
+      p_comandos_fila: comandosDaFila(automaticoDaOrg),
+    }),
     countExact()
       .eq("assigned_to_user_id", user.id)
-      .not("status", "in", `(${CONVERSATION_TERMINAL_STATUSES.join(",")})`),
-    // "Em atendimento": o mesmo predicado da aba (`tabToFilter`).
-    countExact()
-      .eq("comando_da_conversa", "humano")
       .not("status", "in", `(${CONVERSATION_TERMINAL_STATUSES.join(",")})`),
     countExact(),
   ]);
 
-  const firstErr = fila.error ?? automatico.error ?? mine.error ?? attending.error ?? all.error;
+  const firstErr = porComando.error ?? mine.error ?? all.error;
   if (firstErr) {
     return fail("internal_error", firstErr.message, 500, { requestId });
   }
 
+  const contadores = (porComando.data ?? {}) as { fila?: number; automatico?: number; attending?: number };
+  const fila = contadores.fila ?? 0;
+
   return ok(
     {
-      fila: fila.count ?? 0,
-      automatico: automatico.count ?? 0,
+      fila,
+      automatico: contadores.automatico ?? 0,
       // `unassigned` continua respondendo, com o MESMO valor de `fila`. É rota
       // `/api/v1/` versionada: campo não some de uma versão para outra, e um
       // cliente com a página aberta desde antes do deploy segue lendo o nome
       // velho até recarregar.
-      unassigned: fila.count ?? 0,
+      unassigned: fila,
       mine: mine.count ?? 0,
-      attending: attending.count ?? 0,
+      attending: contadores.attending ?? 0,
       all: all.count ?? 0,
     },
     { requestId },

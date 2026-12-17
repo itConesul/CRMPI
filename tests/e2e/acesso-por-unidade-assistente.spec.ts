@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 
+import { PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO } from "../../lib/visibilidade/pendencias-ativacao";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
@@ -77,7 +78,7 @@ test.describe("assistente de acesso por unidade", () => {
     await page.reload();
     await expect(secao.getByTestId("acesso-por-unidade-falta-isolamento")).toHaveCount(0);
     await expect(secao.getByTestId("acesso-por-unidade-pendencias")).toBeVisible({ timeout: 20_000 });
-    await expect(secao.locator('[data-testid^="pendencia-"]')).toHaveCount(4);
+    await expect(secao.locator('[data-testid^="pendencia-"]')).toHaveCount(PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO.length);
     await expect(secao.getByTestId("acesso-por-unidade-ligar")).toBeDisabled();
     await page.screenshot({ path: path.join(EVIDENCIA, "02-travado-por-pendencias.png"), fullPage: true });
 

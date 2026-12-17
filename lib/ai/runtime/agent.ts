@@ -115,12 +115,6 @@ interface VersionRow {
   created_by: string | null;
 }
 
-interface AgentRow {
-  id: string;
-  organization_id: string;
-  created_by: string | null;
-}
-
 function buildSentinelRegex(keywords: string[]): RegExp | null {
   const cleaned = keywords.filter((k) => typeof k === "string" && k.trim().length > 0);
   if (cleaned.length === 0) return null;
@@ -282,14 +276,6 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       return await failRun(run, "version_not_found", "agent version missing", startedAt);
     }
 
-    const { data: agentRaw } = await admin
-      .from("ai_agents")
-      .select("id, organization_id, created_by")
-      .eq("id", run.agent_id)
-      .eq("organization_id", run.organization_id)
-      .maybeSingle();
-    const agent = agentRaw as AgentRow | null;
-
     // 4) Load credential. Plaintext lives only in this scope.
     //
     // Duas origens, na MESMA ordem que `resolveOrgLlmConfig` aplica no turno de
@@ -431,8 +417,6 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
     const ephemeral = await mintEphemeralToken({
       organizationId: run.organization_id,
       runId: run.id,
-      versionCreatedBy: version.created_by,
-      agentCreatedBy: agent?.created_by,
     });
     ephemeralTokenId = ephemeral.id;
 

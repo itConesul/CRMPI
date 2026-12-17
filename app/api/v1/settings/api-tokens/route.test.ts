@@ -131,7 +131,7 @@ function clienteAdmin() {
                           id: TOKEN_ID,
                           name: "ci",
                           prefix: "dsk_x",
-                          scopes: ["crm:read"],
+                          scopes: ["mcp:read"],
                           last_used_at: null,
                           expires_at: null,
                           revoked_at: null,
@@ -158,7 +158,7 @@ const URL_ = "http://localhost/api/v1/settings/api-tokens";
 const get = () => new NextRequest(URL_);
 const post = (corpo: unknown) =>
   new NextRequest(URL_, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
-const BASE = { name: "integração do ERP", scopes: ["crm:read"] };
+const BASE = { name: "integração do ERP", scopes: ["mcp:read"] };
 interface Corpo {
   data?: Record<string, unknown> & { plaintext?: string };
   error?: { code: string; message: string; details?: unknown };
@@ -259,6 +259,33 @@ describe("POST: setor de outra organização", () => {
       expect(await r.text()).not.toContain("detalhe interno");
     }
     expect(auditadas).toHaveLength(0);
+  });
+});
+
+describe("POST: escopos de lista fechada (P1c do piloto)", () => {
+  it.each([["crm:read"], ["role:ai_operator"], ["actor:ai_agent"], ["qualquer coisa"]])(
+    "escopo `%s` é recusado com 422, sem criar nada",
+    async (escopo) => {
+      const { POST } = await import("./route");
+      const r = await POST(post({ ...BASE, scopes: ["mcp:read", escopo] }));
+      expect(r.status).toBe(422);
+      expect(rpcs).toHaveLength(0);
+    },
+  );
+
+  it("dois papéis no mesmo token são recusados (nada vira `agent` em silêncio)", async () => {
+    const { POST } = await import("./route");
+    const r = await POST(post({ ...BASE, scopes: ["role:agent", "role:admin"] }));
+    expect(r.status).toBe(422);
+    expect(rpcs).toHaveLength(0);
+  });
+
+  it("a função recusando por não ser admin (42501) responde 403; escopo recusado por ela, 422", async () => {
+    const { POST } = await import("./route");
+    erroDaRpc = { code: "42501", message: "só o administrador da organização cria token" };
+    expect((await POST(post(BASE))).status).toBe(403);
+    erroDaRpc = { code: "22023", message: "escopo desconhecido" };
+    expect((await POST(post(BASE))).status).toBe(422);
   });
 });
 

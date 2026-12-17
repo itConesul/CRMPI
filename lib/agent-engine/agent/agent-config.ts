@@ -86,8 +86,6 @@ export interface PublishedAgentConfig {
    */
   janelaDeAtendimento: JanelaDeAtendimento | null;
   /** criadores (p/ mint do token efêmero de audit — padrão do runtime nativo). */
-  versionCreatedBy: string | null;
-  agentCreatedBy: string | null;
 }
 
 interface Row {
@@ -119,8 +117,6 @@ interface Row {
   pipeline_ids: string[] | null;
   knowledge_source_ids: string[] | null;
   trigger_config: unknown;
-  version_created_by: string | null;
-  agent_created_by: string | null;
 }
 
 const SELECT_AGENT_CONFIG_COLUMNS = `a.operation_mode,a.paused_at,a.operation_revision::text,a.id as agent_id,
@@ -147,9 +143,7 @@ const SELECT_AGENT_CONFIG_COLUMNS = `a.operation_mode,a.paused_at,a.operation_re
             v.operator_tool_ids,
             v.pipeline_ids,
             v.knowledge_source_ids,
-            v.trigger_config,
-            v.created_by as version_created_by,
-            a.created_by as agent_created_by`;
+            v.trigger_config`;
 
 /** Mapeamento Row (snake_case do banco) → PublishedAgentConfig, compartilhado
  * pelas duas variantes de loader (por channel_session e por agent id). */
@@ -215,8 +209,6 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
     // Leitura DEFENSIVA e que falha ABERTA: jsonb livre com shape estranho vira
     // `null` (sem janela ⇒ atende sempre), nunca uma mordaça acidental.
     janelaDeAtendimento: lerJanelaDeAtendimento(r.trigger_config),
-    versionCreatedBy: r.version_created_by,
-    agentCreatedBy: r.agent_created_by,
   };
 }
 

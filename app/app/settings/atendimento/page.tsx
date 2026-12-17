@@ -22,7 +22,9 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { DEFAULT_VISIBILITY_MODE, ROLE_RANK, type VisibilityMode } from "@/lib/auth/types";
 import { FUSO_PADRAO_DO_EDITOR, podeEditarOExpediente } from "@/lib/expediente/editor";
 import { lerExpediente } from "@/lib/expediente/expediente";
+import { lerMapaDeCores } from "@/lib/conversas/cores-da-etiqueta";
 import { routingConfigSchema } from "@/lib/schemas";
+import { canonicalConversationTagsSchema } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 import { lerSetorLigado } from "@/lib/visibilidade/carregar";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
@@ -32,6 +34,7 @@ import { AcessoPorUnidadeSecao } from "./_acesso-por-unidade";
 import { UnidadesSecao } from "./_unidades";
 import { AtendimentoForm } from "./_form";
 import { ExpedienteSecao } from "./_expediente";
+import { EtiquetasSecao } from "./_etiquetas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -104,7 +107,7 @@ export default async function AtendimentoSettingsPage() {
   }
 
   // Tokens que o isolamento restringe (T6b). Só o admin os lê (RLS) e só ele vê o interruptor. Os efêmeros do agente
-  // (`dsk_run_`) ficam de fora: duram minutos e não são integração de ninguém.
+  // (`kind = 'runtime'`) ficam de fora: duram minutos e não são integração de ninguém.
   let tokensRestritos: number | null = null;
   if (activeOrg.role === "admin") {
     const { count, error } = await supabase
@@ -113,7 +116,7 @@ export default async function AtendimentoSettingsPage() {
       .eq("organization_id", activeOrg.orgId)
       .eq("department_scope", "departments")
       .is("revoked_at", null)
-      .not("prefix", "like", "dsk_run_%")
+      .eq("kind", "user")
       .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
     if (!error && count !== null) tokensRestritos = count;
   }
@@ -149,6 +152,11 @@ export default async function AtendimentoSettingsPage() {
         tokensRestritos={tokensRestritos}
       />
       {activeOrg.role === "admin" && <AcessoPorUnidadeSecao />}
+      {/* Etiquetas das conversas (PRD-06 / #72, T4): o vocabulário e a cor de cada uma. `manager`+, como a rota. */}
+      <EtiquetasSecao
+        initialTags={canonicalConversationTagsSchema.parse((settings as Record<string, unknown>).canonical_conversation_tags ?? [])}
+        initialColors={lerMapaDeCores((settings as Record<string, unknown>).conversation_tag_colors)}
+      />
       <ChannelRoutingForm initial={channels} />
     </div>
   );

@@ -21,3 +21,9 @@
 
 ## Aprovação
 - [ ] **Aprovada por:** ______ em ______ — implementação liberada
+
+## Decisões do dono de 2026-12-16 (decisões transversais)
+| Data | Pergunta / mudança | Decisão | Quem |
+|---|---|---|---|
+| 2026-12-16 | Critério para `concluida` | Só com a tela provada por e2e (DT-06) | DECISÃO DO DONO · 2026-12-16 · #72 |
+| 2026-12-16 | Q-5 e conversas sob IA | Confirmadas pela DT-07: a conversa sob IA fica na aba Automático e nunca some da lista; a IA está fora da Fase 1 | DECISÃO DO DONO · 2026-12-16 · #72 |

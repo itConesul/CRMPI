@@ -1913,10 +1913,11 @@ export type Database = {
       api_tokens: {
         Row: {
           created_at: string
-          created_by: string
+          created_by: string | null
           department_scope: string
           expires_at: string | null
           id: string
+          kind: string
           last_used_at: string | null
           last_used_ip: unknown
           name: string
@@ -1930,10 +1931,11 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          created_by: string
+          created_by?: string | null
           department_scope?: string
           expires_at?: string | null
           id?: string
+          kind?: string
           last_used_at?: string | null
           last_used_ip?: unknown
           name: string
@@ -1947,10 +1949,11 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           department_scope?: string
           expires_at?: string | null
           id?: string
+          kind?: string
           last_used_at?: string | null
           last_used_ip?: unknown
           name?: string
@@ -3877,6 +3880,65 @@ export type Database = {
           },
         ]
       }
+      crm_lead_participants: {
+        Row: {
+          contact_id: string
+          created_at: string
+          created_by_user_id: string | null
+          id: string
+          lead_id: string
+          organization_id: string
+          role: string | null
+        }
+        Insert: {
+          contact_id: string
+          created_at?: string
+          created_by_user_id?: string | null
+          id?: string
+          lead_id: string
+          organization_id: string
+          role?: string | null
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          created_by_user_id?: string | null
+          id?: string
+          lead_id?: string
+          organization_id?: string
+          role?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_lead_participants_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_lead_participants_contact_org_fk"
+            columns: ["contact_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "crm_lead_participants_lead_fk"
+            columns: ["lead_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "crm_leads"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "crm_lead_participants_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       crm_lead_reactivations: {
         Row: {
           decided_at: string | null
@@ -4029,8 +4091,11 @@ export type Database = {
       }
       crm_leads: {
         Row: {
+          ads_campaign: string | null
           assigned_at: string | null
           closed_at: string | null
+          company_id: string | null
+          company_incorporated: boolean | null
           contact_id: string | null
           created_at: string
           created_by_user_id: string | null
@@ -4040,14 +4105,21 @@ export type Database = {
           expected_close_date: string | null
           external_id: string | null
           id: string
+          interest_area: string | null
           last_activity_at: string | null
           lost_reason: string | null
           organization_id: string
+          origin: string | null
+          origin_comment: string | null
+          origin_url: string | null
           owner_agent_id: string | null
           owner_kind: string | null
           owner_user_id: string | null
+          person_type: string | null
           pipeline_id: string
           position_in_stage: number
+          referred_by_contact_id: string | null
+          referred_by_text: string | null
           source: string
           source_metadata: Json
           stage_changed_at: string | null
@@ -4059,8 +4131,11 @@ export type Database = {
           value_cents: number | null
         }
         Insert: {
+          ads_campaign?: string | null
           assigned_at?: string | null
           closed_at?: string | null
+          company_id?: string | null
+          company_incorporated?: boolean | null
           contact_id?: string | null
           created_at?: string
           created_by_user_id?: string | null
@@ -4070,14 +4145,21 @@ export type Database = {
           expected_close_date?: string | null
           external_id?: string | null
           id?: string
+          interest_area?: string | null
           last_activity_at?: string | null
           lost_reason?: string | null
           organization_id: string
+          origin?: string | null
+          origin_comment?: string | null
+          origin_url?: string | null
           owner_agent_id?: string | null
           owner_kind?: string | null
           owner_user_id?: string | null
+          person_type?: string | null
           pipeline_id: string
           position_in_stage?: number
+          referred_by_contact_id?: string | null
+          referred_by_text?: string | null
           source?: string
           source_metadata?: Json
           stage_changed_at?: string | null
@@ -4089,8 +4171,11 @@ export type Database = {
           value_cents?: number | null
         }
         Update: {
+          ads_campaign?: string | null
           assigned_at?: string | null
           closed_at?: string | null
+          company_id?: string | null
+          company_incorporated?: boolean | null
           contact_id?: string | null
           created_at?: string
           created_by_user_id?: string | null
@@ -4100,14 +4185,21 @@ export type Database = {
           expected_close_date?: string | null
           external_id?: string | null
           id?: string
+          interest_area?: string | null
           last_activity_at?: string | null
           lost_reason?: string | null
           organization_id?: string
+          origin?: string | null
+          origin_comment?: string | null
+          origin_url?: string | null
           owner_agent_id?: string | null
           owner_kind?: string | null
           owner_user_id?: string | null
+          person_type?: string | null
           pipeline_id?: string
           position_in_stage?: number
+          referred_by_contact_id?: string | null
+          referred_by_text?: string | null
           source?: string
           source_metadata?: Json
           stage_changed_at?: string | null
@@ -4119,6 +4211,13 @@ export type Database = {
           value_cents?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "crm_leads_company_fk"
+            columns: ["organization_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "crm_companies"
+            referencedColumns: ["organization_id", "id"]
+          },
           {
             foreignKeyName: "crm_leads_contact_id_fkey"
             columns: ["contact_id"]
@@ -8269,7 +8368,7 @@ export type Database = {
         Returns: boolean
       }
       fn_can_view_lead: {
-        Args: { p_org: string; p_owner_user_id: string }
+        Args: { p_org: string; p_owner_user_id: string; p_pipeline: string }
         Returns: boolean
       }
       fn_claim_due_followup_enrollments: {
@@ -8456,6 +8555,14 @@ export type Database = {
           lead_id: string
           pipeline_id: string
         }[]
+      }
+      fn_contadores_por_comando: {
+        Args: { p_comandos_fila: string[]; p_org: string }
+        Returns: Json
+      }
+      fn_painel_supervisao: {
+        Args: { p_fila_inclui_automatico?: boolean; p_org: string }
+        Returns: Json
       }
       fn_podar_fila_de_jobs: {
         Args: { p_limite?: number; p_retencao_dias?: number }

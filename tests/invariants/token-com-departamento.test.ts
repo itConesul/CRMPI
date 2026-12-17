@@ -38,7 +38,7 @@ const inserirToken = (prefixo: string, extraColuna = "", extraValor = ""): strin
 
 const criar = (prefixo: string, escopo: string, setores: string): string =>
   `select public.fn_criar_api_token('${ORG_A}', '${ADMIN_A}', '${prefixo}', '${prefixo}', '\\x00'::bytea,
-     '[]'::jsonb, null, '${escopo}', ${setores})`;
+     '["mcp:read"]'::jsonb, null, '${escopo}', ${setores})`;
 
 const tokens = (prefixo: string): string =>
   sql(`select count(*) from public.api_tokens where organization_id = '${ORG_A}' and prefix = '${prefixo}'`);

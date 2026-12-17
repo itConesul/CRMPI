@@ -25,11 +25,6 @@ export interface PendenciaDeAtivacao {
 
 export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[] = [
   {
-    id: "token_e_mcp_sem_funil",
-    item: 1,
-    descricao: "Token de API e MCP ainda não conhecem o funil, e a busca de contato por token não aplica a regra.",
-  },
-  {
     id: "varredura_de_card_funil_e_etapa",
     item: 2,
     descricao: "Os 61 pontos da varredura de card, funil e etapa ainda não foram classificados um a um, e há relatórios e conversões com client administrativo.",
@@ -37,12 +32,12 @@ export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[]
   {
     id: "tabelas_filhas_de_contato",
     item: 3,
-    descricao: "Tabelas filhas de contato (solicitações de LGPD, pedidos, capturas de webhook e semelhantes) ainda têm política só por organização.",
+    descricao: "Tabelas filhas de contato além de pedidos e capturas de webhook (feitos no P1b; solicitações de LGPD já são só do administrador) ainda têm política só por organização.",
   },
   {
-    id: "sobrecarga_antiga_de_fn_can_view_lead",
-    item: 4,
-    descricao: "A sobrecarga antiga de 2 argumentos de fn_can_view_lead ainda existe e deixa um caminho sem funil.",
+    id: "contato_do_participante_do_negocio",
+    item: 9,
+    descricao: "O contato de um participante do negócio ainda não fica visível a quem vê o negócio (D-3): a lista mostra o participante e abrir o contato dá 404.",
   },
 ];
 

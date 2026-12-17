@@ -96,7 +96,7 @@ export async function validateBearerToken(
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("api_tokens")
-    .select("id, organization_id, scopes, revoked_at, expires_at, department_scope")
+    .select("id, organization_id, scopes, revoked_at, expires_at, department_scope, kind")
     .eq("token_hash", hashLiteral)
     .maybeSingle();
 
@@ -111,6 +111,12 @@ export async function validateBearerToken(
   }
   if (data.expires_at && new Date(data.expires_at) < new Date()) {
     throw new McpAuthError(-32001, 401, "Token expired.");
+  }
+
+  // Token do runtime nativo (P1c do piloto) vive só em processo: não é de pessoa, e por HTTP não age como ninguém. Falha FECHADA:
+  // só `user` passa; um valor ausente ou desconhecido também é recusado.
+  if ((data as { kind?: unknown }).kind !== "user") {
+    throw new McpAuthError(-32001, 401, "Token not recognized.");
   }
 
   // O ator sai da LINHA do token, nunca dos `scopes` (texto livre de quem o criou): digitar `actor:ai_agent` não isenta (CA-5).

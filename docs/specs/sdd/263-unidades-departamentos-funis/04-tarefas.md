@@ -71,7 +71,7 @@ PR0, PR1, PR2 e PR3 são independentes entre si em schema e podem ir em paralelo
 | 4.5 | Invariantes `duas-unidades-nao-se-veem` e `acesso-por-funil` (com ramo negativo) | CA-1, CA-2, CA-3 | [x] (PR4b: `visibilidade-por-unidade.test.ts` cobre CA-1/2/3, Q-2/3/4/5/8) |
 | 4.6 | `unit-access-desligado-igual-a-hoje`: varredura de combinações; baseline install e update sobre banco antigo | CA-10 | [x] (PR4b: bloco "DESLIGADO" do mesmo arquivo e a suíte existente sem edição) |
 | 4.7 | Medição de desempenho; resultado em `03-testes.md` | RNF-2 | [ ] |
-| 4.8 | (PR4c) descartar a sobrecarga antiga | RNF-3 | [ ] |
+| 4.8 | (PR4c) descartar a sobrecarga antiga | RNF-3 | [x] (P1a do piloto: migration 0272; `fn-can-view-lead-sem-sobrecarga-antiga.test.ts`. Provado antes que a única chamadora era a própria de 3 argumentos) |
 
 ### PR5 — Contatos
 | # | Tarefa | Cobre | Feito |
@@ -120,11 +120,12 @@ continua sempre permitido. **Fechar uma pendência exige tirá-la da constante**
 O item 5 ficou fora da constante porque está inteiro como feito (#272 e #274).
 
 **De SEGURANÇA (visibilidade) — bloqueiam ligar:**
-1. Token de API/MCP não conhece funil (Q-9), e a busca de contato por token não aplica a regra (5.3).
+1. ~~Token de API/MCP não conhece funil (Q-9), e a busca de contato por token não aplica a regra (5.3).~~ **Fechado por decisão do dono (P1c do piloto, 2026-12-15, migration 0276):** só o administrador cria token, e os dados que o token lê são os da organização inteira, sem a regra de funil, unidade ou contato (o alcance de um admin, coerente com a matriz, linha C9; o papel do token vem do escopo `role:`, não de quem o criou). Travado por `tests/invariants/token-so-admin-cria.test.ts`: se a criação for aberta a outro papel, o teste reprova e exige o caminho completo (`actor_user_id` + pool sob RLS + teto em `ensureRole`), descrito em `docs/piloto/hierarquia-e-acesso.md`. Saiu da constante `PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO`.
 2. Os 61 pontos da varredura de AST de card, funil e etapa (4.3, `06-inventario-4a.md`), classificados um a um; relatórios e conversões com client administrativo.
-3. Tabelas filhas de contato com política só por organização (lgpd_requests, orders, webhook_lead_captures e semelhantes): legíveis por quem não vê o contato.
-4. PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.
+3. Tabelas filhas de contato com política só por organização, além de `orders` e `webhook_lead_captures` (feitos no P1b, migration 0274; `lgpd_requests` já é só do admin e saiu da pendência): legíveis por quem não vê o contato.
+4. ~~PR4c: descartar a sobrecarga de 2 argumentos de `fn_can_view_lead` (4.8), para não restar caminho sem funil.~~ **Feito no P1a do piloto (migration 0272).** Saiu da constante `PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO`.
 5. As correções de RLS pedidas na revisão: ~~gerente cria funil~~ (corrigido no #272: a policy de SELECT lê o departamento da própria linha) e atendente cadastra contato com o interruptor ligado (`insert … returning`, #274), e o gerente editar funis (Q-7): **feito no #272**, com a chave ligada só o `admin` escreve em `crm_pipelines`; o gerente lê (`funil-criar-com-interruptor-ligado.test.ts`).
+9. Contato do participante do negócio (D-3 do piloto): a regra do contato olha o negócio principal e a conversa, não os participantes; quem vê o negócio vê "Fulano (indicador)" na lista e leva 404 ao abrir o contato. Não vaza dado (some em vez de aparecer), mas o piloto "sai já correto": uma linha a mais em `fn_can_view_contact`.
 
 **De ACABAMENTO — não bloqueiam a segurança, mas a experiência:**
 6. Avisos na Central: `pipeline_moved_department` (8.4, e com ele o CA-11; `access_removed_with_cards` já está feito), `entry_funnel_invalid` (6.3) e `handoff_failed` (7.5).
