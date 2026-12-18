@@ -28,24 +28,27 @@ create unique index if not exists idempotency_keys_por_criador
 create unique index if not exists idempotency_keys_criacao_org_confiavel
   on public.idempotency_keys (organization_id, key, endpoint)
   where created_by is null and tenant_creation_trusted;
+create unique index if not exists idempotency_keys_lgpd_sem_criador
+  on public.idempotency_keys (organization_id, key, endpoint)
+  where created_by is null and not tenant_creation_trusted
+    and endpoint like '/api/v1/lgpd/requests/%/approve';
 
 
--- Agendamentos sem conversa não têm uma unidade confiável. Com acesso por unidade,
--- somente administradores podem consultar ou alterar esses registros.
+-- Agendamentos manuais seguem o responsável e o gerente da unidade dele,
+-- reaproveitando a regra de alcance de um responsável sem vínculo de CRM.
 drop policy if exists agenda_sem_conversa_por_unidade on public.calendar_appointments;
 create policy agenda_sem_conversa_por_unidade on public.calendar_appointments
   as restrictive for all to authenticated
   using (
     conversation_id is not null
-    or not public.fn_unit_access_on(organization_id)
-    or public.fn_is_platform_admin()
-    or public.fn_role_at_least(organization_id, 'admin')
+    or public.fn_can_view_task(organization_id, null, null, owner_user_id, null)
   )
   with check (
     conversation_id is not null
-    or not public.fn_unit_access_on(organization_id)
-    or public.fn_is_platform_admin()
-    or public.fn_role_at_least(organization_id, 'admin')
+    or (
+      public.fn_can_view_task(organization_id, null, null, owner_user_id, null)
+      and public.fn_task_link_visible(organization_id, null, contact_id)
+    )
   );
 
 

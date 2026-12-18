@@ -102,13 +102,13 @@ describe("D-3 · contato do participante (interruptor LIGADO)", () => {
 });
 
 describe("Agenda sem conversa · duas unidades", () => {
-  it("só o administrador lê o agendamento, na listagem e por ID", () => {
+  it("responsável e gerente da sua unidade leem o agendamento, na listagem e por ID", () => {
     const agenda = (quem: string, filtro: string) =>
       countAs(quem, `select count(*) from public.calendar_appointments where organization_id = '${ORG}' ${filtro}`);
 
     for (const filtro of ["", `and id = '${AGENDA_SEM_CONVERSA}'`]) {
-      expect(agenda(ADMIN, filtro)).toBe(1);
-      for (const quem of [GER_A, GER_B, AG_A, AG_B]) {
+      for (const quem of [ADMIN, GER_A, AG_A]) expect(agenda(quem, filtro), quem).toBe(1);
+      for (const quem of [GER_B, AG_B]) {
         expect(agenda(quem, filtro), quem).toBe(0);
       }
     }

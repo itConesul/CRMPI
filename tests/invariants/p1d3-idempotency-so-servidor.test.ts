@@ -119,3 +119,31 @@ describe("P1d-3 · idempotency_keys só do servidor", () => {
     expect(orfa.trim().split("\n").pop()).toBe("1");
   });
 });
+
+it("guarda um recibo para cada criador e recusa a repetição de cada um", () => {
+  const resultado = sql(`
+    begin;
+    insert into public.idempotency_keys (organization_id, created_by, key, endpoint, request_hash, response_body, status_code)
+      values ('${ORG}', '${ADMIN}', 'k-compartilhada', '/api/v1/leads', decode('00', 'hex'), '{"dono":"admin"}', 201),
+             ('${ORG}', '${LEITOR}', 'k-compartilhada', '/api/v1/leads', decode('00', 'hex'), '{"dono":"leitor"}', 201);
+    do $$
+    declare
+      autor uuid;
+    begin
+      foreach autor in array array['${ADMIN}'::uuid, '${LEITOR}'::uuid] loop
+        begin
+          insert into public.idempotency_keys (organization_id, created_by, key, endpoint, request_hash, response_body, status_code)
+            values ('${ORG}', autor, 'k-compartilhada', '/api/v1/leads', decode('00', 'hex'), '{"dono":"duplicado"}', 201);
+          raise exception 'segunda gravação deveria colidir para %', autor;
+        exception when unique_violation then
+          null;
+        end;
+      end loop;
+    end $$;
+    select response_body->>'dono' from public.idempotency_keys
+      where organization_id = '${ORG}' and key = 'k-compartilhada' and endpoint = '/api/v1/leads'
+      order by created_by;
+    rollback;
+  `);
+  expect(resultado.trim()).toBe("admin\nleitor");
+});
