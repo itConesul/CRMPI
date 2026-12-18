@@ -206,8 +206,10 @@ function Operadores({ operadores }: { operadores: OperadorDoPainel[] }) {
       <ul className="flex flex-col gap-2 md:hidden" data-testid="operadores-cartoes">
         {operadores.map((o) => (
           <li key={o.user_id} className="rounded-lg border p-3">
-            <div className="flex items-start justify-between gap-2">
-              <span className="min-w-0 truncate font-medium">
+            {/* Nome em cima, status embaixo: lado a lado, a última atividade
+                espremia o nome até "Atendente S…" em 390 px (medido na T3). */}
+            <div className="flex flex-col gap-1">
+              <span className="font-medium break-words" data-testid={`operador-cartao-nome-${o.user_id}`}>
                 <NomeDoOperador operador={o} />
               </span>
               <Presenca operador={o} />
