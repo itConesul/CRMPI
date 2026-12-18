@@ -28603,6 +28603,25 @@ drop policy if exists idempotency_tenant on public.idempotency_keys;
 revoke all on table public.idempotency_keys from anon, authenticated;
 grant all on table public.idempotency_keys to service_role;
 
+-- Agendamentos sem conversa não têm uma unidade confiável. Com acesso por unidade,
+-- somente administradores podem consultar ou alterar esses registros.
+drop policy if exists agenda_sem_conversa_por_unidade on public.calendar_appointments;
+create policy agenda_sem_conversa_por_unidade on public.calendar_appointments
+  as restrictive for all to authenticated
+  using (
+    conversation_id is not null
+    or not public.fn_unit_access_on(organization_id)
+    or public.fn_is_platform_admin()
+    or public.fn_role_at_least(organization_id, 'admin')
+  )
+  with check (
+    conversation_id is not null
+    or not public.fn_unit_access_on(organization_id)
+    or public.fn_is_platform_admin()
+    or public.fn_role_at_least(organization_id, 'admin')
+  );
+
+
 -- ---- D-7: aviso sem conversa de origem, com o acesso por unidade ligado, é só do admin (migration 0280) ----
 -- Aviso COM conversa já segue a visibilidade da conversa (o ramo `conversation_id is not null`). Os de "operação" SEM conversa
 -- (roteamento, envio travado, acesso removido...) eram do gerente de QUALQUER unidade; ligado o interruptor, passam a ser só do
