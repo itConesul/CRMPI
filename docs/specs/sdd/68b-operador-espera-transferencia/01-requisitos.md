@@ -51,7 +51,7 @@ mandar a conversa para o setor certo.
 | RF-09 | Sem ação do usuário, o tempo e a cor se atualizam ao longo do tempo. | acréscimo |
 | RF-10 | Conversa que a IA atende (sem humano no comando) não entra na conta de espera. | acréscimo: o cliente espera o robô, não uma pessoa. Q-4 |
 | RF-11 | Transferir para colega **exige nota** (o campo `reason` deixa de ser opcional), e a nota aparece na timeline da conversa. Muda o comportamento de hoje, em que o motivo é opcional. | #68 (já existe) + DT-02 alterada (dono, 2026-12-17) |
-| RF-12 | Com `unit_access` ativo, o gerente só pode transferir entre setores ativos dentro do seu alcance na origem e no destino, na mesma unidade. O administrador pode transferir entre unidades da mesma organização. Setores sem unidade ficam restritos ao administrador nesse modo. No modo legado vale Q-6. O setor de destino passa a determinar o escopo efetivo da conversa, das mensagens e dos anexos, conforme a hierarquia vigente. O funil de entrada registra a origem e não concede acesso por si só após a transferência. A conversa fica sem dono e segue ao rodízio do destino. | #68, DT-01 e DT-02 |
+| RF-12 | Com `unit_access` ativo, o gerente só pode transferir entre setores ativos dentro do seu alcance na origem e no destino, na mesma unidade. O administrador pode transferir entre unidades da mesma organização. Setores sem unidade ficam restritos ao administrador nesse modo. Com `unit_access` desligado, a transferência por setor fica indisponível (Q-6). O setor de destino passa a determinar o escopo efetivo da conversa, das mensagens e dos anexos, conforme a hierarquia vigente. O funil de entrada registra a origem e não concede acesso por si só após a transferência. A conversa fica sem dono e segue ao rodízio do destino. | #68, DT-01 e DT-02 |
 | RF-13 | A transferência para setor só é oferecida, e a rota só a aceita, com o interruptor **`department_isolation`** ligado. No piloto ele fica ligado, junto com `unit_access` (dono, 2026-12-17). | acréscimo: desligado, vale o departamento do número (`lib/routing/eligibles.ts:47`) e a troca não mudaria quem recebe |
 | RF-14 | A transferência para setor persiste a nota obrigatória na timeline e o registro de auditoria na mesma transação que muda o setor. Qualquer falha desfaz a operação. | #68 |
 | RF-15 | Quando o rodízio não tem atendente elegível no destino, a conversa espera na fila. A tela avisa antes de confirmar com base no mesmo cálculo de elegibilidade do rodízio. | spec A, RF-03 |
@@ -107,7 +107,7 @@ mandar a conversa para o setor certo.
     `CRMSidePanel.tsx` **não** chama a rota (só invalida o cache de conversas).
   - **MCP:** `crm_assign_conversation` (`lib/mcp/tools/governance.ts`) **não passa pela rota**: chama `fn_conversation_assign`
     direto, e o `reason` dele é o tipo da atribuição (`transfer` | `release`), não uma nota. Não quebra, mas grava
-    transferência sem nota. É a Q-7.
+    transferência sem nota hoje. A T3 fecha esse caminho conforme Q-7.
   - **Handoff, roteamento, retomada, claim, release e pause-ai:** usam `fn_conversation_assign` direto
     (`lib/mcp/tools/handoff.ts`, `lib/routing/worker.ts`, `lib/escalacao/retomada.ts`, `conversations/[id]/claim|release|pause-ai`,
     `conversations/_handler.ts`), nenhum pela rota. Não são transferência entre pessoas e ficam fora da DT-02.
@@ -126,5 +126,10 @@ mandar a conversa para o setor certo.
 | Q-3 | Entra o detector de inatividade da spec 04 §8.2 (15 min sem mouse/teclado vira Offline)? | Não. O auto-offline por aba fechada já existe; mudar o sentido de "Online" para "está mexendo agora" é decisão de produto |
 | Q-4 | A espera conta só conversa com humano no comando (ou na Fila)? | Sim: o cliente que fala com o robô não está esperando um atendente |
 | Q-5 | A opção de setor some com o isolamento desligado? | Sim (RF-13): nesse modo a troca não muda quem recebe |
-| Q-6 | Com `unit_access` **desligado** (fora do piloto), o gerente escolhe entre todos os departamentos da organização ou só entre os da própria unidade? O dono decidiu só o piloto (ambos ligados). | Todos os da organização: sem o interruptor ligado não há "unidades a que ele tem acesso" para restringir. **Pendente do dono** |
-| Q-7 | A ferramenta MCP `crm_assign_conversation` com `reason='transfer'` também passa a exigir nota? Hoje ela transfere sem nota e não passa pela rota. | Sim, na T3: campo `note` obrigatório quando `reason='transfer'` (a DT-02 diz "toda transferência"); `release` não é transferência e fica como está. Mesma declaração `exige_acao`. **Pendente do dono** |
+| Q-6 | Qual é a regra com `unit_access` desligado? | A transferência por setor fica indisponível. A opção não aparece na tela e a API recusa a operação sem alterar o estado. A transferência para colega segue a regra existente e exige nota. |
+| Q-7 | A ferramenta MCP exige nota para transferir? | Sim. Na T3, `crm_assign_conversation` exige `note` não vazia quando `reason='transfer'`, antes de qualquer mutação, e registra a nota na timeline. A liberação (`release`) não é transferência. Declarar a incompatibilidade no fragmento `exige_acao`. |
+
+### Critérios complementares de transferência
+
+- Com `unit_access` desligado, a opção por setor fica oculta e uma chamada direta é recusada sem mutação.
+- No MCP, transferência sem nota ou com nota em branco falha sem trocar o responsável. Com nota válida, a operação registra o motivo na timeline. A liberação mantém seu contrato.

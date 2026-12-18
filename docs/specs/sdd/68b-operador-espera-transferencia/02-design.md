@@ -108,7 +108,7 @@ Caminho do setor (`to_department_id`):
    Na mesma transação, revalida o ator, o papel, a organização, os interruptores, o acesso à origem e a autorização
    para o setor de destino ativo, reaproveitando as regras de hierarquia. A validação e a gravação devem permanecer
    consistentes com alterações concorrentes a vínculos, limites e flags. Com `unit_access` ativo, setores sem unidade
-   ficam restritos ao administrador. No modo legado aplica-se Q-6.
+   ficam restritos ao administrador. Com `unit_access` desligado, a RPC recusa a transferência por setor sem alterar o estado (Q-6).
 6. A RPC troca o setor e o escopo efetivo de acesso, libera o dono e grava o evento de atribuição, a nota obrigatória
    e a auditoria com origem e destino. Se qualquer gravação falhar, a transação inteira é desfeita. A nota e o audit
    não dependem de chamadas posteriores na rota. Setor igual ao atual retorna `changed: false` após autorização.
@@ -163,3 +163,7 @@ Cada entrega tem spec Playwright, em ambiente fresco estilo VPS (banco do `basel
 - **Mapa vivo:** `docs/architecture/roteamento-por-canal.architecture.json` ganha a aresta "transferência para
   setor → pedido de distribuição" (T3), e `escalacao-ciclo-humano.architecture.json` a leitura de
   disponibilidade pelo menu (T1).
+
+### Paridade com a ferramenta MCP
+
+Na T3, `crm_assign_conversation` valida `note` com os mesmos limites da rota quando `reason='transfer'` e persiste o motivo na timeline junto com a atribuição. O caso `release` mantém seu contrato. O fragmento `exige_acao` inclui os clientes MCP.
