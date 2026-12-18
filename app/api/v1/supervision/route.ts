@@ -15,7 +15,7 @@
  * `p_fila_inclui_automatico: automaticoDaOrg` direto trocaria os dois casos.
  *
  * VOLUME (05-revisao.md, risco 4). Acima do limite provisório decidido pelo dono
- * na #72 (2026-12-15: 5 000 conversas com o acesso por unidade ligado, 12 000
+ * na #72 (2026-12-18: 4 000 conversas com o acesso por unidade ligado, 12 000
  * desligado) a leitura estoura o `statement_timeout` do papel `authenticated`. A
  * rota devolve `422 painel_acima_do_limite`, sem número nenhum: o painel falha à
  * vista em vez de mostrar contagem parcial ou zero.
