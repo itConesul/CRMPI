@@ -60,7 +60,17 @@ async function inserir(tabela: string, valores: Record<string, unknown>): Promis
   return (data as { id: string }).id;
 }
 
-async function criarPessoa(rotulo: string, nome: string): Promise<Pessoa> {
+/**
+ * O que já foi criado no banco, anotado NO INSTANTE em que a criação é
+ * confirmada. A limpeza lê isto, e não o `Cenario`: o `Cenario` só existe se a
+ * montagem inteira terminou, e é justamente quando ela falha no meio que sobra lixo.
+ */
+interface Registro {
+  org?: string;
+  usuarios: string[];
+}
+
+async function criarPessoa(registro: Registro, rotulo: string, nome: string): Promise<Pessoa> {
   const email = `${rotulo}-${randomUUID()}@supervisao.test`;
   const senha = `Local-${randomUUID()}!`;
   const { data, error } = await db.auth.admin.createUser({
@@ -70,20 +80,28 @@ async function criarPessoa(rotulo: string, nome: string): Promise<Pessoa> {
     user_metadata: { full_name: nome },
   });
   if (error || !data.user) throw new Error(`criar ${rotulo}: ${error?.message}`);
+  registro.usuarios.push(data.user.id);
   return { id: data.user.id, email, senha };
 }
 
-async function montarCenario(): Promise<Cenario> {
-  const [gerente, atendente] = await Promise.all([
-    criarPessoa("gerente", "Gerente Supervisão"),
-    criarPessoa("atendente", "Atendente Supervisão"),
+async function montarCenario(registro: Registro): Promise<Cenario> {
+  // `allSettled`, não `all`: se uma criação falha, a outra segue em voo e precisa
+  // terminar (e se registrar) antes de a limpeza olhar o registro.
+  const criadas = await Promise.allSettled([
+    criarPessoa(registro, "gerente", "Gerente Supervisão"),
+    criarPessoa(registro, "atendente", "Atendente Supervisão"),
   ]);
+  const [gerente, atendente] = criadas.map((r) => {
+    if (r.status === "rejected") throw r.reason;
+    return r.value;
+  }) as [Pessoa, Pessoa];
   const org = await inserir("organizations", {
     display_name: "Supervisão local",
     legal_name: "Supervisão local",
     slug: `supervisao-${randomUUID()}`,
     onboarded_at: new Date().toISOString(),
   });
+  registro.org = org;
   const agora = new Date().toISOString();
   const membros = await db.from("user_organizations").insert([
     { organization_id: org, user_id: gerente.id, role: "manager", accepted_at: agora },
@@ -100,10 +118,27 @@ async function montarCenario(): Promise<Cenario> {
   return { org, gerente, atendente, canal };
 }
 
-async function desmontarCenario(c: Cenario | null): Promise<void> {
-  if (!c) return;
-  await db.from("organizations").delete().eq("id", c.org);
-  await Promise.all([db.auth.admin.deleteUser(c.gerente.id), db.auth.admin.deleteUser(c.atendente.id)]);
+/**
+ * Tenta apagar TUDO o que o registro lista, mesmo que uma exclusão falhe, e
+ * confere o `error` de cada uma. NÃO lança: dentro de um `finally`, um `throw`
+ * aqui trocaria o erro real do teste pelo da limpeza. A falha vira anotação
+ * `limpeza-falhou`, e o `afterEach` transforma-a em falha do teste só quando
+ * o teste em si passou.
+ */
+async function desmontarCenario(registro: Registro): Promise<void> {
+  const falhas: string[] = [];
+  if (registro.org) {
+    const { error } = await db.from("organizations").delete().eq("id", registro.org);
+    if (error) falhas.push(`organizations ${registro.org}: ${error.message}`);
+  }
+  const usuarios = await Promise.allSettled(registro.usuarios.map((id) => db.auth.admin.deleteUser(id)));
+  usuarios.forEach((r, k) => {
+    const motivo = r.status === "rejected" ? String(r.reason) : r.value.error?.message;
+    if (motivo) falhas.push(`usuário ${registro.usuarios[k]}: ${motivo}`);
+  });
+  if (falhas.length > 0) {
+    test.info().annotations.push({ type: "limpeza-falhou", description: falhas.join("; ") });
+  }
 }
 
 /**
@@ -160,6 +195,13 @@ const valor = (page: Page, contador: string) => page.getByTestId(`contador-${con
 test.describe("painel de supervisão", () => {
   test.describe.configure({ mode: "serial", timeout: 180_000 });
 
+  // Limpeza que falhou reprova o teste que PASSOU; num teste que já falhou, o erro
+  // dele é o que importa, e a anotação `limpeza-falhou` só o acompanha.
+  test.afterEach(({}, testInfo) => {
+    const limpeza = testInfo.annotations.find((a) => a.type === "limpeza-falhou");
+    if (limpeza && testInfo.status === "passed") throw new Error(`limpeza do cenário falhou: ${limpeza.description}`);
+  });
+
   test.afterAll(() => {
     fs.mkdirSync(EVIDENCIA, { recursive: true });
     fs.writeFileSync(path.join(EVIDENCIA, "medicoes.json"), JSON.stringify(medicoes, null, 2));
@@ -168,11 +210,12 @@ test.describe("painel de supervisão", () => {
   test("CA-01 e CA-14: o gerente chega pela porta de Análise e vê a organização vazia; o atendente não", async ({
     browser,
   }) => {
+    const registro: Registro = { usuarios: [] };
     let c: Cenario | null = null;
     const gerente = await janela(browser);
     const atendente = await janela(browser);
     try {
-      c = await montarCenario();
+      c = await montarCenario(registro);
 
       // A PORTA: o gerente acha a tela no hub de Análise, sem digitar endereço.
       await entrar(gerente, c.gerente);
@@ -204,18 +247,19 @@ test.describe("painel de supervisão", () => {
     } finally {
       await gerente.context().close().catch(() => undefined);
       await atendente.context().close().catch(() => undefined);
-      await desmontarCenario(c);
+      await desmontarCenario(registro);
     }
   });
 
   test("CA-04 e CA-08: o atendente finaliza, a presença muda, e o painel aberto acompanha sem recarregar", async ({
     browser,
   }) => {
+    const registro: Registro = { usuarios: [] };
     let c: Cenario | null = null;
     const gerente = await janela(browser);
     const atendente = await janela(browser);
     try {
-      c = await montarCenario();
+      c = await montarCenario(registro);
       // Em atendimento com o atendente, e uma conversa finalizada ONTEM (não conta).
       const aFinalizar = await conversa(c, { status: "open", assigned_to_user_id: c.atendente.id });
       const ontem = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString();
@@ -273,15 +317,16 @@ test.describe("painel de supervisão", () => {
     } finally {
       await gerente.context().close().catch(() => undefined);
       await atendente.context().close().catch(() => undefined);
-      await desmontarCenario(c);
+      await desmontarCenario(registro);
     }
   });
 
   test("CA-12: em 390×844 a página não rola de lado e nenhum botão passa da borda", async ({ browser }) => {
+    const registro: Registro = { usuarios: [] };
     let c: Cenario | null = null;
     const gerente = await janela(browser, 390, 844);
     try {
-      c = await montarCenario();
+      c = await montarCenario(registro);
       await conversa(c, { status: "open", assigned_to_user_id: c.atendente.id });
       await presenca(c, c.atendente.id, true);
 
@@ -328,7 +373,7 @@ test.describe("painel de supervisão", () => {
       expect(caixaDoNome.textOverflow).not.toBe("ellipsis");
     } finally {
       await gerente.context().close().catch(() => undefined);
-      await desmontarCenario(c);
+      await desmontarCenario(registro);
     }
   });
 });
