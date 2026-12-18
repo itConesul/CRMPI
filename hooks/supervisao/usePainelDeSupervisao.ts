@@ -15,7 +15,10 @@ export interface OperadorDoPainel {
   /** Último sinal de vida do atendente; `null` quando nunca houve ou não deu para ler. */
   last_heartbeat_at: string | null;
   chats_abertos: number;
+  /** TME corrido: do pedido à primeira resposta de pessoa, sem descontar o que está fora do expediente. */
   tme_medio_segundos: number | null;
+  /** O mesmo TME contando só o que cai no expediente da organização (CA-16); igual ao corrido sem expediente. */
+  tme_expediente_medio_segundos?: number | null;
   sessoes_com_resposta: number;
 }
 
@@ -24,6 +27,9 @@ export interface PainelDeSupervisao {
   em_atendimento: number;
   finalizados_hoje: number;
   tme_medio_segundos: number | null;
+  tme_expediente_medio_segundos?: number | null;
+  /** A organização tem expediente válido? Se não, o TME no expediente É o corrido e não se mostra duas vezes. */
+  expediente_configurado?: boolean;
   sessoes_com_resposta: number;
   operadores: OperadorDoPainel[];
 }

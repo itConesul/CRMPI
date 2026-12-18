@@ -265,14 +265,15 @@ describe("CA-17: o painel de supervisão respeita a unidade de quem o abre", () 
     expect(p.na_fila + p.em_atendimento + p.finalizados_hoje).toBe(0);
   });
 
-  it("ACHADO, pinado: a LISTA DE OPERADORES não é recortada por unidade (o gerente da Cone Sul vê o atendente da Montanes)", () => {
-    // O design (02-design.md §2) diz que a lista de nomes NÃO é recortada por unidade: ela sai de `user_organizations`, cuja política
-    // (`user_orgs_select`) deixa QUALQUER gerente ler todos os membros da organização. O CA-17 diz "um gerente da Cone Sul não tem no
-    // painel nada da Montanes". As duas frases não cabem juntas. Este caso FIXA o comportamento real: se alguém recortar a lista (a
-    // decisão do dono), ele falha de propósito e é trocado pela asserção contrária. Os CONTADORES estão recortados (acima).
+  it("só enumera operadores no alcance do gerente, inclusive os que não têm conversas", () => {
     const vistos = (quem: string) => painel(quem).operadores.map((o) => o.user_id);
     expect(vistos(GER_CON)).toContain(AG_CON);
-    expect(vistos(GER_CON)).toContain(AG_MON);
-    expect(vistos(GER_MON)).toContain(AG_CON);
+    expect(vistos(GER_CON)).not.toContain(AG_MON);
+    expect(vistos(GER_CON)).not.toContain(GER_MON);
+    expect(vistos(GER_MON)).toContain(AG_MON);
+    expect(vistos(GER_MON)).not.toContain(AG_CON);
+    expect(vistos(GER_DUAS)).toEqual(expect.arrayContaining([AG_CON, AG_MON]));
+    expect(vistos(ADMIN)).toEqual(expect.arrayContaining([AG_CON, AG_MON]));
+    expect(vistos(GER_VIZ)).toEqual([]);
   });
 });
