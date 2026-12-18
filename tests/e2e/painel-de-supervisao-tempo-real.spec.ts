@@ -24,6 +24,7 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { prazoAPartirDeAgora } from "./helpers/prazo-unico";
 
 const EVIDENCIA = path.join(process.cwd(), ".superpowers/evidence/painel-de-supervisao");
 const PRAZO_DO_REALTIME_MS = 5_000;
@@ -88,13 +89,16 @@ test("CA-11: finalizar uma conversa aparece no painel aberto em até 5 s", async
     // Dá tempo de o canal assinar antes de cronometrar: medir o handshake não é o CA-11.
     await page.waitForTimeout(3_000);
 
-    const inicio = Date.now();
+    // Um prazo único de 5 s, aberto ANTES do UPDATE: o tempo do banco também conta, e a
+    // asserção recebe só o que sobra. Esgotado, reprova (não há piso); e o total é conferido
+    // depois, para um UPDATE lento seguido de um contador tardio não somar 5 s + 5 s.
+    const prazo = prazoAPartirDeAgora(PRAZO_DO_REALTIME_MS, "CA-11");
     const { error } = await db.from("conversations").update({ status: "closed" }).eq("id", conversa);
     if (error) throw new Error(`finalizar: ${error.message}`);
     await expect(page.getByTestId("contador-finalizados-hoje-valor")).toHaveText("1", {
-      timeout: PRAZO_DO_REALTIME_MS,
+      timeout: prazo.restante("finalizados-hoje"),
     });
-    const ms = Date.now() - inicio;
+    const ms = prazo.conferir();
     fs.mkdirSync(EVIDENCIA, { recursive: true });
     fs.writeFileSync(path.join(EVIDENCIA, "medicoes-tempo-real.json"), JSON.stringify({ ca11_ms: ms }, null, 2));
   } finally {
