@@ -109,16 +109,10 @@ export function PainelDeSupervisaoClient({ orgId }: { orgId: string }) {
               ? `${painel.sessoes_com_resposta} ${t("sessões respondidas hoje")}`
               : t("Nenhuma sessão respondida hoje")
           }
-          notaExtra={
-            painel.expediente_configurado && painel.sessoes_com_resposta > 0
-              ? `${t("No expediente")}: ${tme(painel.tme_expediente_medio_segundos ?? null)} (${t("expediente semanal, sem feriados")})`
-              : undefined
-          }
-          notaExtraTestId="contador-tme-expediente"
         />
       </section>
 
-      <Operadores operadores={painel.operadores} expediente={painel.expediente_configurado === true} />
+      <Operadores operadores={painel.operadores} />
     </div>
   );
 }
@@ -129,16 +123,12 @@ function Contador({
   valor,
   href,
   nota,
-  notaExtra,
-  notaExtraTestId,
 }: {
   testId: string;
   rotulo: string;
   valor: string;
   href?: string;
   nota?: string;
-  notaExtra?: string;
-  notaExtraTestId?: string;
 }) {
   const corpo = (
     <Card className={href ? "h-full transition-colors hover:bg-muted/50" : "h-full"}>
@@ -150,11 +140,6 @@ function Contador({
           {valor}
         </p>
         {nota ? <p className="mt-1 text-xs text-muted-foreground">{nota}</p> : null}
-        {notaExtra ? (
-          <p className="mt-1 text-xs text-muted-foreground" data-testid={notaExtraTestId}>
-            {notaExtra}
-          </p>
-        ) : null}
       </CardContent>
     </Card>
   );
@@ -167,7 +152,7 @@ function Contador({
   );
 }
 
-function Operadores({ operadores, expediente }: { operadores: OperadorDoPainel[]; expediente: boolean }) {
+function Operadores({ operadores }: { operadores: OperadorDoPainel[] }) {
   const t = useT();
 
   if (operadores.length === 0) {
@@ -212,11 +197,6 @@ function Operadores({ operadores, expediente }: { operadores: OperadorDoPainel[]
                 <TableCell className="text-right tabular-nums">{o.chats_abertos}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {tme(o.tme_medio_segundos)}
-                  {expediente && o.sessoes_com_resposta > 0 ? (
-                    <span className="block text-xs text-muted-foreground" data-testid={`operador-tme-expediente-${o.user_id}`}>
-                      {t("No expediente")}: {tme(o.tme_expediente_medio_segundos ?? null)}
-                    </span>
-                  ) : null}
                 </TableCell>
               </TableRow>
             ))}
@@ -245,11 +225,6 @@ function Operadores({ operadores, expediente }: { operadores: OperadorDoPainel[]
                 <dt className="text-xs text-muted-foreground">{t("TME (corrido)")}</dt>
                 <dd className="tabular-nums">
                   {tme(o.tme_medio_segundos)}
-                  {expediente && o.sessoes_com_resposta > 0 ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {t("No expediente")}: {tme(o.tme_expediente_medio_segundos ?? null)}
-                    </span>
-                  ) : null}
                 </dd>
               </div>
             </dl>
