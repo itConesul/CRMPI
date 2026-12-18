@@ -120,6 +120,8 @@ Relatórios e painel seguem a matriz do piloto, **sem regra nova**:
 | gerente | a sua unidade |
 | admin | tudo |
 
+> **Alinhamento com a Q-1 da spec 72b (DECISÃO DO DONO · 2026-12-18 · #72, https://github.com/itConesul/CRMPI/issues/72#issuecomment-7851292379).** A linha "atendente: os próprios atendimentos" vale para relatórios e listagens. A **tela de Supervisão** não é aberta por atendente: o piso é `manager`, limitado ao alcance autorizado (gerente de uma unidade vê só a sua; gerente de duas vê as duas). Atendente que digita a URL direta não abre o painel (CA-17).
+
 ### DT-05 · Distribuição automática
 **DECISÃO DO DONO · 2026-12-16 · distribuição (#68)**
 
