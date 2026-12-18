@@ -8,15 +8,14 @@ import {
 } from "./pendencias-ativacao";
 
 describe("pendências que bloqueiam a ativação do acesso por unidade", () => {
-  it("a lista real está VAZIA desde o P1d-3: as três pendências de segurança foram fechadas e a trava se desfez", () => {
-    expect(pendenciasAbertas()).toEqual([]);
-    expect(ativacaoLiberada()).toBe(true);
+  it("mantém a ativação bloqueada enquanto o isolamento da agenda não foi validado", () => {
+    expect(pendenciasAbertas()).toContain("tabelas_filhas_de_contato");
+    expect(ativacaoLiberada()).toBe(false);
   });
 
   it("lista vazia libera; lista com itens trava", () => {
     expect(ativacaoLiberada([])).toBe(true);
     expect(pendenciasAbertas([])).toEqual([]);
-    expect(ativacaoLiberada(PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO)).toBe(true);
     const aberta = [{ id: "x", item: 1, descricao: "x" }];
     expect(ativacaoLiberada(aberta)).toBe(false);
     expect(pendenciasAbertas(aberta)).toEqual(["x"]);
