@@ -36,6 +36,17 @@ const EVIDENCIA = path.join(process.cwd(), ".superpowers/evidence/painel-de-supe
 /** A releitura de presença e TME é de 30 s (`INTERVALO_DO_PAINEL_MS`); 5 s de folga para a leitura em si. */
 const PRAZO_DA_RELEITURA_MS = 35_000;
 
+/**
+ * Prazo único: o relógio começa ANTES da ação que dispara a mudança e todas as
+ * asserções seguintes consomem o que sobra dele. Prazos independentes por asserção
+ * deixariam o teste passar depois do limite. (`timeout: 0` no Playwright significa
+ * "sem limite", por isso o piso de 1 ms.)
+ */
+function prazoAPartirDeAgora(totalMs: number): () => number {
+  const limite = Date.now() + totalMs;
+  return () => Math.max(1, limite - Date.now());
+}
+
 const credenciais = credenciaisSupabaseDeTeste();
 const db = createClient(credenciais.url, credenciais.serviceRole, { auth: { persistSession: false } });
 
@@ -294,22 +305,26 @@ test.describe("painel de supervisão", () => {
       const finalizar = atendente.getByRole("button", { name: "Finalizar atendimento", exact: true });
       await expect(finalizar).toBeVisible({ timeout: 30_000 });
       const inicio = Date.now();
+      const restante = prazoAPartirDeAgora(PRAZO_DA_RELEITURA_MS);
       await finalizar.click();
       await expect
-        .poll(async () => (await db.from("conversations").select("status").eq("id", aFinalizar).single()).data?.status)
+        .poll(async () => (await db.from("conversations").select("status").eq("id", aFinalizar).single()).data?.status, {
+          timeout: restante(),
+        })
         .toBe("closed");
 
-      await expect(valor(gerente, "finalizados-hoje")).toHaveText("1", { timeout: PRAZO_DA_RELEITURA_MS });
-      await expect(valor(gerente, "em-atendimento")).toHaveText("0");
-      await expect(linhaDoAtendente.getByRole("cell").nth(2)).toHaveText("0");
+      await expect(valor(gerente, "finalizados-hoje")).toHaveText("1", { timeout: restante() });
+      await expect(valor(gerente, "em-atendimento")).toHaveText("0", { timeout: restante() });
+      await expect(linhaDoAtendente.getByRole("cell").nth(2)).toHaveText("0", { timeout: restante() });
       medicoes.ca04_ms_ate_o_painel_mostrar = Date.now() - inicio;
       await captura(gerente, "03-depois-de-finalizar");
       await atendente.context().close();
 
       // CA-08: a presença muda no banco e o painel aberto mostra em até 30 s.
-      await presenca(c, c.atendente.id, false);
+      const restantePresenca = prazoAPartirDeAgora(PRAZO_DA_RELEITURA_MS);
       const inicioPresenca = Date.now();
-      await expect(linhaDoAtendente).toContainText("Offline", { timeout: PRAZO_DA_RELEITURA_MS });
+      await presenca(c, c.atendente.id, false);
+      await expect(linhaDoAtendente).toContainText("Offline", { timeout: restantePresenca() });
       medicoes.ca08_ms_ate_offline = Date.now() - inicioPresenca;
       await captura(gerente, "04-atendente-offline");
 
