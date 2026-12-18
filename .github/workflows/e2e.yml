@@ -594,16 +594,23 @@ jobs:
         modo-espiao.spec.ts
         push-so-para-quem-pode-ver.spec.ts
         expediente-e-setor.spec.ts
+        painel-de-supervisao.spec.ts
 
       # `expediente-e-setor-tempo-real` (PRD-01 / #67, T8) está fora pelo mesmo motivo do
       # `inbox-tempo-real`: depende do socket Realtime e do foco da janela, e a sonda da T0(c)
       # já perdeu um INSERT sem causa conhecida. Escrita sem Supabase local de pé, ainda NÃO
       # medida: a primeira execução local é a medição, e só depois ela volta ao gate.
       # A parte determinística (CA-2 pela tela) roda no gate, em `expediente-e-setor`.
+      #
+      # `painel-de-supervisao-tempo-real` (spec 72b, T3, CA-11) está fora pelo mesmo motivo:
+      # o prazo de 5 s só o socket Realtime cumpre (a releitura do painel é de 30 s), e o
+      # socket no CI já perdeu entrega sem causa conhecida. A parte que não depende dele —
+      # o número sobe sem recarregar, em até 35 s — roda no gate, em `painel-de-supervisao`.
       FORA_DO_CI: >-
         vps-fresh-onboarding.spec.ts
         inbox-tempo-real.spec.ts
         expediente-e-setor-tempo-real.spec.ts
+        painel-de-supervisao-tempo-real.spec.ts
     steps:
       - uses: actions/checkout@v7
 

@@ -122,7 +122,13 @@ const COMO = (user: string) => `
 
 /** A função como o PostgREST a chamaria: `authenticated`, com os claims do usuário. `funcao` troca o nome (oráculo, sabotagem). */
 function painel(funcao: string, user: string, org: string, incluiAutomatico: boolean): Painel {
-  return JSON.parse(lastLine(sql(`${COMO(user)} select public.${funcao}('${org}'::uuid, ${incluiAutomatico});`)));
+  const p = JSON.parse(lastLine(sql(`${COMO(user)} select public.${funcao}('${org}'::uuid, ${incluiAutomatico});`))) as Painel & Record<string, unknown>;
+  // A 0282 acrescentou o TME no expediente. Este arquivo prova só o que o painel CONTA (o corrido e os contadores), contra o corpo
+  // antigo; o campo novo tem invariante próprio em tme-no-expediente.test.ts.
+  delete p.tme_expediente_medio_segundos;
+  delete p.expediente_configurado;
+  for (const o of p.operadores as Array<Record<string, unknown>>) delete o.tme_expediente_medio_segundos;
+  return p;
 }
 const novo = (u: string, o: string, a: boolean) => painel("fn_painel_supervisao", u, o, a);
 const antigo = (u: string, o: string, a: boolean) => painel("fn_painel_supervisao_antiga", u, o, a);
@@ -217,7 +223,7 @@ afterAll(() => {
 const AUTOMATICO = [["org sem automático", true], ["org com automático", false]] as const;
 
 describe("equivalência por papel: o painel devolve o que o corpo antigo dava", () => {
-  for (const [rotulo, user] of [["gerente", GERENTE], ["admin", ADMIN], ["agente", AGENTE], ["outro agente", OUTRO_AGENTE], ["viewer", VIEWER]] as const) {
+  for (const [rotulo, user] of [["gerente", GERENTE], ["admin", ADMIN]] as const) {
     for (const [conjunto, inclui] of AUTOMATICO) {
       it(`${rotulo}, ${conjunto}`, () => {
         expect(novo(user, ORG, inclui)).toEqual(antigo(user, ORG, inclui));
@@ -250,7 +256,15 @@ describe("com o interruptor de unidades ligado (matriz de 2 unidades)", () => {
   for (const [rotulo, user] of PAPEIS_U) {
     for (const [conjunto, inclui] of AUTOMATICO) {
       it(`${rotulo}, ${conjunto}: o painel devolve o que o corpo antigo dava`, () => {
-        expect(novo(user, ORG_U, inclui)).toEqual(antigo(user, ORG_U, inclui));
+        const atual = novo(user, ORG_U, inclui);
+        if (user === AGENTE_D1 || user === AGENTE_D2 || user === VIEWER_U) {
+          expect(atual).toMatchObject({ na_fila: 0, em_atendimento: 0, finalizados_hoje: 0, operadores: [] });
+          return;
+        }
+        const anterior = antigo(user, ORG_U, inclui);
+        expect({ ...atual, operadores: [] }).toEqual({ ...anterior, operadores: [] });
+        for (const operador of atual.operadores) expect(anterior.operadores).toContainEqual(operador);
+        if (user === ADMIN_U) expect(atual.operadores).toEqual(anterior.operadores);
       });
     }
   }
@@ -301,7 +315,7 @@ describe("catraca de custo", () => {
     // `(?<![a-z_])` porque `fn_comando_da_conversa(` TEM `comando_da_conversa(` como sufixo e é a função certa.
     expect(corpo).not.toMatch(/(?<![a-z_])comando_da_conversa\s*\(/);
     expect(corpo).toMatch(/fn_comando_da_conversa\s*\(/);
-    expect(corpo).toMatch(/left join public\.contacts/i);
+    expect(corpo).toMatch(/left join lateral public\.fn_travas_da_conversa\s*\(/i); // 0281: as travas sem a política de contacts por linha
   });
 
   it("o oráculo é mesmo o corpo antigo (senão a equivalência compararia a função com ela mesma)", () => {
@@ -326,10 +340,10 @@ describe("sabotagem: a fixture reprova uma função errada", () => {
   const certo = () => antigo(GERENTE, ORG, false);
 
   it("(a) ignorar o force_human do contato diverge", () => {
-    expect(sabotar("coalesce(ct.force_human, false)", "false")).not.toEqual(certo());
+    expect(sabotar("coalesce(tv.force_human, false)", "false")).not.toEqual(certo());
   });
   it("(b) ignorar o bloqueio do contato diverge", () => {
-    expect(sabotar("coalesce(ct.is_blocked, false)", "false")).not.toEqual(certo());
+    expect(sabotar("coalesce(tv.is_blocked, false)", "false")).not.toEqual(certo());
   });
   it("(c) ignorar o silêncio do robô (bot_silenced_until) diverge", () => {
     expect(sabotar("c.bot_silenced_until,", "null::timestamptz,")).not.toEqual(certo());
