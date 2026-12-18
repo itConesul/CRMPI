@@ -2,8 +2,7 @@
  * O assistente de ativação do acesso por unidade, pelo browser (spec 263, PR8).
  *
  * Sem o isolamento por departamento ligado o botão "Ligar" não é oferecido e a tela diz o que falta; a pré-visualização mostra
- * o que mudaria; "Liberar todos os funis atuais aos atendentes atuais" grava no banco; com o isolamento ligado, "Ligar" pede
- * confirmação e liga; "Desligar" desliga. O service role só prepara o estado inicial, lê o que ficou gravado e restaura.
+ * o que mudaria; "Liberar todos os funis atuais aos atendentes atuais" grava no banco; com o isolamento ligado, as pendências de segurança ainda impedem a ativação. O service role só prepara o estado inicial, lê o que ficou gravado e restaura.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -49,7 +48,7 @@ test.describe("assistente de acesso por unidade", () => {
     await service.from("user_pipeline_access").delete().eq("organization_id", orgId);
   });
 
-  test("sem o isolamento não liga; libera todos; com o isolamento, confirma a ativação e depois desliga", async ({ page }) => {
+  test("bloqueia a ativação até cumprir isolamento por departamento e pendências de segurança", async ({ page }) => {
     await loginComoAdmin(page, creds);
     await page.goto(TELA);
     const secao = page.getByTestId("acesso-por-unidade");
@@ -70,35 +69,17 @@ test.describe("assistente de acesso por unidade", () => {
     expect(count ?? 0).toBeGreaterThan(0);
     await expect(secao.getByTestId("previa-sem-funil")).toContainText(/^0 de /, { timeout: 20_000 });
 
-    // Com o isolamento ligado e as pendências encerradas, o assistente permite confirmar a ativação.
     const comIsolamento = { ...(await settings()), department_isolation: { enabled: true } };
     const { error } = await service.from("organizations").update({ settings: comIsolamento }).eq("id", orgId);
     if (error) throw new Error(error.message);
     await page.reload();
     await expect(secao.getByTestId("acesso-por-unidade-falta-isolamento")).toHaveCount(0);
-    await expect(secao.getByTestId("acesso-por-unidade-pendencias")).toHaveCount(0);
-    const ligar = secao.getByTestId("acesso-por-unidade-ligar");
-    await expect(ligar).toBeEnabled();
-    await ligar.click();
-    const confirmacao = secao.getByTestId("acesso-por-unidade-confirmacao");
-    await expect(confirmacao).toBeVisible();
+    await expect(secao.getByTestId("acesso-por-unidade-pendencias")).toBeVisible();
+    await expect(secao.getByTestId("acesso-por-unidade-ligar")).toBeDisabled();
+
+    const resposta = await page.request.patch("/api/v1/settings/unit-access", { data: { enabled: true } });
+    expect(resposta.status()).toBe(409);
+    expect(JSON.stringify(await resposta.json())).toContain("unit_access_blocked_by_pending_security");
     expect(((await settings()).unit_access as { enabled?: boolean } | undefined)?.enabled ?? false).toBe(false);
-    await page.screenshot({ path: path.join(EVIDENCIA, "02-confirmar-ativacao.png"), fullPage: true });
-
-    await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/api/v1/settings/unit-access") && r.request().method() === "PATCH" && r.ok()),
-      confirmacao.getByTestId("acesso-por-unidade-confirmar").click(),
-    ]);
-    await expect(secao.getByTestId("acesso-por-unidade-estado")).toHaveText("Ligado", { timeout: 20_000 });
-    expect(((await settings()).unit_access as { enabled?: boolean } | undefined)?.enabled).toBe(true);
-    await page.screenshot({ path: path.join(EVIDENCIA, "03-acesso-ligado.png"), fullPage: true });
-
-    // e desliga
-    await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/api/v1/settings/unit-access") && r.request().method() === "PATCH" && r.ok()),
-      secao.getByRole("button", { name: "Desligar acesso por unidade" }).click(),
-    ]);
-    await expect(secao.getByTestId("acesso-por-unidade-estado")).toHaveText("Desligado", { timeout: 20_000 });
-    expect(((await settings()).unit_access as { enabled?: boolean } | undefined)?.enabled).toBe(false);
   });
 });

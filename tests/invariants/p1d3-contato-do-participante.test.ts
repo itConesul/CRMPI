@@ -27,6 +27,7 @@ const C_PARTICIPANTE_A = "0281aaaa-2222-4000-8000-000000000003"; // só particip
 const C_ORFAO = "0281aaaa-2222-4000-8000-000000000004"; // sem nenhum vínculo
 const L_A = "0281aaaa-8888-4000-8000-000000000001";
 const L_B = "0281aaaa-8888-4000-8000-000000000002";
+const AGENDA_SEM_CONVERSA = "0281aaaa-aaaa-4000-8000-000000000001";
 const T_PARTICIPANTE = "0281aaaa-9999-4000-8000-000000000001";
 
 const contato = (quem: string, id: string) => countAs(quem, `select count(*) from public.contacts where id = '${id}'`);
@@ -62,6 +63,9 @@ beforeAll(() => {
       ('${ORG}', '${P_A}', '${AG_A}'), ('${ORG}', '${P_B}', '${AG_B}') on conflict do nothing;
     insert into public.manager_units (organization_id, unit_id, user_id) values
       ('${ORG}', '${UNIT_A}', '${GER_A}'), ('${ORG}', '${UNIT_B}', '${GER_B}') on conflict do nothing;
+    insert into public.calendar_appointments (id, organization_id, title, starts_at, ends_at, contact_id, owner_user_id)
+      values ('${AGENDA_SEM_CONVERSA}', '${ORG}', 'Agenda sem conversa', now(), now() + interval '1 hour', '${C_TITULAR_A}', '${AG_A}')
+      on conflict do nothing;
     insert into public.crm_tasks (id, organization_id, title, lead_id, contact_id, assigned_to, created_by) values
       ('${T_PARTICIPANTE}', '${ORG}', 't-participante', null, '${C_PARTICIPANTE_A}', null, '${ADMIN}') on conflict do nothing;
   `);
@@ -94,5 +98,19 @@ describe("D-3 · contato do participante (interruptor LIGADO)", () => {
     expect(contato(GER_B, C_ORFAO)).toBe(1);
     expect(contato(GER_A, C_ORFAO)).toBe(1);
     expect(contato(AG_A, C_ORFAO)).toBe(0);
+  });
+});
+
+describe("Agenda sem conversa · duas unidades", () => {
+  it("só o administrador lê o agendamento, na listagem e por ID", () => {
+    const agenda = (quem: string, filtro: string) =>
+      countAs(quem, `select count(*) from public.calendar_appointments where organization_id = '${ORG}' ${filtro}`);
+
+    for (const filtro of ["", `and id = '${AGENDA_SEM_CONVERSA}'`]) {
+      expect(agenda(ADMIN, filtro)).toBe(1);
+      for (const quem of [GER_A, GER_B, AG_A, AG_B]) {
+        expect(agenda(quem, filtro), quem).toBe(0);
+      }
+    }
   });
 });
