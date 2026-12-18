@@ -60,12 +60,12 @@ Fonte: [`docs/produto/decisoes-transversais.md`](../../../produto/decisoes-trans
 |---|---|---|
 | RF-05 (emenda) | O TME conta **só dentro do expediente**: o da organização, até existir o do departamento. O painel mostra também o TME em **tempo corrido**, ao lado | DT-03 |
 | RF-09 (emenda) | O alcance segue a matriz do piloto, sem regra nova: o **gerente vê a sua unidade** (não "um setor"), o admin vê tudo. A visão do atendente sobre os próprios atendimentos é de relatório, não deste painel (continua manager+) | DT-04 |
-| RNF-05 (novo) | **Volume:** meta de 30 000 conversas com p95 < 3 s, medido como gerente com o interruptor de unidades ligado. Até a segunda frente da #332 terminar, vale o **limite provisório** da #72: até **4 000 conversas por organização com o interruptor ligado** (decisão de 2026-12-18, que substitui as 5 000 de 2026-12-15) e até 12 000 com ele desligado, com erro explicado acima disso, nunca número parcial | EP-02 |
+| RNF-05 (novo) | **Piloto:** até **4 000 conversas por organização**, com `unit_access` e `department_isolation` ativos e validados. O aceite exige p95 de até 6 s no painel e na caixa de entrada com as migrations finais e a matriz de duas unidades. Acima da capacidade, o painel mostra erro explicado, sem números parciais. **Operação plena:** 30 000 conversas com p95 do painel abaixo de 3 s, com os dois controles ativos. | EP-02 |
 
 **Critérios de aceite acrescentados:**
 
 | ID | Cobre | Nível | Dado / Quando / Então |
 |---|---|---|---|
 | CA-16 | RF-05 | integração | Dado o expediente 08–18, uma sessão aberta às 17:50 e a primeira resposta humana às 08:10 do dia seguinte, então o TME no expediente é de 20 min e o TME corrido é de 14 h 20 min. |
-| CA-17 | RF-09 | invariante | Um gerente da unidade Cone Sul não tem no painel nada da Montanes; um gerente das duas unidades tem as duas. |
-| CA-18 | RNF-05 | medição | Com 30 000 conversas, como gerente e com o interruptor ligado, o p95 da leitura do painel fica abaixo de 3 s. Enquanto isso não for verdade, a tela recusa com erro explicado acima do limite provisório. |
+| CA-17 | RF-09 | invariante e E2E | Gerente de uma unidade só vê essa unidade. Gerente de duas unidades vê as duas. Atendente não abre o painel por URL direta. |
+| CA-18 | RNF-05 | medição | Com 30 000 conversas, como gerente e com `unit_access` e `department_isolation` ativos, o p95 da leitura do painel fica abaixo de 3 s. A meta permanece aberta até essa medição. |
