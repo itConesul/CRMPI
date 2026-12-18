@@ -261,7 +261,7 @@ describe("catraca de custo", () => {
     // `(?<![a-z_])` porque `fn_comando_da_conversa(` TEM `comando_da_conversa(` como sufixo e é a função certa.
     expect(corpo).not.toMatch(/(?<![a-z_])comando_da_conversa\s*\(/);
     expect(corpo).toMatch(/fn_comando_da_conversa\s*\(/);
-    expect(corpo).toMatch(/left join public\.contacts/i);
+    expect(corpo).toMatch(/left join lateral public\.fn_travas_da_conversa\s*\(/i); // 0281: as travas sem a política de contacts por linha
   });
 
   it("é SECURITY INVOKER: o alcance vem da RLS de quem chama", () => {
@@ -280,10 +280,10 @@ describe("sabotagem: a fixture reprova uma função errada", () => {
   const certo = () => antigo(GERENTE, ORG, COM_AUTOMATICO_NA_ORG);
 
   it("(a) ignorar o force_human do contato diverge", () => {
-    expect(sabotar("coalesce(ct.force_human, false)", "false")).not.toEqual(certo());
+    expect(sabotar("coalesce(tv.force_human, false)", "false")).not.toEqual(certo());
   });
   it("(b) ignorar o bloqueio do contato diverge", () => {
-    expect(sabotar("coalesce(ct.is_blocked, false)", "false")).not.toEqual(certo());
+    expect(sabotar("coalesce(tv.is_blocked, false)", "false")).not.toEqual(certo());
   });
   it("(c) ignorar o silêncio do robô (bot_silenced_until) diverge", () => {
     expect(sabotar("c.bot_silenced_until,", "null::timestamptz,")).not.toEqual(certo());
