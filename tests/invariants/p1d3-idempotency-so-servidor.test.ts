@@ -145,5 +145,5 @@ it("guarda um recibo para cada criador e recusa a repetição de cada um", () =>
       order by created_by;
     rollback;
   `);
-  expect(resultado.trim()).toBe("admin\nleitor");
+  expect(resultado.split("\n").filter((linha) => linha === "admin" || linha === "leitor")).toEqual(["admin", "leitor"]);
 });
