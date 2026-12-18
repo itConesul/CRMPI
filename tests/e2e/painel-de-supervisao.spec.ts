@@ -39,12 +39,33 @@ const PRAZO_DA_RELEITURA_MS = 35_000;
 /**
  * Prazo único: o relógio começa ANTES da ação que dispara a mudança e todas as
  * asserções seguintes consomem o que sobra dele. Prazos independentes por asserção
- * deixariam o teste passar depois do limite. (`timeout: 0` no Playwright significa
- * "sem limite", por isso o piso de 1 ms.)
+ * deixariam o teste passar depois do limite.
+ *
+ * - `restante(etapa)` FALHA quando o prazo já se esgotou: devolver um piso (1 ms)
+ *   deixaria a última asserção passar se o contador já tivesse atualizado. (E
+ *   `timeout: 0` no Playwright significa "sem limite", então zero nunca é devolvido.)
+ * - `conferir()` vai DEPOIS da última asserção: o tempo total desde o início tem de
+ *   caber no prazo, mesmo que cada etapa tenha passado dentro do seu pedaço.
  */
-function prazoAPartirDeAgora(totalMs: number): () => number {
-  const limite = Date.now() + totalMs;
-  return () => Math.max(1, limite - Date.now());
+function prazoAPartirDeAgora(totalMs: number, nome: string) {
+  const inicio = Date.now();
+  const limite = inicio + totalMs;
+  return {
+    restante(etapa: string): number {
+      const resta = limite - Date.now();
+      if (resta <= 0) {
+        throw new Error(
+          `${nome}: o prazo de ${totalMs} ms esgotou antes de "${etapa}" (${Date.now() - inicio} ms desde o início)`,
+        );
+      }
+      return resta;
+    },
+    conferir(): number {
+      const gasto = Date.now() - inicio;
+      expect(gasto, `${nome}: tempo total desde a ação`).toBeLessThanOrEqual(totalMs);
+      return gasto;
+    },
+  };
 }
 
 const credenciais = credenciaisSupabaseDeTeste();
@@ -304,28 +325,30 @@ test.describe("painel de supervisão", () => {
       atendente.on("dialog", (d) => void d.accept());
       const finalizar = atendente.getByRole("button", { name: "Finalizar atendimento", exact: true });
       await expect(finalizar).toBeVisible({ timeout: 30_000 });
-      const inicio = Date.now();
-      const restante = prazoAPartirDeAgora(PRAZO_DA_RELEITURA_MS);
+      const prazo = prazoAPartirDeAgora(PRAZO_DA_RELEITURA_MS, "CA-04");
       await finalizar.click();
       await expect
         .poll(async () => (await db.from("conversations").select("status").eq("id", aFinalizar).single()).data?.status, {
-          timeout: restante(),
+          timeout: prazo.restante("status closed no banco"),
         })
         .toBe("closed");
 
-      await expect(valor(gerente, "finalizados-hoje")).toHaveText("1", { timeout: restante() });
-      await expect(valor(gerente, "em-atendimento")).toHaveText("0", { timeout: restante() });
-      await expect(linhaDoAtendente.getByRole("cell").nth(2)).toHaveText("0", { timeout: restante() });
-      medicoes.ca04_ms_ate_o_painel_mostrar = Date.now() - inicio;
+      await expect(valor(gerente, "finalizados-hoje")).toHaveText("1", {
+        timeout: prazo.restante("finalizados-hoje"),
+      });
+      await expect(valor(gerente, "em-atendimento")).toHaveText("0", { timeout: prazo.restante("em-atendimento") });
+      await expect(linhaDoAtendente.getByRole("cell").nth(2)).toHaveText("0", {
+        timeout: prazo.restante("chats abertos do atendente"),
+      });
+      medicoes.ca04_ms_ate_o_painel_mostrar = prazo.conferir();
       await captura(gerente, "03-depois-de-finalizar");
       await atendente.context().close();
 
       // CA-08: a presença muda no banco e o painel aberto mostra em até 30 s.
-      const restantePresenca = prazoAPartirDeAgora(PRAZO_DA_RELEITURA_MS);
-      const inicioPresenca = Date.now();
+      const prazoPresenca = prazoAPartirDeAgora(PRAZO_DA_RELEITURA_MS, "CA-08");
       await presenca(c, c.atendente.id, false);
-      await expect(linhaDoAtendente).toContainText("Offline", { timeout: restantePresenca() });
-      medicoes.ca08_ms_ate_offline = Date.now() - inicioPresenca;
+      await expect(linhaDoAtendente).toContainText("Offline", { timeout: prazoPresenca.restante("Offline") });
+      medicoes.ca08_ms_ate_offline = prazoPresenca.conferir();
       await captura(gerente, "04-atendente-offline");
 
       expect(recarregou, "o painel do gerente não pode ter sido recarregado").toBe(false);
