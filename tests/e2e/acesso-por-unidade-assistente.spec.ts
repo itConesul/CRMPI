@@ -11,7 +11,6 @@ import * as path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 
-import { PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO } from "../../lib/visibilidade/pendencias-ativacao";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
@@ -50,7 +49,7 @@ test.describe("assistente de acesso por unidade", () => {
     await service.from("user_pipeline_access").delete().eq("organization_id", orgId);
   });
 
-  test("sem o isolamento não liga; libera todos; com o isolamento, as pendências de segurança travam o ligar; desligar é sempre permitido", async ({ page }) => {
+  test("sem o isolamento não liga; libera todos; com o isolamento, confirma a ativação e depois desliga", async ({ page }) => {
     await loginComoAdmin(page, creds);
     await page.goto(TELA);
     const secao = page.getByTestId("acesso-por-unidade");
@@ -71,32 +70,28 @@ test.describe("assistente de acesso por unidade", () => {
     expect(count ?? 0).toBeGreaterThan(0);
     await expect(secao.getByTestId("previa-sem-funil")).toContainText(/^0 de /, { timeout: 20_000 });
 
-    // com o isolamento por departamento ligado, o botão AINDA não é oferecido: as pendências de segurança do 04-tarefas.md
-    // (lib/visibilidade/pendencias-ativacao.ts) travam a ativação, e a tela diz quais são.
+    // Com o isolamento ligado e as pendências encerradas, o assistente permite confirmar a ativação.
     const comIsolamento = { ...(await settings()), department_isolation: { enabled: true } };
-    await service.from("organizations").update({ settings: comIsolamento }).eq("id", orgId);
+    const { error } = await service.from("organizations").update({ settings: comIsolamento }).eq("id", orgId);
+    if (error) throw new Error(error.message);
     await page.reload();
     await expect(secao.getByTestId("acesso-por-unidade-falta-isolamento")).toHaveCount(0);
-    await expect(secao.getByTestId("acesso-por-unidade-pendencias")).toBeVisible({ timeout: 20_000 });
-    await expect(secao.locator('[data-testid^="pendencia-"]')).toHaveCount(PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO.length);
-    await expect(secao.getByTestId("acesso-por-unidade-ligar")).toBeDisabled();
-    await page.screenshot({ path: path.join(EVIDENCIA, "02-travado-por-pendencias.png"), fullPage: true });
-
-    // e o servidor recusa, mesmo para quem pule a tela
-    const recusa = await page.request.patch("/api/v1/settings/unit-access", { data: { enabled: true } });
-    expect(recusa.status()).toBe(409);
-    expect((await recusa.json()).error.code).toBe("unit_access_blocked_by_pending_security");
-    expect(((await settings()).unit_access as { enabled?: boolean } | undefined)?.enabled ?? false).toBe(false);
-
-    // organização que JÁ estava ligada (antes da trava) continua podendo desligar: desligar é sempre permitido
-    await service
-      .from("organizations")
-      .update({ settings: { ...(await settings()), unit_access: { enabled: true } } })
-      .eq("id", orgId);
-    await page.reload();
-    await expect(secao.getByTestId("acesso-por-unidade-estado")).toHaveText("Ligado", { timeout: 20_000 });
     await expect(secao.getByTestId("acesso-por-unidade-pendencias")).toHaveCount(0);
-    await page.screenshot({ path: path.join(EVIDENCIA, "03-ligado-antes-da-trava.png"), fullPage: true });
+    const ligar = secao.getByTestId("acesso-por-unidade-ligar");
+    await expect(ligar).toBeEnabled();
+    await ligar.click();
+    const confirmacao = secao.getByTestId("acesso-por-unidade-confirmacao");
+    await expect(confirmacao).toBeVisible();
+    expect(((await settings()).unit_access as { enabled?: boolean } | undefined)?.enabled ?? false).toBe(false);
+    await page.screenshot({ path: path.join(EVIDENCIA, "02-confirmar-ativacao.png"), fullPage: true });
+
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/v1/settings/unit-access") && r.request().method() === "PATCH" && r.ok()),
+      confirmacao.getByTestId("acesso-por-unidade-confirmar").click(),
+    ]);
+    await expect(secao.getByTestId("acesso-por-unidade-estado")).toHaveText("Ligado", { timeout: 20_000 });
+    expect(((await settings()).unit_access as { enabled?: boolean } | undefined)?.enabled).toBe(true);
+    await page.screenshot({ path: path.join(EVIDENCIA, "03-acesso-ligado.png"), fullPage: true });
 
     // e desliga
     await Promise.all([

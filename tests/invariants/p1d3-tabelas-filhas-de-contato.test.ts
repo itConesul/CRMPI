@@ -12,16 +12,18 @@ import { sql } from "./gov-helpers";
  * Dá nome ao que fecha a pendência `tabelas_filhas_de_contato` (item 3 de 04-tarefas.md).
  */
 const OFENSORAS = (tabela?: string) => `
-  select c.table_name
-    from information_schema.columns c
-    join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
-   where c.table_schema = 'public' and c.column_name = 'contact_id'
-     ${tabela ? `and c.table_name = '${tabela}'` : ""}
-     and has_table_privilege('authenticated', format('public.%I', c.table_name), 'select')
-     and exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.table_name and p.cmd in ('SELECT', 'ALL'))
+  select r.relname
+    from pg_catalog.pg_class r
+    join pg_catalog.pg_namespace n on n.oid = r.relnamespace
+    join pg_catalog.pg_attribute a on a.attrelid = r.oid
+   where n.nspname = 'public' and r.relkind in ('r', 'p')
+     and a.attname = 'contact_id' and a.attnum > 0 and not a.attisdropped
+     ${tabela ? `and r.relname = '${tabela}'` : ""}
+     and has_table_privilege('authenticated', r.oid, 'select')
+     and exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = r.relname and p.cmd in ('SELECT', 'ALL'))
      and not exists (
        select 1 from pg_policies p
-        where p.schemaname = 'public' and p.tablename = c.table_name and p.cmd in ('SELECT', 'ALL')
+        where p.schemaname = 'public' and p.tablename = r.relname and p.cmd in ('SELECT', 'ALL')
           and coalesce(p.qual, '') ~* '(fn_can_view_|fn_pode_ver_|fn_demanda_visivel|fn_ctx_alcance|private_acesso\\.|from conversations|from public\\.conversations|fn_role_at_least\\(organization_id, ''(manager|admin)''|fn_user_unit|fn_task_link)')
    order by 1`;
 
