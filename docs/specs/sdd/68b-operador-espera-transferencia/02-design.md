@@ -102,41 +102,32 @@ Caminho do setor (`to_department_id`):
    código certo para esta recusa; a T3 confere o uso atual antes de reaproveitá-lo.
 3. O departamento existe, é da organização e está ativo (`departments`, filtrado por `organization_id`); senão
    404/422 (CA-13).
-3a. **Alcance do gerente (RF-12, CA-19).** O destino tem de estar numa unidade a que o chamador tem acesso; o
-   administrador passa em todas. **NÃO VERIFICADO:** a função que expõe as unidades de uma pessoa (a regra mora na
-   spec 263 e em `docs/piloto/hierarquia-e-acesso.md`); a T3 lê e reaproveita, sem reimplementar. Com `unit_access`
-   desligado vale a Q-6.
-4. Lê a conversa (client de sessão, RLS) para ter `assigned_to_user_id` e o setor anterior.
-5. **Chama `fn_conversation_transfer_department`** (Q-1: atômica). Numa transação só ela confere a organização e que o
-   chamador é manager+, troca `department_id` para X, libera o dono e grava o evento de atribuição, de modo que
-   `trg_routing_assignment_changed` e a distribuição da spec A escolham entre os membros de X. Conversa que o
-   gerente não enxerga: a rota lê antes com o cliente de sessão (RLS) e devolve 404.
-6. **Se a função falha em qualquer ponto**, a transação inteira é desfeita (CA-14): setor e dono ficam como
-   estavam, a rota responde erro, e não existe "estado parcial" a tratar no código. A função é `security definer`,
-   só `service_role`, com os DOIS revokes (`from public, anon`); a rota resolve ator e organização de fonte
-   confiável, nunca do corpo. **NÃO VERIFICADO:** como `fn_conversation_assign` trata `p_to_user_id = null` com
-   `reason='release'` (o trecho lido, `if p_to_user_id is not null then`, indica que aceita); a T3 lê a função
-   inteira antes de escrever a nova, e reaproveita o corpo dela em vez de duplicar regra.
-7. **Setor igual ao atual** não é transferência: a função devolve a conversa sem mudar nada, e a rota responde 200
-   com `changed: false`.
-8. **Registro:** `registrarTrocaDeComando` com `tipo: "conversation_transferred"`, motivo canônico em português
-   ("Transferiu a conversa para o setor Financeiro: motivo") e `payload: { to_department_id }` (RF-14);
-   `audit("conversation.transferred", metadata: { to_department_id, from_department_id, note })` (o `note` é a nota
-obrigatória).
-9. Evento `conversation.transferred` no bus, como na transferência para colega.
+4. A rota lê a conversa com o cliente de sessão e registra a origem esperada. A RPC privilegiada pode ser chamada
+   apenas pelo `service_role`. A rota passa o ator, a organização e a origem esperada a partir de fontes confiáveis.
+5. A RPC bloqueia a linha da conversa e compara a origem atual à esperada. Divergência retorna 409 sem gravar.
+   Na mesma transação, revalida o ator, o papel, a organização, os interruptores, o acesso à origem e a autorização
+   para o setor de destino ativo, reaproveitando as regras de hierarquia. A validação e a gravação devem permanecer
+   consistentes com alterações concorrentes a vínculos, limites e flags. Com `unit_access` ativo, setores sem unidade
+   ficam restritos ao administrador. No modo legado aplica-se Q-6.
+6. A RPC troca o setor e o escopo efetivo de acesso, libera o dono e grava o evento de atribuição, a nota obrigatória
+   e a auditoria com origem e destino. Se qualquer gravação falhar, a transação inteira é desfeita. A nota e o audit
+   não dependem de chamadas posteriores na rota. Setor igual ao atual retorna `changed: false` após autorização.
+7. A política de leitura aplica a hierarquia do destino à conversa, ao histórico e aos anexos, inclusive nas consultas
+   por ID e na entrega de URLs de anexos. O funil de entrada permanece como registro de origem. O rodízio utiliza
+   atendentes elegíveis no destino que tenham acesso à conversa. Publique o evento externo após o commit.
 
 O `agent` continua transferindo só para colega (regra B existente); a decisão `decidirTransferenciaEntreSetores`
 não muda.
 
-**Tela:** o `ReassignDialog` ganha uma escolha "Colega / Setor". Em "Setor": lista de departamentos (só com
-`department_isolation` ligado e papel manager+, e só os das unidades a que a pessoa tem acesso), nota obrigatória, um
-aviso quando o destino tira a conversa da vista de quem transfere (RF-17, CA-20) e um aviso se
-`loadEligibleAttendants` do destino estiver vazio (RF-15). O aviso vem de uma leitura barata de `department_members` + `attendant_availability` já exposta
-pelo `GET /api/v1/attendants/availability` (cruzando no cliente); sem consulta nova.
+**Tela:** o `ReassignDialog` oferece “Colega / Setor” conforme as flags e permissões. Lista apenas destinos
+autorizados. Para cada destino selecionado, uma consulta autorizada no servidor usa a mesma política da transferência
+para prever perda de visibilidade e os mesmos critérios de `loadEligibleAttendants` para avisar sobre fila, incluindo
+escopo, política do canal, carga, capacidade, escala e expediente. A transferência revalida as permissões mesmo após
+a consulta e o rodízio usa a elegibilidade atual no momento da distribuição.
 **NÃO VERIFICADO:** se `GET /api/v1/departments` devolve o que o diálogo precisa (id, nome, se está ativo).
 
 ## 3. Schema, RLS, API e `.changes/`
-- **Schema/RLS:** T1 e T2, nenhuma mudança. **T3:** a função `fn_conversation_transfer_department`, pela tripla completa (migration com o próximo número livre, apêndice idempotente no `baseline.sql` ANTES do bloco de varredura anon, linha no MANIFEST) e `lib/database.types.ts` regenerado. Nenhuma tabela nova.
+- **Schema/RLS:** T1 e T2, nenhuma mudança. **T3:** a função `fn_conversation_transfer_department`, pela tripla completa (migration com o próximo número livre, apêndice idempotente no `baseline.sql` ANTES do bloco de varredura anon, linha no MANIFEST) e `lib/database.types.ts` regenerado. A T3 inclui as políticas e alterações de schema necessárias para aplicar o escopo de leitura pós-transferência à conversa, às mensagens e aos anexos.
 - **API:** `transferConversationSchema` aceita `to_department_id`; resposta e status existentes mantidos para o
   caso do colega. Documento `docs/specs/` da API atualizado se o contrato estiver descrito lá.
 - **`.changes/`:** T1 `capacidade_nova`; T2 `capacidade_nova`; T3 `exige_acao`, porque a nota obrigatória em `POST /api/v1/conversations/[id]/transfer` é incompatível

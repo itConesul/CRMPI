@@ -51,11 +51,11 @@ mandar a conversa para o setor certo.
 | RF-09 | Sem ação do usuário, o tempo e a cor se atualizam ao longo do tempo. | acréscimo |
 | RF-10 | Conversa que a IA atende (sem humano no comando) não entra na conta de espera. | acréscimo: o cliente espera o robô, não uma pessoa. Q-4 |
 | RF-11 | Transferir para colega **exige nota** (o campo `reason` deixa de ser opcional), e a nota aparece na timeline da conversa. Muda o comportamento de hoje, em que o motivo é opcional. | #68 (já existe) + DT-02 alterada (dono, 2026-12-17) |
-| RF-12 | Gerente e administrador transferem a conversa **para um departamento**, com **nota obrigatória**. O gerente escolhe só entre os departamentos das **unidades a que tem acesso** (no piloto, uma unidade); o administrador, entre todos. A conversa passa a pertencer ao departamento, fica sem dono e a distribuição (spec A) a entrega a um membro. | #68: "transferir para colega ou setor" + DT-01 e DT-02 (dono, 2026-12-17) |
+| RF-12 | Com `unit_access` ativo, o gerente só pode transferir entre setores ativos dentro do seu alcance na origem e no destino, na mesma unidade. O administrador pode transferir entre unidades da mesma organização. Setores sem unidade ficam restritos ao administrador nesse modo. No modo legado vale Q-6. O setor de destino passa a determinar o escopo efetivo da conversa, das mensagens e dos anexos, conforme a hierarquia vigente. O funil de entrada registra a origem e não concede acesso por si só após a transferência. A conversa fica sem dono e segue ao rodízio do destino. | #68, DT-01 e DT-02 |
 | RF-13 | A transferência para setor só é oferecida, e a rota só a aceita, com o interruptor **`department_isolation`** ligado. No piloto ele fica ligado, junto com `unit_access` (dono, 2026-12-17). | acréscimo: desligado, vale o departamento do número (`lib/routing/eligibles.ts:47`) e a troca não mudaria quem recebe |
-| RF-14 | A transferência para setor deixa um registro na timeline (com a nota) e uma entrada de audit. | #68 |
-| RF-15 | Se o departamento de destino não tem ninguém disponível, a conversa espera na fila e o gerente é avisado na própria tela, antes de confirmar. | spec A, RF-03 |
-| RF-17 | Quando o destino tira a conversa da vista de quem transfere (departamento fora das unidades a que a pessoa tem acesso, ou setor diferente do dela com o isolamento ligado), o diálogo **avisa antes de confirmar**. | decisão do dono, 2026-12-17 (item 2) |
+| RF-14 | A transferência para setor persiste a nota obrigatória na timeline e o registro de auditoria na mesma transação que muda o setor. Qualquer falha desfaz a operação. | #68 |
+| RF-15 | Quando o rodízio não tem atendente elegível no destino, a conversa espera na fila. A tela avisa antes de confirmar com base no mesmo cálculo de elegibilidade do rodízio. | spec A, RF-03 |
+| RF-17 | O diálogo avisa antes de confirmar quando um destino autorizado tira a conversa da vista de quem transfere. Destinos proibidos ficam fora da lista e são rejeitados pela rota. | decisão do dono, 2026-12-17 (item 2) |
 | RNF-01 | T1 e T2 não mudam schema, função nem política. A T3 traz UMA função nova no banco, `fn_conversation_transfer_department` (troca o setor, libera o dono e grava o evento numa transação), com a tripla de schema completa. | decisão do dono (Q-1, 2026-12-13) |
 | RNF-02 | `organization_id` e o usuário vêm da sessão, nunca do corpo. | `CLAUDE.md` |
 
@@ -75,12 +75,12 @@ mandar a conversa para o setor certo.
 | CA-11 | RF-12 | integração | Gerente transfere conversa de A (com dono de A) para B; ela passa a ter departamento B e nenhum dono; a rodada seguinte a entrega a um membro de B. |
 | CA-12 | RF-12 | unitário | `agent` chamando a transferência para setor recebe 403 e nada muda. |
 | CA-13 | RF-12 | unitário | Setor que não existe, ou de outra organização: 404/422 e nada muda. |
-| CA-14 | RF-12 | integração | Se a liberação do dono falha dentro da função, a transação inteira é desfeita: setor e dono ficam como estavam e a resposta é erro. Não existe estado parcial. |
+| CA-14 | RF-12, RF-14 | integração | Falhar a liberação do dono, a nota ou a auditoria desfaz toda a transferência. Se outra transação mover a conversa antes da gravação, a segunda operação falha sem sobrescrever o destino. |
 | CA-15 | RF-13 | unitário | Com `department_isolation` desligado, a opção de setor não aparece e a rota recusa. |
 | CA-16 | RF-14 | unitário | A transferência para setor grava a atividade com a nota e o audit `conversation.transferred` com `to_department_id`. |
-| CA-17 | RF-15 | tela | Setor sem ninguém disponível: o diálogo avisa antes de confirmar; confirmando, a conversa vai para a fila. |
+| CA-17 | RF-15 | tela | Com um único atendente online e lotado no destino, o diálogo avisa e a conversa vai para a fila. |
 | CA-18 | RF-11, RF-12 | unitário | Transferir, para colega ou para setor, sem `reason` (ausente, vazio ou só espaços): a rota responde 422 e nada muda. |
-| CA-19 | RF-12 | unitário | Gerente com acesso só à unidade A: o diálogo lista só os departamentos de A, e a rota recusa `to_department_id` de departamento da unidade B sem mudar nada. Administrador: lista e aceita os de todas as unidades. |
+| CA-19 | RF-12 | integração | Com `unit_access` ativo, gerente de A não transfere para B. Administrador da mesma organização pode fazê-lo. Depois, um perfil autorizado em B lê a conversa, as mensagens e os anexos. Um perfil autorizado exclusivamente em A perde esse acesso, inclusive por ID e URL direta. |
 | CA-20 | RF-17 | tela | Gerente escolhe um destino que tira a conversa da vista dele: o diálogo mostra o aviso antes de confirmar. Destino que ele continua vendo: sem aviso. |
 | CA-21 | RF-11, RF-12 | unitário | Chamada à rota com sessão **e** com token, sem `reason`: a resposta é 422 com o campo `reason` apontado em `details`, e a conversa não muda (nenhum evento de atribuição, nenhuma atividade, nenhum audit de transferência). Com `reason`, a resposta é a de hoje. |
 
