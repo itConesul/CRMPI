@@ -102,7 +102,7 @@ export function PainelDeSupervisaoClient({ orgId }: { orgId: string }) {
         />
         <Contador
           testId="contador-tme"
-          rotulo={t("TME médio")}
+          rotulo={t("TME médio (corrido)")}
           valor={tme(painel.tme_medio_segundos)}
           nota={
             painel.sessoes_com_resposta > 0
@@ -182,7 +182,7 @@ function Operadores({ operadores }: { operadores: OperadorDoPainel[] }) {
               <TableHead>{t("Operador")}</TableHead>
               <TableHead>{t("Status")}</TableHead>
               <TableHead className="text-right">{t("Chats abertos")}</TableHead>
-              <TableHead className="text-right">{t("TME")}</TableHead>
+              <TableHead className="text-right">{t("TME (corrido)")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -195,7 +195,9 @@ function Operadores({ operadores }: { operadores: OperadorDoPainel[] }) {
                   <Presenca operador={o} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{o.chats_abertos}</TableCell>
-                <TableCell className="text-right tabular-nums">{tme(o.tme_medio_segundos)}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {tme(o.tme_medio_segundos)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -220,8 +222,10 @@ function Operadores({ operadores }: { operadores: OperadorDoPainel[] }) {
                 <dd className="tabular-nums">{o.chats_abertos}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">{t("TME")}</dt>
-                <dd className="tabular-nums">{tme(o.tme_medio_segundos)}</dd>
+                <dt className="text-xs text-muted-foreground">{t("TME (corrido)")}</dt>
+                <dd className="tabular-nums">
+                  {tme(o.tme_medio_segundos)}
+                </dd>
               </div>
             </dl>
           </li>

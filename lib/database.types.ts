@@ -8556,6 +8556,10 @@ export type Database = {
           pipeline_id: string
         }[]
       }
+      fn_segundos_no_expediente: {
+        Args: { p_ate: string; p_de: string; p_fuso_padrao?: string; p_horario: Json }
+        Returns: number
+      }
       fn_travas_da_conversa: {
         Args: { p_conversation_id: string }
         Returns: { force_human: boolean; is_blocked: boolean }[]
