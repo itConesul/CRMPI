@@ -265,6 +265,17 @@ describe("CA-17: o painel de supervisão respeita a unidade de quem o abre", () 
     expect(p.na_fila + p.em_atendimento + p.finalizados_hoje).toBe(0);
   });
 
+  it("atendente e leitor não obtêm os dados do painel pela RPC", () => {
+    for (const quem of [AG_CON, AG_MON, VW_CON]) {
+      expect(painel(quem)).toMatchObject({
+        na_fila: 0,
+        em_atendimento: 0,
+        finalizados_hoje: 0,
+        operadores: [],
+      });
+    }
+  });
+
   it("só enumera operadores no alcance do gerente, inclusive os que não têm conversas", () => {
     const vistos = (quem: string) => painel(quem).operadores.map((o) => o.user_id);
     expect(vistos(GER_CON)).toContain(AG_CON);

@@ -5,18 +5,19 @@ create or replace function public.fn_painel_supervisao(
 ) returns jsonb
 language sql stable security invoker set search_path = public as $$
   with
+  acesso as (select public.fn_role_at_least(p_org, 'manager') as permitido),
   dia as (
     select (date_trunc('day', now() at time zone coalesce(o.timezone, 'America/Sao_Paulo'))
               at time zone coalesce(o.timezone, 'America/Sao_Paulo')) as inicio
       from public.organizations o
-     where o.id = p_org
+     where o.id = p_org and (select permitido from acesso)
   ),
   -- O expediente da organização e o fuso padrão. Setor sem expediente próprio cai neste (hoje nenhum setor tem o seu).
   org as (
     select o.settings -> 'business_hours' as horario,
            coalesce(o.timezone, 'America/Sao_Paulo') as fuso
       from public.organizations o
-     where o.id = p_org
+     where o.id = p_org and (select permitido from acesso)
   ),
   -- O comando é calculado UMA vez por conversa, e o contato vem num `left join`, não numa leitura por linha dentro do campo
   -- calculado `comando_da_conversa`. Só entram as conversas que alguma contagem pode usar: as não arquivadas, e as finalizadas só se
@@ -36,7 +37,7 @@ language sql stable security invoker set search_path = public as $$
            ) as comando
       from public.conversations c
       left join lateral public.fn_travas_da_conversa(c.id) tv on true
-     where c.organization_id = p_org
+     where c.organization_id = p_org and (select permitido from acesso)
        and c.status <> 'archived'
        and (c.status <> 'closed' or c.status_changed_at >= (select inicio from dia))
   ),
@@ -100,7 +101,7 @@ language sql stable security invoker set search_path = public as $$
       from public.user_organizations m
       left join public.attendant_availability av
              on av.organization_id = m.organization_id and av.user_id = m.user_id
-     where m.organization_id = p_org
+     where m.organization_id = p_org and (select permitido from acesso)
        and m.revoked_at is null
        and m.role in ('agent', 'manager', 'admin')
        and (
@@ -211,14 +212,14 @@ language sql stable security invoker set search_path = public as $$
     select (date_trunc('day', now() at time zone coalesce(o.timezone, 'America/Sao_Paulo'))
               at time zone coalesce(o.timezone, 'America/Sao_Paulo')) as inicio
       from public.organizations o
-     where o.id = p_org
+     where o.id = p_org and (select permitido from acesso)
   ),
   -- O expediente da organização e o fuso padrão. Setor sem expediente próprio cai neste (hoje nenhum setor tem o seu).
   org as (
     select o.settings -> 'business_hours' as horario,
            coalesce(o.timezone, 'America/Sao_Paulo') as fuso
       from public.organizations o
-     where o.id = p_org
+     where o.id = p_org and (select permitido from acesso)
   ),
   -- O comando é calculado UMA vez por conversa, e o contato vem num `left join`, não numa leitura por linha dentro do campo
   -- calculado `comando_da_conversa`. Só entram as conversas que alguma contagem pode usar: as não arquivadas, e as finalizadas só se
