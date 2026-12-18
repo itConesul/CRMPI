@@ -103,7 +103,28 @@ test("CA-11: finalizar uma conversa aparece no painel aberto em até 5 s", async
     fs.writeFileSync(path.join(EVIDENCIA, "medicoes-tempo-real.json"), JSON.stringify({ ca11_ms: ms }, null, 2));
   } finally {
     await contexto.close().catch(() => undefined);
-    if (org) await db.from("organizations").delete().eq("id", org);
-    if (gerenteId) await db.auth.admin.deleteUser(gerenteId);
+    // Tenta apagar TUDO e confere o `error` de cada exclusão. NÃO lança: dentro de um
+    // `finally`, um `throw` trocaria o erro real do teste pelo da limpeza. A falha vira a
+    // anotação `limpeza-falhou`, e o `afterEach` a transforma em falha só se o teste passou.
+    const falhas: string[] = [];
+    if (org) {
+      const { error } = await db.from("organizations").delete().eq("id", org);
+      if (error) falhas.push(`organizations ${org}: ${error.message}`);
+    }
+    if (gerenteId) {
+      const motivo = await db.auth.admin.deleteUser(gerenteId).then(
+        (r) => r.error?.message,
+        (e: unknown) => String(e),
+      );
+      if (motivo) falhas.push(`usuário ${gerenteId}: ${motivo}`);
+    }
+    if (falhas.length > 0) {
+      test.info().annotations.push({ type: "limpeza-falhou", description: falhas.join("; ") });
+    }
   }
+});
+
+test.afterEach(({}, testInfo) => {
+  const limpeza = testInfo.annotations.find((a) => a.type === "limpeza-falhou");
+  if (limpeza && testInfo.status === "passed") throw new Error(`limpeza do cenário falhou: ${limpeza.description}`);
 });
