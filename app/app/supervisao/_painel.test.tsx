@@ -102,6 +102,32 @@ describe("PainelDeSupervisaoClient", () => {
     expect(screen.getByTestId("contador-tme")).not.toHaveAttribute("href");
   });
 
+  it("com expediente configurado, o TME corrido segue rotulado e o do expediente aparece ao lado (CA-16)", async () => {
+    const operadores = PAINEL.operadores.map((o, i) => (i === 0 ? { ...o, tme_expediente_medio_segundos: 120 } : o));
+    fetcher.mockResolvedValue(
+      resposta({ data: { ...PAINEL, operadores, expediente_configurado: true, tme_expediente_medio_segundos: 240 } }),
+    );
+    montar();
+
+    await screen.findByTestId("contador-tme");
+    expect(screen.getByText("TME médio (corrido)")).toBeInTheDocument();
+    expect(screen.getByTestId("contador-tme-valor")).toHaveTextContent("6min");
+    expect(screen.getByTestId("contador-tme-expediente")).toHaveTextContent("No expediente: 4min");
+    expect(screen.getByTestId("contador-tme-expediente")).toHaveTextContent("sem feriados");
+    expect(screen.getByTestId(`operador-tme-expediente-${OP_A}`)).toHaveTextContent("No expediente: 2min");
+    // Operador sem sessão respondida não ganha uma segunda linha vazia.
+    expect(screen.queryByTestId(`operador-tme-expediente-${OP_B}`)).toBeNull();
+  });
+
+  it("sem expediente configurado, só o corrido aparece (não se mostra o mesmo número duas vezes)", async () => {
+    fetcher.mockResolvedValue(resposta({ data: { ...PAINEL, expediente_configurado: false, tme_expediente_medio_segundos: 360 } }));
+    montar();
+
+    await screen.findByTestId("contador-tme");
+    expect(screen.queryByTestId("contador-tme-expediente")).toBeNull();
+    expect(screen.queryByTestId(`operador-tme-expediente-${OP_A}`)).toBeNull();
+  });
+
   it("a tabela traz nome, status, última atividade, chats e TME; sem nome, o id curto", async () => {
     fetcher.mockResolvedValue(resposta({ data: PAINEL }));
     montar();

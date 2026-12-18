@@ -122,7 +122,13 @@ const COMO = (user: string) => `
 
 /** A função como o PostgREST a chamaria: `authenticated`, com os claims do usuário. `funcao` troca o nome (oráculo, sabotagem). */
 function painel(funcao: string, user: string, org: string, incluiAutomatico: boolean): Painel {
-  return JSON.parse(lastLine(sql(`${COMO(user)} select public.${funcao}('${org}'::uuid, ${incluiAutomatico});`)));
+  const p = JSON.parse(lastLine(sql(`${COMO(user)} select public.${funcao}('${org}'::uuid, ${incluiAutomatico});`))) as Painel & Record<string, unknown>;
+  // A 0282 acrescentou o TME no expediente. Este arquivo prova só o que o painel CONTA (o corrido e os contadores), contra o corpo
+  // antigo; o campo novo tem invariante próprio em tme-no-expediente.test.ts.
+  delete p.tme_expediente_medio_segundos;
+  delete p.expediente_configurado;
+  for (const o of p.operadores as Array<Record<string, unknown>>) delete o.tme_expediente_medio_segundos;
+  return p;
 }
 const novo = (u: string, o: string, a: boolean) => painel("fn_painel_supervisao", u, o, a);
 const antigo = (u: string, o: string, a: boolean) => painel("fn_painel_supervisao_antiga", u, o, a);

@@ -102,17 +102,23 @@ export function PainelDeSupervisaoClient({ orgId }: { orgId: string }) {
         />
         <Contador
           testId="contador-tme"
-          rotulo={t("TME médio")}
+          rotulo={t("TME médio (corrido)")}
           valor={tme(painel.tme_medio_segundos)}
           nota={
             painel.sessoes_com_resposta > 0
               ? `${painel.sessoes_com_resposta} ${t("sessões respondidas hoje")}`
               : t("Nenhuma sessão respondida hoje")
           }
+          notaExtra={
+            painel.expediente_configurado && painel.sessoes_com_resposta > 0
+              ? `${t("No expediente")}: ${tme(painel.tme_expediente_medio_segundos ?? null)} (${t("expediente semanal, sem feriados")})`
+              : undefined
+          }
+          notaExtraTestId="contador-tme-expediente"
         />
       </section>
 
-      <Operadores operadores={painel.operadores} />
+      <Operadores operadores={painel.operadores} expediente={painel.expediente_configurado === true} />
     </div>
   );
 }
@@ -123,12 +129,16 @@ function Contador({
   valor,
   href,
   nota,
+  notaExtra,
+  notaExtraTestId,
 }: {
   testId: string;
   rotulo: string;
   valor: string;
   href?: string;
   nota?: string;
+  notaExtra?: string;
+  notaExtraTestId?: string;
 }) {
   const corpo = (
     <Card className={href ? "h-full transition-colors hover:bg-muted/50" : "h-full"}>
@@ -140,6 +150,11 @@ function Contador({
           {valor}
         </p>
         {nota ? <p className="mt-1 text-xs text-muted-foreground">{nota}</p> : null}
+        {notaExtra ? (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid={notaExtraTestId}>
+            {notaExtra}
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );
@@ -152,7 +167,7 @@ function Contador({
   );
 }
 
-function Operadores({ operadores }: { operadores: OperadorDoPainel[] }) {
+function Operadores({ operadores, expediente }: { operadores: OperadorDoPainel[]; expediente: boolean }) {
   const t = useT();
 
   if (operadores.length === 0) {
@@ -182,7 +197,7 @@ function Operadores({ operadores }: { operadores: OperadorDoPainel[] }) {
               <TableHead>{t("Operador")}</TableHead>
               <TableHead>{t("Status")}</TableHead>
               <TableHead className="text-right">{t("Chats abertos")}</TableHead>
-              <TableHead className="text-right">{t("TME")}</TableHead>
+              <TableHead className="text-right">{t("TME (corrido)")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -195,7 +210,14 @@ function Operadores({ operadores }: { operadores: OperadorDoPainel[] }) {
                   <Presenca operador={o} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{o.chats_abertos}</TableCell>
-                <TableCell className="text-right tabular-nums">{tme(o.tme_medio_segundos)}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {tme(o.tme_medio_segundos)}
+                  {expediente && o.sessoes_com_resposta > 0 ? (
+                    <span className="block text-xs text-muted-foreground" data-testid={`operador-tme-expediente-${o.user_id}`}>
+                      {t("No expediente")}: {tme(o.tme_expediente_medio_segundos ?? null)}
+                    </span>
+                  ) : null}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -220,8 +242,15 @@ function Operadores({ operadores }: { operadores: OperadorDoPainel[] }) {
                 <dd className="tabular-nums">{o.chats_abertos}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">{t("TME")}</dt>
-                <dd className="tabular-nums">{tme(o.tme_medio_segundos)}</dd>
+                <dt className="text-xs text-muted-foreground">{t("TME (corrido)")}</dt>
+                <dd className="tabular-nums">
+                  {tme(o.tme_medio_segundos)}
+                  {expediente && o.sessoes_com_resposta > 0 ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {t("No expediente")}: {tme(o.tme_expediente_medio_segundos ?? null)}
+                    </span>
+                  ) : null}
+                </dd>
               </div>
             </dl>
           </li>
