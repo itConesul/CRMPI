@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { countAs, sql } from "./gov-helpers";
+import { countAs, sql, writeCountAs } from "./gov-helpers";
 
 /**
  * P1d-3 DO PILOTO (migration 0280), D-3: o contato do PARTICIPANTE de um negócio abre para quem vê o negócio.
@@ -113,4 +113,21 @@ describe("Agenda sem conversa · duas unidades", () => {
       }
     }
   });
+  it("permite criar e editar na própria unidade, e recusa escrita de outra unidade", () => {
+    const inserir = (id: string, owner: string) =>
+      `insert into public.calendar_appointments (id, organization_id, title, starts_at, ends_at, owner_user_id)
+        values ('${id}', '${ORG}', 'Manual', now() + interval '1 day', now() + interval '25 hours', '${owner}')`;
+    const proprio = "0281aaaa-aaaa-4000-8000-000000000002";
+    const alheio = "0281aaaa-aaaa-4000-8000-000000000003";
+    const editar = `update public.calendar_appointments set title = 'Atualizado' where id = '${AGENDA_SEM_CONVERSA}'`;
+    try {
+      expect(writeCountAs(AG_A, inserir(proprio, AG_A))).toBe(1);
+      expect(writeCountAs(AG_B, inserir(alheio, AG_A))).toBe(0);
+      expect(writeCountAs(GER_A, editar)).toBe(1);
+      expect(writeCountAs(GER_B, editar)).toBe(0);
+    } finally {
+      sql(`delete from public.calendar_appointments where id in ('${proprio}', '${alheio}')`);
+    }
+  });
+
 });

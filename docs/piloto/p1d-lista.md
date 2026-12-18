@@ -126,6 +126,5 @@ D-2 (`fn_activity_report`), D-3 (contato do participante do negócio), D-4 (núm
   **Ressalva honesta:** os 21 vereditos foram lidos pelo cabeçalho e pelos chamadores, não provados um a um por teste; o que os vigia é a
   varredura (arquivo novo ou leitura nova reprova) e a RLS (client de sessão). MCP `crm_close_demand` e a reativação por `lead_id` ficam como
   exceção consciente da D-5.
-- `tabelas_filhas_de_contato`: varredura de catálogo (`p1d3-tabelas-filhas-de-contato.test.ts`). **Achado lateral, não corrigido:**
-  `calendar_appointments` sem `conversation_id` é legível por qualquer membro da organização (a restritiva libera `conversation_id is null`).
+- `tabelas_filhas_de_contato`: a prova de catálogo detecta políticas só por organização. A prova com duas unidades cobre a agenda manual: com acesso por unidade ligado, a política usa o responsável do agendamento e o gerente da unidade dele. A pendência permanece na trava até validar a hierarquia no ambiente do piloto.
 - As três pendências saíram de `PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO`; a lista está vazia e o `PATCH /settings/unit-access` deixa de dar 409.
