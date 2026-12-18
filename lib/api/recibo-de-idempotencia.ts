@@ -9,7 +9,7 @@
  *
  *  - a organização vem do `authz` (cookie/JWT), nunca do corpo: quem chama só alcança recibos da própria organização;
  *  - o recibo é DE QUEM O GRAVOU (`created_by`): a mesma chave usada por outra pessoa não devolve a resposta alheia, vira
- *    chave nova (e a gravação dela colide em `unique (organization_id, key, endpoint)`, o que só avisa no log).
+ *    chave nova, com recibo único por organização, criador, chave e endpoint.
  *
  * Recibo sem `created_by` (gravado antes da 0280) nunca é reproduzido: o TTL é de 24 h, então some sozinho.
  */

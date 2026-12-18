@@ -2246,7 +2246,8 @@ END IF; END $baseline_guard$;
 DO $baseline_guard$ BEGIN
 IF NOT EXISTS (SELECT 1 FROM pg_constraint
                 WHERE conname = 'idempotency_keys_organization_id_key_endpoint_key' AND conrelid = '"public"."idempotency_keys"'::regclass)
-   AND to_regclass('"public"."idempotency_keys_organization_id_key_endpoint_key"') IS NULL THEN
+   AND to_regclass('"public"."idempotency_keys_organization_id_key_endpoint_key"') IS NULL 
+   AND to_regclass('public.idempotency_keys_por_criador') IS NULL THEN
 ALTER TABLE ONLY "public"."idempotency_keys"
     ADD CONSTRAINT "idempotency_keys_organization_id_key_endpoint_key" UNIQUE ("organization_id", "key", "endpoint");
 END IF; END $baseline_guard$;
@@ -28602,6 +28603,18 @@ alter table public.idempotency_keys
 drop policy if exists idempotency_tenant on public.idempotency_keys;
 revoke all on table public.idempotency_keys from anon, authenticated;
 grant all on table public.idempotency_keys to service_role;
+
+-- Recibos de sessão são únicos por criador. Preserve a unicidade dos recibos
+-- confiáveis de criação de organização, que não usam created_by.
+alter table public.idempotency_keys
+  drop constraint if exists idempotency_keys_organization_id_key_endpoint_key;
+create unique index if not exists idempotency_keys_por_criador
+  on public.idempotency_keys (organization_id, created_by, key, endpoint)
+  where created_by is not null;
+create unique index if not exists idempotency_keys_criacao_org_confiavel
+  on public.idempotency_keys (organization_id, key, endpoint)
+  where created_by is null and tenant_creation_trusted;
+
 
 -- Agendamentos sem conversa não têm uma unidade confiável. Com acesso por unidade,
 -- somente administradores podem consultar ou alterar esses registros.
