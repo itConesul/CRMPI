@@ -26,15 +26,15 @@ export function TenantsClient() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="font-serif text-3xl font-bold tracking-tight">{t("Tenants")}</h1>
+          <h1 className="font-serif text-3xl font-bold tracking-tight">{t("Unidades de negócio")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {isLoading ? t("Carregando...") : `${total} tenant${total !== 1 ? "s" : ""}${hasNextPage ? "+" : ""}`}
+            {isLoading ? t("Carregando...") : `${total} ${total === 1 ? t("Unidade de negócio") : t("Unidades de negócio")}${hasNextPage ? "+" : ""}`}
           </p>
         </div>
         <Button asChild size="sm" className="shrink-0">
           <Link href="/admin/tenants/new">
             <Plus size={16} aria-hidden />
-            {t("Novo tenant")}
+            {t("Nova unidade de negócio")}
           </Link>
         </Button>
       </div>

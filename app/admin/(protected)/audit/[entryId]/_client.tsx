@@ -174,7 +174,7 @@ export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
           {/* Tenant card */}
           {tenant && (
             <div className="rounded-xl border p-4 space-y-2">
-              <h2 className="text-sm font-medium">Tenant</h2>
+              <h2 className="text-sm font-medium">{t("Unidade de negócio")}</h2>
               <div className="space-y-1 text-sm">
                 <Row label={t("Nome")} value={tenant.display_name} />
                 <Row label="Slug" value={tenant.slug} mono />
@@ -182,7 +182,7 @@ export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
               </div>
               <Button asChild variant="outline" size="sm" className="mt-2">
                 <Link href={`/admin/tenants/${tenant.id}`}>
-                  {t("Ver tenant")}
+                  {t("Ver unidade de negócio")}
                 </Link>
               </Button>
             </div>

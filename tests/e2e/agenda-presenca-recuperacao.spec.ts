@@ -137,13 +137,13 @@ async function inbound(
     external_id: randomUUID(),
   });
 }
-async function login(page: Page, email: string) {
+async function login(page: Page, email: string, destino: RegExp = /\/app(?:\/|$)/) {
   await page.context().clearCookies();
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(password);
   await page.getByRole("button", { name: /entrar/i }).click();
-  await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60000 });
+  await page.waitForURL(destino, { timeout: 60000 });
 }
 async function detail(page: Page, id: string, title: string) {
   await page.goto(`/app/agenda?compromisso=${id}`);
@@ -1048,7 +1048,7 @@ test("Radar recorta demandas pela RLS real, al√©m do pool frio, e preserva gest√
     reason: "E2E Radar",
   });
   if (pa.error) throw pa.error;
-  await login(page, home.email);
+  await login(page, home.email, /\/admin\/tenants$/);
   await page.goto(`/admin/tenants/${f.org}`);
   await page.getByRole("button", { name: /Acompanhar/ }).click();
   await page.getByRole("button", { name: "Confirmar e entrar" }).click();

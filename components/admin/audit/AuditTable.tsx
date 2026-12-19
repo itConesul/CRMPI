@@ -57,7 +57,7 @@ export function AuditTableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {[t("Quando"), "Action", "Tenant", "Actor", t("Recurso"), ""].map((h) => (
+            {[t("Quando"), "Action", t("Unidade de negócio"), "Actor", t("Recurso"), ""].map((h) => (
               <TableHead key={h}>{h}</TableHead>
             ))}
           </TableRow>
@@ -127,7 +127,7 @@ export function AuditTable({
             <TableRow>
               <TableHead className="w-[130px]">{t("Quando")}</TableHead>
               <TableHead>Action</TableHead>
-              <TableHead className="w-[130px]">Tenant</TableHead>
+              <TableHead className="w-[130px]">{t("Unidade de negócio")}</TableHead>
               <TableHead className="w-[160px]">Actor</TableHead>
               <TableHead className="w-[180px]">{t("Recurso")}</TableHead>
               <TableHead className="w-[60px]" />

@@ -34,7 +34,7 @@ export function UsageClient() {
         <div>
           <h1 className="font-serif text-3xl font-bold tracking-tight">{t("Uso & Custo")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t("Consumo de mensagens, conversas e AI por tenant")}
+            {t("Consumo de mensagens, conversas e IA por unidade de negócio")}
           </p>
         </div>
 

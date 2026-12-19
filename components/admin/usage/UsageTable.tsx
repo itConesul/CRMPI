@@ -78,7 +78,7 @@ export function UsageTable({ tenants, range }: UsageTableProps) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-xl border py-16 text-center text-muted-foreground">
         <ChartBar size={36} weight="duotone" className="opacity-40" aria-hidden />
-        <p className="text-sm font-medium">{t("Nenhum tenant encontrado")}</p>
+        <p className="text-sm font-medium">{t("Nenhuma unidade de negócio encontrada")}</p>
         <p className="max-w-xs text-xs opacity-70">
           {t("Não há dados de uso no período selecionado.")}
         </p>
@@ -90,7 +90,7 @@ export function UsageTable({ tenants, range }: UsageTableProps) {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-medium text-muted-foreground">
-          {t("Uso por tenant")}
+          {t("Uso por unidade de negócio")}
         </h2>
         <Button
           variant="outline"
@@ -106,7 +106,7 @@ export function UsageTable({ tenants, range }: UsageTableProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Tenant</TableHead>
+              <TableHead>{t("Unidade de negócio")}</TableHead>
               <TableHead className="text-right">{t("Mensagens")}</TableHead>
               <TableHead className="text-right">{t("Conversas")}</TableHead>
               <TableHead className="text-right">{t("Invoc. AI")}</TableHead>
