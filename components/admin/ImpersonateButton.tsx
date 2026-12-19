@@ -95,7 +95,7 @@ export function ImpersonateButton({
           }
           title={disabled ? disabledReason : undefined}
         >
-          {t("Acompanhar organização")}
+          {t("Acompanhar unidade de negócio")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

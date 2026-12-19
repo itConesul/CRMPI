@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { safeNext } from "@/lib/auth/safe-next";
+import { destinoAposLogin } from "@/lib/auth/destino-apos-login";
 
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema, type LoginInput } from "@/lib/auth/schemas";
@@ -25,7 +25,7 @@ export type SignInResult = {
 /**
  * Sign in with password.
  *
- * On success: redirects server-side to `next` (or /app/inbox / /onboarding/mfa).
+ * On success: redirects server-side to the requested page or the default for the account.
  * The redirect ensures Set-Cookie headers from supabase.auth propagate before
  * middleware re-evaluates the session — fixes Next 15 Server Action cookie
  * propagation race.
@@ -104,5 +104,5 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
   });
 
   // Server-side redirect ensures fresh session cookie is sent to browser.
-  redirect(safeNext(next, "/app"));
+  redirect(await destinoAposLogin(supabase, next));
 }

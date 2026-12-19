@@ -3,7 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { safeNext } from "@/lib/auth/safe-next";
+import { destinoAposLogin } from "@/lib/auth/destino-apos-login";
 
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
@@ -41,7 +41,7 @@ export async function verifyMfa(code: string, next?: string): Promise<VerifyMfaR
   // Sanity-check: must have a verified TOTP factor.
   const { data: factorsData } = await supabase.auth.mfa.listFactors();
   const totp = factorsData?.totp?.find((f) => f.status === "verified");
-  if (!totp) redirect("/app");
+  if (!totp) redirect(await destinoAposLogin(supabase, next));
 
   // Lockout check (cookie counter).
   const store = await cookies();
@@ -108,5 +108,5 @@ export async function verifyMfa(code: string, next?: string): Promise<VerifyMfaR
     userAgent,
   });
 
-  redirect(safeNext(next, "/app"));
+  redirect(await destinoAposLogin(supabase, next));
 }

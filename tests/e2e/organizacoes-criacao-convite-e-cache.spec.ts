@@ -12,12 +12,12 @@ async function insert(table: string, value: Record<string, unknown>) {
   if (error) throw new Error(`${table}: ${error.message}`);
   return data.id as string;
 }
-async function login(page: Page, email: string) {
+async function login(page: Page, email: string, destino: RegExp = /\/app(\/|$)/) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(password);
   await page.getByRole("button", { name: /entrar/i }).click();
-  await page.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
+  await page.waitForURL(destino, { timeout: 60_000 });
 }
 async function conversation(org: string, name: string) {
   const contact = await insert("contacts", { organization_id: org, name, display_name: name });
@@ -51,10 +51,15 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     const forgedTarget = await insert("organizations", { display_name: `Alvo ${suffix}`, legal_name: "Alvo", slug: `alvo-${suffix}` });
     orgs.push(forgedTarget);
     await conversation(orgA, `Cliente A ${suffix}`);
-    await login(page, ownerEmail);
-    await page.getByTestId("tenant-switcher").click();
-    await page.getByRole("menuitem", { name: "Gerenciar organizações" }).click();
-    await page.getByRole("link", { name: /Novo tenant/i }).click();
+    await login(page, ownerEmail, /\/admin\/tenants$/);
+    await expect(page.getByRole("heading", { name: "Unidades de negócio" })).toBeVisible();
+    await page.getByRole("textbox", { name: "Buscar unidades de negócio" }).fill(`Empresa A ${suffix}`);
+    const unidade = page.getByRole("row", { name: new RegExp(`Empresa A ${suffix}`) });
+    await unidade.getByRole("link").click();
+    await expect(page).toHaveURL(new RegExp(`/admin/tenants/${orgA}$`));
+    await expect(page.getByRole("button", { name: "Acompanhar unidade de negócio" })).toBeVisible();
+    await page.goto("/admin/tenants");
+    await page.getByRole("link", { name: "Nova unidade de negócio" }).click();
     await page.getByLabel("Nome de exibição").fill(`Empresa B ${suffix}`);
     await page.getByLabel("E-mail do responsável").fill(guestEmail);
     // O servidor confirma, mas todas as respostas da primeira tentativa se perdem.

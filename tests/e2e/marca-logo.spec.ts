@@ -202,7 +202,7 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
     await page.keyboard.type(generateTotp(secret), { delay: 40 });
 
     const desfecho = await Promise.race([
-      page.waitForURL(/\/app\//, { timeout: 60_000 }).then(
+      page.waitForURL(/\/(?:app\/|admin\/tenants$)/, { timeout: 60_000 }).then(
         () => "entrou" as const,
         () => "sem-desfecho" as const,
       ),
@@ -214,7 +214,7 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
     if (desfecho === "entrou") return;
     if (desfecho === "sem-desfecho") {
       throw new Error(
-        `o desafio de MFA de ${email} não terminou em 60s: a URL não virou /app/… ` +
+        `o desafio de MFA de ${email} não terminou em 60s: a URL não chegou ao app nem à lista de unidades ` +
           `e o formulário não recusou. url=${page.url()}`,
       );
     }

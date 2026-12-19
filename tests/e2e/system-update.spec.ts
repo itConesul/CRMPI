@@ -103,7 +103,7 @@ async function loginWithTotp(page: Page, email: string, secret: string): Promise
     await firstDigit.click();
     await page.keyboard.type(code, { delay: 40 });
     try {
-      await page.waitForURL(/\/app\//, { timeout: 8_000 });
+      await page.waitForURL(/\/admin\/tenants$/, { timeout: 8_000 });
       return;
     } catch {
       // código rejeitado — espera a próxima janela e tenta de novo

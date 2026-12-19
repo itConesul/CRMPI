@@ -73,10 +73,10 @@ export function SuspendDialog({ open, onClose, organizationId }: SuspendDialogPr
     <AlertDialog open={open} onOpenChange={(open) => { if (!open) handleClose(); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Suspender tenant")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("Suspender unidade de negócio")}</AlertDialogTitle>
           <AlertDialogDescription>
             {t(
-              "A suspensão bloqueará o acesso dos usuários deste tenant à plataforma. Esta ação pode ser revertida.",
+              "A suspensão bloqueará o acesso dos usuários desta unidade de negócio à plataforma. Esta ação pode ser revertida.",
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
