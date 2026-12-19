@@ -9,6 +9,9 @@ import { useInboundMessageAlerts } from "@/hooks/notifications/useInboundMessage
 import { useCentralAlerts } from "@/hooks/notifications/useCentralAlerts";
 import { useCrmAlerts } from "@/hooks/notifications/useCrmAlerts";
 import { useNotifyOpenFromServiceWorker } from "@/lib/notifications/notify_open";
+import { useAuth } from "@/hooks/auth/AuthProvider";
+import { useHeartbeat } from "@/hooks/presence/useHeartbeat";
+import { roleAtLeast } from "@/lib/auth/types";
 
 interface AppShellProps {
   sidebarCollapsed: boolean;
@@ -20,6 +23,11 @@ export function AppShell({ sidebarCollapsed, children }: AppShellProps) {
   useCrmAlerts();
   useCentralAlerts();
   useNotifyOpenFromServiceWorker();
+  // Sinal de vida do atendente (AT-08): sem ele o cron o põe Offline em 15min.
+  // Fora: papel abaixo de agent (a rota exige) e acompanhamento de suporte (não
+  // mantém o atendente "vivo" por ele).
+  const { user, activeOrg } = useAuth();
+  useHeartbeat(!user.support && roleAtLeast(activeOrg?.role, "agent"));
   return (
     <div className="flex min-h-screen w-full bg-background">
       <div className="hidden md:block">

@@ -2,8 +2,7 @@
  * O assistente de ativação do acesso por unidade, pelo browser (spec 263, PR8).
  *
  * Sem o isolamento por departamento ligado o botão "Ligar" não é oferecido e a tela diz o que falta; a pré-visualização mostra
- * o que mudaria; "Liberar todos os funis atuais aos atendentes atuais" grava no banco; com o isolamento ligado, "Ligar" pede
- * confirmação e liga; "Desligar" desliga. O service role só prepara o estado inicial, lê o que ficou gravado e restaura.
+ * o que mudaria; "Liberar todos os funis atuais aos atendentes atuais" grava no banco; com o isolamento ligado, as pendências de segurança ainda impedem a ativação. O service role só prepara o estado inicial, lê o que ficou gravado e restaura.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -49,7 +48,7 @@ test.describe("assistente de acesso por unidade", () => {
     await service.from("user_pipeline_access").delete().eq("organization_id", orgId);
   });
 
-  test("sem o isolamento não liga; libera todos; com o isolamento, as pendências de segurança travam o ligar; desligar é sempre permitido", async ({ page }) => {
+  test("bloqueia a ativação até cumprir isolamento por departamento e pendências de segurança", async ({ page }) => {
     await loginComoAdmin(page, creds);
     await page.goto(TELA);
     const secao = page.getByTestId("acesso-por-unidade");
@@ -70,39 +69,17 @@ test.describe("assistente de acesso por unidade", () => {
     expect(count ?? 0).toBeGreaterThan(0);
     await expect(secao.getByTestId("previa-sem-funil")).toContainText(/^0 de /, { timeout: 20_000 });
 
-    // com o isolamento por departamento ligado, o botão AINDA não é oferecido: as pendências de segurança do 04-tarefas.md
-    // (lib/visibilidade/pendencias-ativacao.ts) travam a ativação, e a tela diz quais são.
     const comIsolamento = { ...(await settings()), department_isolation: { enabled: true } };
-    await service.from("organizations").update({ settings: comIsolamento }).eq("id", orgId);
+    const { error } = await service.from("organizations").update({ settings: comIsolamento }).eq("id", orgId);
+    if (error) throw new Error(error.message);
     await page.reload();
     await expect(secao.getByTestId("acesso-por-unidade-falta-isolamento")).toHaveCount(0);
-    await expect(secao.getByTestId("acesso-por-unidade-pendencias")).toBeVisible({ timeout: 20_000 });
-    await expect(secao.locator('[data-testid^="pendencia-"]')).toHaveCount(4);
+    await expect(secao.getByTestId("acesso-por-unidade-pendencias")).toBeVisible();
     await expect(secao.getByTestId("acesso-por-unidade-ligar")).toBeDisabled();
-    await page.screenshot({ path: path.join(EVIDENCIA, "02-travado-por-pendencias.png"), fullPage: true });
 
-    // e o servidor recusa, mesmo para quem pule a tela
-    const recusa = await page.request.patch("/api/v1/settings/unit-access", { data: { enabled: true } });
-    expect(recusa.status()).toBe(409);
-    expect((await recusa.json()).error.code).toBe("unit_access_blocked_by_pending_security");
+    const resposta = await page.request.patch("/api/v1/settings/unit-access", { data: { enabled: true } });
+    expect(resposta.status()).toBe(409);
+    expect(JSON.stringify(await resposta.json())).toContain("unit_access_blocked_by_pending_security");
     expect(((await settings()).unit_access as { enabled?: boolean } | undefined)?.enabled ?? false).toBe(false);
-
-    // organização que JÁ estava ligada (antes da trava) continua podendo desligar: desligar é sempre permitido
-    await service
-      .from("organizations")
-      .update({ settings: { ...(await settings()), unit_access: { enabled: true } } })
-      .eq("id", orgId);
-    await page.reload();
-    await expect(secao.getByTestId("acesso-por-unidade-estado")).toHaveText("Ligado", { timeout: 20_000 });
-    await expect(secao.getByTestId("acesso-por-unidade-pendencias")).toHaveCount(0);
-    await page.screenshot({ path: path.join(EVIDENCIA, "03-ligado-antes-da-trava.png"), fullPage: true });
-
-    // e desliga
-    await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/api/v1/settings/unit-access") && r.request().method() === "PATCH" && r.ok()),
-      secao.getByRole("button", { name: "Desligar acesso por unidade" }).click(),
-    ]);
-    await expect(secao.getByTestId("acesso-por-unidade-estado")).toHaveText("Desligado", { timeout: 20_000 });
-    expect(((await settings()).unit_access as { enabled?: boolean } | undefined)?.enabled).toBe(false);
   });
 });

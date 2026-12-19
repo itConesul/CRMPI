@@ -63,6 +63,11 @@ export const TABELAS_PROTEGIDAS: readonly string[] = [
   "job_queue",
   "crm_lead_reactivations",
   "crm_lead_activities",
+  // P1d-3 (decisão do dono, 2026-12-17): card, funil, etapa e vínculo entram na varredura, com os 55 pontos classificados.
+  "crm_leads",
+  "crm_pipelines",
+  "crm_stages",
+  "crm_lead_links",
 ];
 
 export type FormaDeLeitura = "admin" | "indeterminado-tabela" | "pg" | "embutida" | "indeterminado";

@@ -142,6 +142,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
 
   if (insErr) {
+    // A função recusa o que a rota já barra (P1c): quem não é admin da organização (42501) e escopo fora da lista fechada.
+    if (insErr.code === "42501") {
+      return fail("forbidden", t("Só o administrador da organização cria token."), 403, { requestId });
+    }
+    if (insErr.code === "22023" && /escopo/i.test(insErr.message)) {
+      return fail("validation_failed", t("Escopo desconhecido."), 422, { requestId });
+    }
     if (ERROS_DE_ENTRADA.has(insErr.code)) {
       return fail("validation_failed", t("Departamento não encontrado nesta organização."), 422, { requestId });
     }

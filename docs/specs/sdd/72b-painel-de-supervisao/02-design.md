@@ -85,7 +85,8 @@ O número da tela é a média de `TME(d)` das sessões com resposta. Mensagem do
 
 ### Operadores na tabela
 Todas as pessoas com papel `agent`+ **dentro do alcance de quem vê**, inclusive as sem nenhuma conversa
-(para o gerente ver quem está online e livre). `online` = `attendant_availability.is_available`.
+(para o gerente ver quem está online e livre).
+**A lista de operadores respeita a hierarquia.** A RPC exige gerente ou acima. Com o acesso por unidade ligado, o gerente vê os operadores vinculados às suas unidades, e o administrador da organização vê todos os operadores dela. Nome e presença são consultados apenas para os IDs retornados pela RPC. Os números de conversas e sessões continuam filtrados pela RLS. O CA-17 cobre uma e duas unidades. `online` = `attendant_availability.is_available`.
 **Dependência honesta:** sem o heartbeat (#310) um atendente com o sistema aberto cai para Offline em 15 min; a
 tabela mostraria "Offline" para quem está trabalhando. A tela mostra o horário da última atividade
 (`last_heartbeat_at`) ao lado, e a spec fica `bloqueada` para o **CA-08 em E2E** até o #310 entrar na `develop`.
@@ -108,6 +109,35 @@ Sem mudar a publicação (schema):
 `GET /api/v1/supervision` (`manager`+): resposta pelo `ok()`; erros pelo `fail()`. Sem query além de
 `X-Request-Id`. Org da organização ativa. Sem auditoria (leitura). `403` para papel menor; `404`/`500`
 com o mesmo formato de erro das demais rotas.
+
+**Como a T1 implementou** (`app/api/v1/supervision/route.ts`):
+- `p_fila_inclui_automatico = comandosDaFila(automaticoDaOrg).includes("automatico")`. O parâmetro é o
+  **inverso** do fato: organização **sem** automático no ar => a Fila inclui o comando automático. Passar
+  `automaticoDaOrg` direto trocaria os dois casos (sabotagem provada no `route.test.ts`).
+- Cada operador ganha, na rota, `name` (só `full_name`, por `nomesDosAtendentes`; `null` sem service role) e
+  `last_heartbeat_at` (de `attendant_availability`, pelo client do usuário). É o horário que a §Operadores
+  pede ao lado do Online/Offline; a função não muda. Falha nessa leitura deixa o campo `null` e não derruba
+  o painel.
+- `statement_timeout` (SQLSTATE `57014`) => `422 painel_acima_do_limite`, sem número nenhum (risco 4 do
+  `05-revisao.md`). Qualquer outro erro do banco => `500 internal_error`.
+  **A T1 entrou com `503`; a T2 trocou para `422`.** O `503` é repetido sozinho pelo `apiClient`
+  (3 tentativas) e pelo `retry` padrão do TanStack (mais 2): até 9 leituras de ~8 s por carga para dar o
+  mesmo erro. Acima do limite é recusa que se repete, não indisponibilidade passageira.
+
+**Como a T2 implementou** (`app/app/supervisao/`, `hooks/supervisao/usePainelDeSupervisao.ts`):
+- Refetch de 30 s pelo `refetchInterval` do TanStack com `refetchIntervalInBackground: false`. **Medido na
+  leitura do código:** `useRefetchDeSeguranca` não pausa em aba oculta (é um `setInterval` sem guarda de
+  visibilidade), então não serve aqui.
+- Realtime de `conversations` agrupado por `agruparRecargas` (2 s), e a recarga usa
+  `cancelRefetch: false`: com a leitura perto de 8 s, cancelar a que está em voo a cada mudança faria o
+  painel nunca terminar numa organização movimentada. **Uma leitura em voo por vez** (risco 4).
+- `retry: false` na consulta: nenhum erro desta rota melhora sendo repetido no mesmo segundo.
+- **Porta:** `catalogo.ts`, grupo `analise`, `minRole: "manager"`, **fora do sidebar** — está no hub
+  `/app/analise` e no ⌘K. O sidebar já estourou a dobra de 900 px uma vez (`navegacao-registry.test.ts`);
+  subir a tela para ele é decisão de produto, a medir na dobra antes.
+- **TME na tela é o tempo corrido**, o único que `fn_painel_supervisao` devolve. O TME no expediente
+  (emenda DT-03 de 2026-12-16, CA-16) muda o corpo da função e por isso pede aprovação de schema na #72;
+  não entrou nesta tarefa.
 
 ### Tela
 `app/app/supervisao/page.tsx`: quatro cartões (cada um é link, RF-07) e a tabela. Textos em português pelo

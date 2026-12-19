@@ -2168,6 +2168,27 @@ Spec `tests/e2e/encerramento-atendimento.spec.ts`, caso CA-06/CA-15 (PRD-06, #72
 Arquivadas e Automático não aparecem inteiras; em 390×844 tem 317 px, e ficam de fora Arquivadas e Automático. Não
 há sinal de que existem mais abas.
 
+## J29 — O gerente acompanha o atendimento agora, no painel de supervisão `[P1]` (2026-12-17)
+
+Specs `tests/e2e/painel-de-supervisao.spec.ts` (no CI) e `tests/e2e/painel-de-supervisao-tempo-real.spec.ts`
+(fora do CI, como `inbox-tempo-real`). Spec 72b (PRD-06, #72), T3. Cada caso cria a própria organização, como uma
+instalação nova. Evidência em `.superpowers/evidence/painel-de-supervisao/`.
+
+| Caso | O que prova | Estado |
+|---|---|---|
+| J29.1 | O gerente acha **Supervisão** no hub de Análise e vê a organização vazia: zeros, TME "—", as duas pessoas na tabela; o atendente não vê a porta e, digitando o endereço, volta para a caixa de entrada | PASSOU local (build de produção, `deskcomm-fresh`) |
+| J29.2 | Com o painel do gerente aberto, o atendente finaliza pela tela dele: "Finalizados hoje" sobe e "Em atendimento" cai sem recarregar (3,0 s); a conversa finalizada ontem não conta; Offline aparece em 29,7 s | PASSOU local |
+| J29.3 | Em 390×844 a página não rola para o lado, nenhum botão passa da borda e o nome do operador cabe inteiro no cartão | PASSOU local |
+| J29.4 | Mudança numa conversa chega ao painel em até 5 s pelo Realtime (medido: 392 ms) | PASSOU local; **fora do CI** |
+
+**Achado e corrigido nesta rodada:** em 390 px o nome do operador virava "Atendente S…": dividia a linha do cartão com
+o status e a última atividade. O status foi para baixo do nome, e o J29.3 mede a caixa do nome (sabotado: com o layout
+antigo o nome pede 169 px e a caixa dá 117).
+
+**Limites:** conversas, contatos e presença são semeados direto no banco; o atendente finaliza pela tela. O volume
+acima do limite provisório (erro explicado em vez de número) é provado nos testes de unidade da rota e da tela, não
+aqui.
+
 ## Backlog da migração do Pipedrive (fora das Frentes 8 e 9) `[P2]` (2026-12-13)
 
 Pedidos do dono que NÃO entram agora; ficam registrados para não se perderem. Nenhum tem spec nem jornada ainda.

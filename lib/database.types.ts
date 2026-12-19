@@ -1913,10 +1913,11 @@ export type Database = {
       api_tokens: {
         Row: {
           created_at: string
-          created_by: string
+          created_by: string | null
           department_scope: string
           expires_at: string | null
           id: string
+          kind: string
           last_used_at: string | null
           last_used_ip: unknown
           name: string
@@ -1930,10 +1931,11 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          created_by: string
+          created_by?: string | null
           department_scope?: string
           expires_at?: string | null
           id?: string
+          kind?: string
           last_used_at?: string | null
           last_used_ip?: unknown
           name: string
@@ -1947,10 +1949,11 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           department_scope?: string
           expires_at?: string | null
           id?: string
+          kind?: string
           last_used_at?: string | null
           last_used_ip?: unknown
           name?: string
@@ -5199,6 +5202,7 @@ export type Database = {
       }
       idempotency_keys: {
         Row: {
+          created_by: string | null
           tenant_creation_trusted: boolean
           created_at: string
           endpoint: string
@@ -5211,6 +5215,7 @@ export type Database = {
           status_code: number
         }
         Insert: {
+          created_by?: string | null
           tenant_creation_trusted?: boolean
           created_at?: string
           endpoint: string
@@ -5223,6 +5228,7 @@ export type Database = {
           status_code: number
         }
         Update: {
+          created_by?: string | null
           tenant_creation_trusted?: boolean
           created_at?: string
           endpoint?: string
@@ -8365,7 +8371,7 @@ export type Database = {
         Returns: boolean
       }
       fn_can_view_lead: {
-        Args: { p_org: string; p_owner_user_id: string }
+        Args: { p_org: string; p_owner_user_id: string; p_pipeline: string }
         Returns: boolean
       }
       fn_claim_due_followup_enrollments: {
@@ -8552,6 +8558,22 @@ export type Database = {
           lead_id: string
           pipeline_id: string
         }[]
+      }
+      fn_segundos_no_expediente: {
+        Args: { p_ate: string; p_de: string; p_fuso_padrao?: string; p_horario: Json }
+        Returns: number
+      }
+      fn_travas_da_conversa: {
+        Args: { p_conversation_id: string }
+        Returns: { force_human: boolean; is_blocked: boolean }[]
+      }
+      fn_contadores_por_comando: {
+        Args: { p_comandos_fila: string[]; p_org: string }
+        Returns: Json
+      }
+      fn_painel_supervisao: {
+        Args: { p_fila_inclui_automatico?: boolean; p_org: string }
+        Returns: Json
       }
       fn_podar_fila_de_jobs: {
         Args: { p_limite?: number; p_retencao_dias?: number }

@@ -74,3 +74,10 @@ Nenhuma para começar o review. Q-1 a Q-6 foram decididas pela recomendação ab
 | Q-4 | A lista mostra hoje as etiquetas do **contato**. Mostra também as da conversa? | Sim: as da conversa, com cor, junto das do contato |
 | Q-5 | Com o automático no ar, a conversa que volta pode ir para a aba **Automático**, e não para a Fila. Atende o aceite (2)? | Sim: é "fila ativa", coerente com a Fila atual |
 | Q-6 | Agente em modo restrito vê a aba Em atendimento? | Sim: o banco já limita ao que ele pode ver |
+
+## Alinhamento com as decisões transversais (2026-12-16)
+Fonte: [`docs/produto/decisoes-transversais.md`](../../../produto/decisoes-transversais.md).
+
+**Decisões aplicáveis:** DT-06 (só conclui com tela provada por e2e), DT-07 (aba Automático, nunca some da lista), RP-01 (corpo da issue vira resumo + link).
+
+Nenhum requisito desta spec muda. A conclusão (estado `concluida`) exige a prova por e2e dos CA-06, CA-09, CA-14, CA-15 e CA-16 registrada em `03-testes.md`.

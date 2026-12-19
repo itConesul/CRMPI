@@ -132,6 +132,11 @@ export const ApiErrorCodes = {
   ads_campo_invalido: "ads_campo_invalido",
   ads_cifra_indisponivel: "ads_cifra_indisponivel",
 
+  // 422 (não 503, que o cliente repete sozinho): o painel de supervisão (spec 72b) não terminou a leitura dentro do
+  // `statement_timeout`. Acima do limite provisório de volume (decisão do dono na
+  // #72, 2026-12-15) a rota recusa com este código: nunca número parcial nem zero.
+  painel_acima_do_limite: "painel_acima_do_limite",
+
   // 500 / upstream
   internal_error: "internal_error",
   upstream_unavailable: "upstream_unavailable",
