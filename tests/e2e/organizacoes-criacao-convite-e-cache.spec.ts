@@ -57,7 +57,9 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     const unidade = page.getByRole("row", { name: new RegExp(`Empresa A ${suffix}`) });
     await unidade.getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/admin/tenants/${orgA}$`));
-    await expect(page.getByRole("button", { name: "Acompanhar unidade de negócio" })).toBeVisible();
+    const acompanhar = page.getByRole("button", { name: `Acompanhar Empresa A ${suffix}` });
+    await expect(acompanhar).toBeVisible();
+    await expect(acompanhar).toHaveText("Acompanhar unidade de negócio");
     await page.goto("/admin/tenants");
     await page.getByRole("link", { name: "Nova unidade de negócio" }).click();
     await page.getByLabel("Nome de exibição").fill(`Empresa B ${suffix}`);
