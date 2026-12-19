@@ -147,3 +147,17 @@ it("guarda um recibo para cada criador e recusa a repetição de cada um", () =>
   `);
   expect(resultado.split("\n").filter((linha) => linha === "admin" || linha === "leitor")).toEqual(["admin", "leitor"]);
 });
+
+it("mantém um único recibo de envio WhatsApp via MCP por organização e chave", () => {
+  const resultado = sql(`
+    begin;
+    insert into public.idempotency_keys (organization_id, key, endpoint, request_hash, response_body, status_code)
+      values ('${ORG}', 'retry-mcp', 'mcp:crm_send_whatsapp_message', decode('00', 'hex'), '{"message_id":"original"}', 200),
+             ('${ORG}', 'retry-mcp', 'mcp:crm_send_whatsapp_message', decode('00', 'hex'), '{"message_id":"duplicada"}', 200)
+      on conflict do nothing;
+    select response_body->>'message_id' from public.idempotency_keys
+      where organization_id = '${ORG}' and key = 'retry-mcp' and endpoint = 'mcp:crm_send_whatsapp_message';
+    rollback;
+  `);
+  expect(resultado.split("\n").filter((linha) => linha === "original" || linha === "duplicada")).toEqual(["original"]);
+});

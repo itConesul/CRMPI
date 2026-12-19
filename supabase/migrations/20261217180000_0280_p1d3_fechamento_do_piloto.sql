@@ -32,6 +32,9 @@ create unique index if not exists idempotency_keys_lgpd_sem_criador
   on public.idempotency_keys (organization_id, key, endpoint)
   where created_by is null and not tenant_creation_trusted
     and endpoint like '/api/v1/lgpd/requests/%/approve';
+create unique index if not exists idempotency_keys_mcp_whatsapp
+  on public.idempotency_keys (organization_id, key, endpoint)
+  where endpoint = 'mcp:crm_send_whatsapp_message';
 
 
 -- Agendamentos manuais seguem o responsável e o gerente da unidade dele,
