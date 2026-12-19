@@ -86,10 +86,7 @@ O número da tela é a média de `TME(d)` das sessões com resposta. Mensagem do
 ### Operadores na tabela
 Todas as pessoas com papel `agent`+ **dentro do alcance de quem vê**, inclusive as sem nenhuma conversa
 (para o gerente ver quem está online e livre).
-**O alcance da LISTA é o da RLS de `user_organizations`, não o das unidades — e isso é intencional.** O gerente
-restrito a uma unidade vê o nome de todas as pessoas `agent`+ da organização (a RLS de `user_organizations` já lhe
-dá isso hoje), mas os números de conversa de cada pessoa passam pela RLS de `conversations` e respeitam a unidade
-dele. O CA-10 prova o recorte dos contadores; a lista de nomes não é recortada por desenho. `online` = `attendant_availability.is_available`.
+**A lista de operadores respeita a hierarquia.** A RPC exige gerente ou acima. Com o acesso por unidade ligado, o gerente vê os operadores vinculados às suas unidades, e o administrador da organização vê todos os operadores dela. Nome e presença são consultados apenas para os IDs retornados pela RPC. Os números de conversas e sessões continuam filtrados pela RLS. O CA-17 cobre uma e duas unidades. `online` = `attendant_availability.is_available`.
 **Dependência honesta:** sem o heartbeat (#310) um atendente com o sistema aberto cai para Offline em 15 min; a
 tabela mostraria "Offline" para quem está trabalhando. A tela mostra o horário da última atividade
 (`last_heartbeat_at`) ao lado, e a spec fica `bloqueada` para o **CA-08 em E2E** até o #310 entrar na `develop`.

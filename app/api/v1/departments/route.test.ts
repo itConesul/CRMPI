@@ -62,6 +62,9 @@ vi.mock("@/lib/impersonate/support", () => ({
   requireSupportWrite: vi.fn(async () => (suporteBloqueia ? new Response(null, { status: 403 }) : null)),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => clienteFalso() }));
+// P1d-3: o recibo de `Idempotency-Key` é lido e gravado pelo cliente de SERVIÇO (a sessão não alcança a tabela). O mesmo falso
+// serve aos dois, e as consultas à tabela continuam registradas em `consultas`.
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
 
 const setor = { id: SETOR, organization_id: ORG, name: "Comercial", created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z" };
 
@@ -290,6 +293,15 @@ describe("POST /departments", () => {
     expect(busca?.filtros.some(([tipo, coluna]) => tipo === "gt" && coluna === "expires_at")).toBe(true);
     expect(busca?.filtros).toContainEqual(["eq", "organization_id", ORG]);
     expect(busca?.filtros).toContainEqual(["eq", "endpoint", "/api/v1/departments"]);
+  });
+
+  it("o recibo é DE QUEM criou: a leitura filtra por `created_by` e a gravação o leva (P1d-3)", async () => {
+    const { POST } = await import("./route");
+    await POST(req("/api/v1/departments", json({ name: "Comercial" }, { "Idempotency-Key": "chave-4" })));
+    const busca = doBanco("idempotency_keys", "select")[0];
+    expect(busca?.filtros).toContainEqual(["eq", "created_by", USER]);
+    expect(busca?.filtros).toContainEqual(["eq", "organization_id", ORG]);
+    expect(primeira("idempotency_keys", "insert").linha).toMatchObject({ created_by: USER, organization_id: ORG });
   });
 
   it("com Idempotency-Key nova, grava e guarda o HASH do corpo (bytea em hexadecimal) e a resposta para a próxima", async () => {

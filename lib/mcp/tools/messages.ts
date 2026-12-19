@@ -65,13 +65,14 @@ export const crmSendWhatsappMessage: McpToolDefinition<typeof inputShape> = {
     });
 
     if (input.idempotency_key) {
-      const { data: cached } = await ctx.supabase
+      const { data: cached, error } = await ctx.supabase
         .from("idempotency_keys")
         .select("response_body")
         .eq("organization_id", ctx.organizationId)
         .eq("endpoint", ENDPOINT_TAG)
         .eq("key", input.idempotency_key)
         .maybeSingle();
+      if (error) throw new Error("Não foi possível consultar o recibo de envio.");
       if (cached) {
         return {
           ...(cached.response_body as Record<string, unknown>),

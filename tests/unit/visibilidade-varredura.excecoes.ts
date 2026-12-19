@@ -89,6 +89,12 @@ export const GLOBS: readonly EntradaPorGlob[] = [
   { prefixo: "lib/leads/nascimento-do-lead.ts", categoria: "sistema", motivo: "nascimento do lead: roda na ingestão da mensagem (webhook), sem pessoa; lê a conversa só para achar o número e a entrada dele (spec 263, PR6)" },
   { prefixo: "lib/mensagens-agendadas/portas.ts", categoria: "sistema", motivo: "disparador de mensagem agendada (#71, spec B): roda por cron, sem pessoa; lê a conversa pela organização da PRÓPRIA linha agendada e, antes de enviar, reaplica podeVerConversa ao autor (autorAindaAtende, CA-35)" },
   { prefixo: "lib/lgpd/export-collector.ts", categoria: "sistema", motivo: "exportação do titular (LGPD), executada pelo job de LGPD; `02-design.md` §1 da T3.4 já a classificou assim" },
+  { prefixo: "lib/leads/agent-stage-sync.ts", categoria: "sistema", motivo: "sincroniza a etapa do negócio com o estado do agente: roda no turno do agente, sem pessoa; escopo por organização e pelo lead do turno (P1d-3: classificado na varredura de card, funil e etapa)" },
+  { prefixo: "lib/leads/handoff-stage-move.ts", categoria: "sistema", motivo: "move o negócio de etapa no handoff: chamado só pelo orquestrador (lib/ai/handoff/orchestrator.ts), sem pessoa (P1d-3: classificado na varredura de card, funil e etapa)" },
+  { prefixo: "lib/leads/agent-activity.ts", categoria: "sistema", motivo: "atividade do agente no negócio do contato: chamado só por lib/leads/veto-activity.ts, no turno do agente, sem pessoa (P1d-3: classificado na varredura de card, funil e etapa)" },
+  { prefixo: "lib/notifications/push.handler.ts", categoria: "sistema", motivo: "consumidor de event_log (push web): processo sem pessoa; filtra a organização da linha do evento (P1d-3: classificado na varredura de card, funil e etapa)" },
+  { prefixo: "lib/conversoes/envio.handler.ts", categoria: "sistema", motivo: "consumidor de event_log (conversão para anúncios): processo sem pessoa; filtra a organização da linha do evento (P1d-3: classificado na varredura de card, funil e etapa)" },
+  { prefixo: "lib/automation/engine.ts", categoria: "sistema", motivo: "motor de automação: roda por evento e por cron (a rota de reenvio, `classificada` manager+, só o chama) (P1d-3: classificado na varredura de card, funil e etapa)" },
   { prefixo: "app/api/v1/admin/", categoria: "plataforma", motivo: "`requirePlatformAdmin`: a função SQL já devolve `true` para platform admin" },
 ];
 
@@ -129,6 +135,29 @@ export const POR_ARQUIVO: readonly EntradaPorArquivo[] = [
     motivo: "client por parâmetro (ou criado no arquivo): o AST local não resolve quem chama",
     destino: CHAMADOR,
   })),
+  // ── P1d-3: card, funil e etapa entram na varredura (decisão do dono, 2026-12-17). Cada arquivo abaixo foi classificado; o motivo diz como.
+    { arquivo: "app/actions/onboarding/montarQuadro.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: admin, só do onboarding: a organização vem da sessão validada da página e todo filtro é explícito; só toca o funil e as etapas da própria organização", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "app/api/v1/ai/followup-flows/[id]/publish/route.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: requireRole(manager) antes do client admin; a leitura é de etapa por id da própria organização, para validar o fluxo que se publica", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "app/api/v1/companies/_handler.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: client de SESSÃO (RLS de card vale): a lista de negócios das empresas só traz o que a pessoa vê", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "app/api/v1/pipelines/_funis.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: client de SESSÃO (RLS vale), como diz o próprio cabeçalho: lê os funis e conta dependências do funil que a pessoa já vê", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "app/api/v1/pipelines/_handler.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: client de SESSÃO: a lista de funis já filtra por fn_can_view_pipeline (comentário na origem)", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/acesso/vinculos.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: client de SESSÃO: só o admin concede acesso a funil/unidade (rotas team/* e pipelines/[id]/access|department)", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/ai/agents/escopo.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: client de SESSÃO das rotas de agentes (manager+): valida que os funis do escopo pertencem à organização", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/ai/agents/first-publication.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: admin no onboarding e no reconcile (manager+): escolhe o funil de entrada padrão da própria organização, sem chute", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/automation/handoff-regras.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: rotas automation-rules (manager+) com client de SESSÃO: valida funil e etapa de destino da regra", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/conversoes/estado-da-conexao.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: tela de conversões (admin): lê o título do negócio embutido em ad_conversion_dispatches da própria organização", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/inbox/atividade-de-comando.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: admin com a organização do cookie, para gravar a atividade do comando (claim/release/transfer) que a pessoa já executou; ressalva: lê funil do contato por org+contato", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/instalacao/retrato.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: retrato da instalação (contagens para o onboarding e para o admin): só contagem de funis da organização", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/leads/appointment-stage-move.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: move o negócio no agendamento: chamado por agenda/agendamentos/_handler.ts, que valida a pessoa e o contato antes", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/leads/criar-negocio.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: cria o negócio: chamado só por leads/_handler.ts, que valida a pessoa e o funil pela sessão antes", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/leads/encerramento.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: ganhar/perder negócio: chamado por leads/[id]/win|lose (a rota lê o negócio pela SESSÃO antes) e pela tool MCP crm_close_demand (exceção consciente D-5, token do admin)", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/leads/participantes.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: participantes do negócio: as rotas leem o negócio pela SESSÃO antes de chamar", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/leads/stage-operations.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: etapas do funil: rotas pipelines/[id]/stages (admin/gerente com a RLS de funil) e tool MCP operacao (token do admin, D-5)", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/mcp/tools/leads.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: tool MCP: token só do admin e dados da organização inteira (P1c, D-5); a leitura é de etapa por id", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/mcp/tools/retencao.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: tool MCP: token só do admin e dados da organização inteira (P1c, D-5); reativação por lead_id é exceção consciente", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/operacao/entradas-automaticas.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: configuração de entradas automáticas (admin, webhook-sources): valida funil e etapa de destino", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/operacao/modelos-de-mensagem.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: tool MCP de operação (token do admin, D-5): lê o título do negócio para montar o modelo", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
+    { arquivo: "lib/visibilidade/carregar.ts", categoria: "indeterminado", motivo: "P1d-3, classificado um a um: o próprio carregador de alcance: lê funis por organização para montar o contexto de visibilidade", destino: "classificado em docs/piloto/p1d-lista.md (d); sai se o chamador passar a ser classificada" },
 ];
 
 /**
@@ -179,7 +208,7 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
     propriedade: "papel-minimo",
     papelMinimo: "admin",
     teste: "app/api/v1/channel-sessions/[id]/route.test.ts",
-    leituras: [{ forma: "indeterminado-tabela", tabela: null }],
+    leituras: [{ forma: "indeterminado-tabela", tabela: null }, { forma: "admin", tabela: "crm_pipelines" }, { forma: "admin", tabela: "crm_stages" }],
   },
   {
     arquivo: "app/api/v1/ai/budget/route.ts",
@@ -242,11 +271,13 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
   {
     arquivo: "app/api/v1/leads/_handler.ts",
     categoria: "classificada",
-    motivo: "lê só atividade stage_changed, que não é conversacional, e não devolve o que leu (o lead segue a dimensão sem setor)",
+    motivo: "lê só atividade stage_changed, que não é conversacional, e não devolve o que leu (o lead segue a dimensão sem setor). P1d-3: as leituras de crm_leads/crm_stages chegam por client PARAMETRIZADO: o da SESSÃO (a RLS de card e funil vale) ou o do TOKEN, que só o admin cria e lê a organização inteira (P1c, D-5); fixadas aqui, e leitura nova reprova até ser classificada",
     propriedade: "alcance-do-token",
     teste: "app/api/v1/leads/_handler.alcance.test.ts",
     leituras: [
       { forma: "indeterminado", tabela: "crm_lead_activities" },
+      ...Array.from({ length: 11 }, () => ({ forma: "indeterminado" as const, tabela: "crm_leads" })),
+      ...Array.from({ length: 3 }, () => ({ forma: "indeterminado" as const, tabela: "crm_stages" })),
     ],
   },
   {
@@ -294,6 +325,7 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
       { forma: "indeterminado", tabela: "conversations" },
       { forma: "indeterminado", tabela: "conversations" },
       { forma: "indeterminado", tabela: "conversations" },
+      { forma: "indeterminado", tabela: "crm_leads" }, // P1d-3: o negócio da conversa transferida; token só do admin (P1c, D-5)
     ],
   },
   {
@@ -326,4 +358,4 @@ export const CLASSIFICADAS: readonly EntradaClassificada[] = [
  * O TETO. A contagem de entradas por arquivo, por categoria, tem de ser EXATAMENTE esta: acima, alguém acrescentou
  * dívida; abaixo, alguém pagou e não baixou o teto (a dívida encolheu: atualize a linha).
  */
-export const TETO = { pessoa: 0, mcp: 0, indeterminado: 25 } as const;
+export const TETO = { pessoa: 0, mcp: 0, indeterminado: 47 } as const;

@@ -2246,7 +2246,8 @@ END IF; END $baseline_guard$;
 DO $baseline_guard$ BEGIN
 IF NOT EXISTS (SELECT 1 FROM pg_constraint
                 WHERE conname = 'idempotency_keys_organization_id_key_endpoint_key' AND conrelid = '"public"."idempotency_keys"'::regclass)
-   AND to_regclass('"public"."idempotency_keys_organization_id_key_endpoint_key"') IS NULL THEN
+   AND to_regclass('"public"."idempotency_keys_organization_id_key_endpoint_key"') IS NULL
+   AND to_regclass('public.idempotency_keys_por_criador') IS NULL THEN
 ALTER TABLE ONLY "public"."idempotency_keys"
     ADD CONSTRAINT "idempotency_keys_organization_id_key_endpoint_key" UNIQUE ("organization_id", "key", "endpoint");
 END IF; END $baseline_guard$;
@@ -27499,6 +27500,238 @@ grant  execute on function public.fn_painel_supervisao(uuid, boolean) to authent
 
 notify pgrst, 'reload schema';
 
+-- 0283: operadores da supervisão seguem o alcance de unidade de quem consulta.
+create or replace function public.fn_painel_supervisao(
+  p_org                     uuid,
+  p_fila_inclui_automatico  boolean default false
+) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  with
+  acesso as (select public.fn_role_at_least(p_org, 'manager') as permitido),
+  dia as (
+    select (date_trunc('day', now() at time zone coalesce(o.timezone, 'America/Sao_Paulo'))
+              at time zone coalesce(o.timezone, 'America/Sao_Paulo')) as inicio
+      from public.organizations o
+     where o.id = p_org and (select permitido from acesso)
+  ),
+  -- O expediente da organização e o fuso padrão. Setor sem expediente próprio cai neste (hoje nenhum setor tem o seu).
+  org as (
+    select o.settings -> 'business_hours' as horario,
+           coalesce(o.timezone, 'America/Sao_Paulo') as fuso
+      from public.organizations o
+     where o.id = p_org and (select permitido from acesso)
+  ),
+  -- O comando é calculado UMA vez por conversa, e o contato vem num `left join`, não numa leitura por linha dentro do campo
+  -- calculado `comando_da_conversa`. Só entram as conversas que alguma contagem pode usar: as não arquivadas, e as finalizadas só se
+  -- foram hoje (uma conversa `closed` de ontem não conta em nada).
+  conv as (
+    select c.id,
+           c.status,
+           c.status_changed_at,
+           c.assigned_to_user_id,
+           public.fn_comando_da_conversa(
+             c.status,
+             c.assigned_to_user_id,
+             c.bot_silenced_until,
+             coalesce(tv.force_human, false),
+             coalesce(tv.is_blocked, false),
+             now()
+           ) as comando
+      from public.conversations c
+      left join lateral public.fn_travas_da_conversa(c.id) tv on true
+     where c.organization_id = p_org and (select permitido from acesso)
+       and c.status <> 'archived'
+       and (c.status <> 'closed' or c.status_changed_at >= (select inicio from dia))
+  ),
+  sessao as (
+    -- Uma linha por (sessão, conversa da sessão) aberta hoje, com a primeira resposta de pessoa dentro da janela.
+    select d.id as demanda_id,
+           d.aberta_em,
+           r.sent_at as respondeu_em,
+           r.sent_by_user_id as operador
+      from public.demandas d
+      join public.demanda_conversas dc on dc.demanda_id = d.id and dc.organization_id = d.organization_id
+      cross join lateral (
+        select m.sent_at, m.sent_by_user_id
+          from public.messages m
+         where m.conversation_id = dc.conversation_id
+           and m.direction = 'outbound'
+           and m.sent_by_user_id is not null
+           and m.sent_at >= d.aberta_em
+           and m.sent_at < coalesce((
+                 select min(d2.aberta_em)
+                   from public.demanda_conversas dc2
+                   join public.demandas d2 on d2.id = dc2.demanda_id and d2.organization_id = dc2.organization_id
+                  where dc2.conversation_id = dc.conversation_id
+                    and dc2.organization_id = p_org
+                    and d2.aberta_em > d.aberta_em
+               ), 'infinity'::timestamptz)
+         order by m.sent_at
+         limit 1
+      ) r
+     where d.organization_id = p_org
+       and d.aberta_em >= (select inicio from dia)
+  ),
+  tme as (
+    -- Uma linha por sessão: a resposta mais cedo entre as conversas dela.
+    select distinct on (demanda_id)
+           demanda_id, operador,
+           extract(epoch from (respondeu_em - aberta_em)) as segundos,
+           -- Sem expediente configurado (ou torto) a função devolve null e o TME no expediente é o corrido (falha aberta).
+           coalesce(
+             public.fn_segundos_no_expediente((select horario from org), aberta_em, respondeu_em, (select fuso from org)),
+             extract(epoch from (respondeu_em - aberta_em))
+           ) as segundos_expediente
+      from sessao
+     order by demanda_id, respondeu_em
+  ),
+  por_operador as (
+    select operador,
+           avg(segundos)  as medio,
+           avg(segundos_expediente) as medio_expediente,
+           count(*)       as sessoes
+      from tme
+     group by operador
+  ),
+  membros as (
+    select m.user_id,
+           coalesce(av.is_available, false) as online,
+           (select count(*) from conv c
+             where c.assigned_to_user_id = m.user_id
+               and c.comando = 'humano'
+               and c.status not in ('closed', 'archived')) as chats
+      from public.user_organizations m
+      left join public.attendant_availability av
+             on av.organization_id = m.organization_id and av.user_id = m.user_id
+     where m.organization_id = p_org and (select permitido from acesso)
+       and m.revoked_at is null
+       and m.role in ('agent', 'manager', 'admin')
+       and (
+         not public.fn_unit_access_on(p_org)
+         or public.fn_can_view_task(p_org, null, null, m.user_id, null)
+         or exists (
+           select 1
+             from public.manager_units alvo
+             join public.manager_units meu
+               on meu.organization_id = alvo.organization_id and meu.unit_id = alvo.unit_id
+            where alvo.organization_id = p_org
+              and alvo.user_id = m.user_id
+              and meu.user_id = auth.uid()
+         )
+       )
+  )
+  select jsonb_build_object(
+    'na_fila', (select count(*) from conv c
+                 where c.comando = any (case when p_fila_inclui_automatico
+                                             then array['aguardando', 'automatico']
+                                             else array['aguardando'] end)),
+    'em_atendimento', (select count(*) from conv c
+                        where c.comando = 'humano' and c.status not in ('closed', 'archived')),
+    'finalizados_hoje', (select count(*) from conv c
+                          where c.status in ('closed', 'resolved')
+                            and c.status_changed_at >= (select inicio from dia)),
+    'tme_medio_segundos', (select round(avg(segundos)::numeric, 1) from tme),
+    'tme_expediente_medio_segundos', (select round(avg(segundos_expediente)::numeric, 1) from tme),
+    -- Há expediente válido na organização? Se não, o TME no expediente É o corrido e a tela o rotula assim.
+    'expediente_configurado', (
+      select public.fn_segundos_no_expediente(horario, now() - interval '1 day', now(), fuso) is not null from org
+    ),
+    'sessoes_com_resposta', (select count(*) from tme),
+    'operadores', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'user_id', mb.user_id,
+               'online', mb.online,
+               'chats_abertos', mb.chats,
+               'tme_medio_segundos', round(po.medio::numeric, 1),
+               'tme_expediente_medio_segundos', round(po.medio_expediente::numeric, 1),
+               'sessoes_com_resposta', coalesce(po.sessoes, 0)
+             ) order by mb.online desc, mb.chats desc, mb.user_id)
+        from membros mb
+        left join por_operador po on po.operador = mb.user_id
+    ), '[]'::jsonb)
+  );
+$$;
+
+comment on function public.fn_painel_supervisao(uuid, boolean) is
+  'Painel de supervisão (spec 72b): contadores da fila, em atendimento e finalizados hoje; TME corrido e no expediente por sessão; tabela por operador. SECURITY INVOKER: o alcance vem da RLS de quem chama. As travas do contato vêm de fn_travas_da_conversa (0281); o TME no expediente de fn_segundos_no_expediente (0282).';
+
+-- As DUAS origens de EXECUTE (A: grant direto a anon do ALTER DEFAULT PRIVILEGES; B: PUBLIC do próprio Postgres).
+revoke execute on function public.fn_painel_supervisao(uuid, boolean) from public, anon;
+grant  execute on function public.fn_painel_supervisao(uuid, boolean) to authenticated, service_role;
+
+notify pgrst, 'reload schema';
+
+-- ---- D-3: o contato do participante de um negócio visível abre (migration 0280) ----
+--
+-- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon: recria FUNÇÕES (a regra de `fn_can_view_contact` e a cópia `_ctx`).
+--
+-- Participante é um contato vinculado a um negócio (`crm_lead_participants`). Quem VÊ o negócio vê o participante: antes, o card
+-- listava o participante e o clique nele dava "não encontrado" para quem não via nenhum outro vínculo do contato. Participante de
+-- negócio que a pessoa NÃO vê continua fora do alcance — e conta como vínculo, para o contato não virar "órfão" (que o gerente vê).
+-- Mudou a regra aqui, mude a cópia `private_acesso.fn_can_view_contact_ctx` (equivalência: tarefa-pedido-captura-contato-por-papel).
+create or replace function public.fn_can_view_contact(p_org uuid, p_contact uuid, p_created_by uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when public.fn_is_platform_admin() then true
+    else coalesce((
+      select case
+        when eu.papel is null then false
+        when not public.fn_unit_access_on(p_org) then true
+        when eu.papel = 'admin' then true
+        when exists (select 1 from public.crm_leads l
+                      where l.organization_id = p_org and l.contact_id = p_contact
+                        and public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)) then true
+        when exists (select 1 from public.crm_lead_participants pa
+                       join public.crm_leads l on l.id = pa.lead_id and l.organization_id = pa.organization_id
+                      where pa.organization_id = p_org and pa.contact_id = p_contact
+                        and public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)) then true
+        when exists (select 1 from public.conversations c
+                      where c.organization_id = p_org and c.contact_id = p_contact
+                        and public.fn_can_view_conversation(c.organization_id, c.assigned_to_user_id, c.department_id)) then true
+        when not exists (select 1 from public.crm_leads l where l.organization_id = p_org and l.contact_id = p_contact)
+         and not exists (select 1 from public.crm_lead_participants pa where pa.organization_id = p_org and pa.contact_id = p_contact)
+         and not exists (select 1 from public.conversations c where c.organization_id = p_org and c.contact_id = p_contact)
+          then eu.papel = 'manager'
+               or p_created_by = auth.uid()
+        else false
+      end
+      from (select public.fn_user_role_in_org(p_org) as papel offset 0) eu
+    ), false)
+  end;
+$$;
+revoke all on function public.fn_can_view_contact(uuid, uuid, uuid) from public, anon;
+grant execute on function public.fn_can_view_contact(uuid, uuid, uuid) to authenticated, service_role;
+
+create or replace function private_acesso.fn_can_view_contact_ctx(p_org uuid, p_contact uuid, p_ctx jsonb, p_uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when e.papel is null then false
+    when not e.ligado then true
+    when e.papel = 'admin' then true
+    when exists (select 1 from public.crm_leads l
+                  where l.organization_id = p_org and l.contact_id = p_contact
+                    and private_acesso.fn_lead_visible_ctx(p_org, l.pipeline_id, l.owner_user_id, e.papel, e.ligado, e.modo, p_uid)) then true
+    when exists (select 1 from public.crm_lead_participants pa
+                   join public.crm_leads l on l.id = pa.lead_id and l.organization_id = pa.organization_id
+                  where pa.organization_id = p_org and pa.contact_id = p_contact
+                    and private_acesso.fn_lead_visible_ctx(p_org, l.pipeline_id, l.owner_user_id, e.papel, e.ligado, e.modo, p_uid)) then true
+    when exists (select 1 from public.conversations c
+                  where c.organization_id = p_org and c.contact_id = p_contact
+                    and private_acesso.fn_conv_visible_ctx(p_org, c.assigned_to_user_id, c.department_id, e.papel, e.ligado, e.isolamento, e.modo, p_uid)) then true
+    when not exists (select 1 from public.crm_leads l where l.organization_id = p_org and l.contact_id = p_contact)
+     and not exists (select 1 from public.crm_lead_participants pa where pa.organization_id = p_org and pa.contact_id = p_contact)
+     and not exists (select 1 from public.conversations c where c.organization_id = p_org and c.contact_id = p_contact)
+      then e.papel = 'manager'
+           or (select k.created_by_user_id from public.contacts k where k.id = p_contact and k.organization_id = p_org) = p_uid
+    else false
+  end
+  from (select c->>'papel' as papel, coalesce((c->>'ligado')::boolean, false) as ligado,
+               coalesce((c->>'isolamento')::boolean, false) as isolamento, c->>'modo' as modo
+          from (select p_ctx -> p_org::text as c) x) e;
+$$;
+revoke all on function private_acesso.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) from public, anon;
+grant execute on function private_acesso.fn_can_view_contact_ctx(uuid, uuid, jsonb, uuid) to authenticated, service_role;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
@@ -28951,3 +29184,134 @@ begin
     execute format('create policy %I on public.%I as restrictive for delete to authenticated using ((select public.fn_is_platform_admin()) or public.fn_role_at_least(organization_id, %L))', t || '_piso_de_papel_delete', t, papel);
   end loop;
 end $$;
+
+-- ---- idempotency_keys só do servidor: o recibo é DE QUEM criou e a sessão não alcança a tabela (migration 0280) ----
+-- No FIM do arquivo: o dump recria `idempotency_tenant` e o GRANT a anon/authenticated mais acima, e isto os desfaz DEPOIS, também
+-- na re-aplicação (`update.sh`). Não cria função. P1d-3 do piloto; o racional está em supabase/migrations/20261217180000_0280_*.sql.
+alter table public.idempotency_keys
+  add column if not exists created_by uuid references auth.users(id) on delete set null;
+drop policy if exists idempotency_tenant on public.idempotency_keys;
+revoke all on table public.idempotency_keys from anon, authenticated;
+grant all on table public.idempotency_keys to service_role;
+
+-- Recibos de sessão são únicos por criador. Preserve a unicidade dos recibos
+-- confiáveis de criação de organização, que não usam created_by.
+alter table public.idempotency_keys
+  drop constraint if exists idempotency_keys_organization_id_key_endpoint_key;
+create unique index if not exists idempotency_keys_por_criador
+  on public.idempotency_keys (organization_id, created_by, key, endpoint)
+  where created_by is not null;
+create unique index if not exists idempotency_keys_criacao_org_confiavel
+  on public.idempotency_keys (organization_id, key, endpoint)
+  where created_by is null and tenant_creation_trusted;
+create unique index if not exists idempotency_keys_lgpd_sem_criador
+  on public.idempotency_keys (organization_id, key, endpoint)
+  where created_by is null and not tenant_creation_trusted
+    and endpoint like '/api/v1/lgpd/requests/%/approve';
+create unique index if not exists idempotency_keys_mcp_whatsapp
+  on public.idempotency_keys (organization_id, key, endpoint)
+  where endpoint = 'mcp:crm_send_whatsapp_message';
+
+
+-- Agendamentos manuais seguem o responsável e o gerente da unidade dele,
+-- reaproveitando a regra de alcance de um responsável sem vínculo de CRM.
+drop policy if exists agenda_sem_conversa_por_unidade on public.calendar_appointments;
+drop policy if exists agenda_sem_conversa_select on public.calendar_appointments;
+create policy agenda_sem_conversa_select on public.calendar_appointments
+  as restrictive for select to authenticated
+  using (
+  conversation_id is not null
+  or public.fn_can_view_task(organization_id, null, null, owner_user_id, null)
+);
+drop policy if exists agenda_sem_conversa_insert on public.calendar_appointments;
+create policy agenda_sem_conversa_insert on public.calendar_appointments
+  as restrictive for insert to authenticated
+  with check (
+  conversation_id is not null
+  or (
+    public.fn_can_view_task(organization_id, null, null, owner_user_id, null)
+    and public.fn_task_link_visible(organization_id, null, contact_id)
+  )
+);
+drop policy if exists agenda_sem_conversa_update on public.calendar_appointments;
+create policy agenda_sem_conversa_update on public.calendar_appointments
+  as restrictive for update to authenticated
+  using (
+  conversation_id is not null
+  or public.fn_can_view_task(organization_id, null, null, owner_user_id, null)
+)
+with check (
+  conversation_id is not null
+  or (
+    public.fn_can_view_task(organization_id, null, null, owner_user_id, null)
+    and public.fn_task_link_visible(organization_id, null, contact_id)
+  )
+);
+drop policy if exists agenda_sem_conversa_delete on public.calendar_appointments;
+create policy agenda_sem_conversa_delete on public.calendar_appointments
+  as restrictive for delete to authenticated
+  using (
+  conversation_id is not null
+  or public.fn_can_view_task(organization_id, null, null, owner_user_id, null)
+);
+
+
+-- ---- D-7: aviso sem conversa de origem, com o acesso por unidade ligado, é só do admin (migration 0280) ----
+-- Aviso COM conversa já segue a visibilidade da conversa (o ramo `conversation_id is not null`). Os de "operação" SEM conversa
+-- (roteamento, envio travado, acesso removido...) eram do gerente de QUALQUER unidade; ligado o interruptor, passam a ser só do
+-- admin (decisão do dono, 2026-12-17: o simples no piloto). Desligado, segue como hoje (gerente). Sem coluna nova.
+-- As policies são RESTRITIVAS e ficam no FIM do arquivo (o apêndice anterior as recria na re-aplicação).
+drop policy if exists conversa_visivel_agent_inbox_items_select on public.agent_inbox_items;
+create policy conversa_visivel_agent_inbox_items_select on public.agent_inbox_items as restrictive for select to authenticated
+  using (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin()
+      or public.fn_role_at_least(agent_inbox_items.organization_id, case when public.fn_unit_access_on(agent_inbox_items.organization_id) then 'admin' else 'manager' end)
+    else true
+  end);
+drop policy if exists conversa_visivel_agent_inbox_items_update on public.agent_inbox_items;
+create policy conversa_visivel_agent_inbox_items_update on public.agent_inbox_items as restrictive for update to authenticated
+  using (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin()
+      or public.fn_role_at_least(agent_inbox_items.organization_id, case when public.fn_unit_access_on(agent_inbox_items.organization_id) then 'admin' else 'manager' end)
+    else true
+  end)
+  with check (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin()
+      or public.fn_role_at_least(agent_inbox_items.organization_id, case when public.fn_unit_access_on(agent_inbox_items.organization_id) then 'admin' else 'manager' end)
+    else true
+  end);
+drop policy if exists conversa_visivel_agent_inbox_items_delete on public.agent_inbox_items;
+create policy conversa_visivel_agent_inbox_items_delete on public.agent_inbox_items as restrictive for delete to authenticated
+  using (case
+    when agent_inbox_items.ref_kind = 'appointment' then
+      exists (select 1 from public.calendar_appointments a where a.id = agent_inbox_items.ref_id and a.organization_id = agent_inbox_items.organization_id)
+      or public.fn_is_platform_admin() or public.fn_role_at_least(agent_inbox_items.organization_id, 'manager')
+    when agent_inbox_items.conversation_id is not null then
+      exists (select 1 from public.conversations c where c.id = agent_inbox_items.conversation_id and c.organization_id = agent_inbox_items.organization_id)
+    when agent_inbox_items.kind in ('routing_unassigned','capabilities_missing','message_send_stuck','snooze_expired','promise_unfulfilled','handoff','access_removed_with_cards','handoff_without_owner')
+      or agent_inbox_items.ref_kind = 'conversation' then
+      public.fn_is_platform_admin()
+      or public.fn_role_at_least(agent_inbox_items.organization_id, case when public.fn_unit_access_on(agent_inbox_items.organization_id) then 'admin' else 'manager' end)
+    else true
+  end);
