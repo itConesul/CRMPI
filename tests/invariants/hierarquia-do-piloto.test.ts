@@ -241,20 +241,39 @@ function painel(quem: string): Painel {
 }
 
 describe("CA-17: o painel de supervisão respeita a unidade de quem o abre", () => {
-  it("o gerente da Cone Sul conta só a conversa da Cone Sul; o da Montanes, só a da Montanes", () => {
-    expect(painel(GER_CON).em_atendimento).toBe(1);
-    expect(painel(GER_MON).em_atendimento).toBe(1);
+  beforeAll(() => {
+    // Os estados adicionais pertencem só à fixture do painel. Cada conversa usa um contato distinto.
+    sql(`
+      with cenarios(sufixo, departamento, estado) as (
+        values
+          ('000000000001', '${D_CON}'::uuid, 'pending'),
+          ('000000000002', '${D_CON}'::uuid, 'closed'),
+          ('000000000003', '${D_CON}'::uuid, 'closed'),
+          ('000000000004', '${D_MON}'::uuid, 'pending'),
+          ('000000000005', '${D_MON}'::uuid, 'pending'),
+          ('000000000006', '${D_MON}'::uuid, 'closed')
+      ), contatos as (
+        insert into public.contacts (id, organization_id, display_name)
+        select ('0d1ebbbb-0000-4000-8000-' || sufixo)::uuid, '${ORG}', 'Cliente CA-17 ' || sufixo
+        from cenarios
+        returning id
+      )
+      insert into public.conversations
+        (organization_id, contact_id, channel_session_id, channel, status, department_id, bot_silenced_until, status_changed_at)
+      select '${ORG}', c.id, '${SESSAO}', 'whatsapp', s.estado, s.departamento,
+             case when s.estado = 'pending' then now() + interval '1 hour' end, now()
+      from cenarios s
+      join contatos c on c.id = ('0d1ebbbb-0000-4000-8000-' || s.sufixo)::uuid;
+    `);
   });
 
-  it("o gerente das duas unidades e o administrador contam as duas", () => {
-    expect(painel(GER_DUAS).em_atendimento).toBe(2);
-    expect(painel(ADMIN).em_atendimento).toBe(2);
-  });
-
-  it("a conta da outra unidade não vaza em NENHUM contador (fila, atendimento, finalizados)", () => {
-    const tudo = (p: Painel) => p.na_fila + p.em_atendimento + p.finalizados_hoje;
-    expect(tudo(painel(GER_CON))).toBeLessThan(tudo(painel(GER_DUAS)));
-    expect(tudo(painel(GER_MON))).toBeLessThan(tudo(painel(GER_DUAS)));
+  it.each([
+    ["gerente da Cone Sul", GER_CON, { na_fila: 1, em_atendimento: 1, finalizados_hoje: 2 }],
+    ["gerente da Montanes", GER_MON, { na_fila: 2, em_atendimento: 1, finalizados_hoje: 1 }],
+    ["gerente das duas unidades", GER_DUAS, { na_fila: 3, em_atendimento: 2, finalizados_hoje: 3 }],
+    ["administrador", ADMIN, { na_fila: 3, em_atendimento: 2, finalizados_hoje: 3 }],
+  ] as const)("%s recebe os valores exatos de cada contador no seu alcance", (_, quem, esperado) => {
+    expect(painel(quem)).toMatchObject(esperado);
   });
 
   it("a organização vizinha: o gerente dela recebe zeros", () => {
@@ -262,7 +281,7 @@ describe("CA-17: o painel de supervisão respeita a unidade de quem o abre", () 
       lastLine(sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${GER_VIZ}"}', false);
         select public.fn_painel_supervisao('${ORG}'::uuid, false);`)),
     ) as Painel;
-    expect(p.na_fila + p.em_atendimento + p.finalizados_hoje).toBe(0);
+    expect(p).toMatchObject({ na_fila: 0, em_atendimento: 0, finalizados_hoje: 0, operadores: [] });
   });
 
   it("atendente e leitor não obtêm os dados do painel pela RPC", () => {
