@@ -34,8 +34,14 @@ it("reutiliza o recibo no retry do WhatsApp via MCP sem reenviar", async () => {
   } as Awaited<ReturnType<typeof sendMessageHandler>>);
 
   const primeira = await crmSendWhatsappMessage.handler(input, ctx);
-  expect(primeira).toMatchObject({ message_id: "mensagem-original" });
-  expect(await crmSendWhatsappMessage.handler(input, ctx)).toEqual({ ...primeira, deduplicated: true });
+  const esperado = {
+    message_id: "mensagem-original",
+    status: "sent",
+    external_id: "externo-original",
+    sent_at: "2026-12-18T12:00:00Z",
+  };
+  expect(primeira).toEqual(esperado);
+  expect(await crmSendWhatsappMessage.handler(input, ctx)).toEqual({ ...esperado, deduplicated: true });
   expect(query.eq).toHaveBeenCalledWith("organization_id", ctx.organizationId);
   expect(query.eq).toHaveBeenCalledWith("endpoint", "mcp:crm_send_whatsapp_message");
   expect(query.eq).toHaveBeenCalledWith("key", input.idempotency_key);
