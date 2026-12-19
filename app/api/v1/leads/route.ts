@@ -47,7 +47,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     // `Idempotency-Key` vale para os DOIS caminhos (simples e composto): a rota guarda a resposta e o hash do corpo.
     return await criarComIdempotencia({
-      supabase,
+      userId: authUser.id,
       organizationId: activeOrg.orgId,
       endpoint: ENDPOINT,
       chave: req.headers.get("Idempotency-Key"),

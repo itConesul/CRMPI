@@ -12,7 +12,7 @@
  */
 import net from "node:net";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const servidor = net.createServer((s) => {
   sockets.push(s); // aceita e fica mudo
@@ -45,12 +45,19 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.resetModules();
+  // As duas chamadas precisam cair na mesma janela, inclusive se o CI executar perto da virada.
+  // Os timers do socket e do AbortSignal continuam reais.
+  vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 async function medir<T>(fn: () => Promise<T>): Promise<{ valor: T; ms: number }> {
-  const t0 = Date.now();
+  const t0 = performance.now();
   const valor = await fn();
-  return { valor, ms: Date.now() - t0 };
+  return { valor, ms: performance.now() - t0 };
 }
 
 describe("Redis mudo: o limitador expira no prazo e cai para a memória", () => {
