@@ -8,6 +8,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { addDays, format, startOfDay, startOfWeek } from "date-fns";
 import * as React from "react";
+import { AgendaCarregando } from "@/components/agenda/estados";
 
 import { AvisoDaConexaoGoogle } from "./_components/AvisoDaConexaoGoogle";
 import { CartaoDaConexaoGoogle } from "./_components/CartaoDaConexaoGoogle";
@@ -66,7 +67,7 @@ const VISOES: Array<{ id: VisaoDaAgenda; rotulo: string }> = [
  * `tests/unit/telas-sem-dado-de-mentira.test.ts` impede que alguém religue os
  * imports sem querer.
  */
-export function AgendaClient({
+function AgendaMontada({
   fusoDeApresentacao,
   googleConfigurado,
   contaConectada,
@@ -827,4 +828,32 @@ export function AgendaClient({
 
     </div>
   );
+}
+
+const semInscricao = () => () => {};
+
+/**
+ * A AGENDA SÓ DESENHA A SEMANA NO NAVEGADOR — e o servidor manda o esqueleto.
+ *
+ * "Que semana é hoje" depende do fuso de quem calcula. O servidor roda em UTC e o navegador no fuso da pessoa, e entre 00:00
+ * e 03:00 UTC (21h–24h em São Paulo) os dois estão em dias diferentes; na virada de sábado para domingo, em SEMANAS
+ * diferentes. A grade era desenhada nas duas pontas: o HTML do servidor mostrava uma semana, a hidratação discordava e o React
+ * redesenhava a outra. Quem olhava a tela via a semana trocar sozinha, e quem clicava em "próxima" logo depois andava a partir
+ * da semana errada. Reprovou o e2e `agenda-google-sync` em 2026-12-20T02:19Z, só nessa janela (o mesmo commit passou 20 min antes).
+ *
+ * Desenhar a semana só depois de montar no navegador faz a primeira pintura da grade ser a do fuso de quem olha, sempre. O
+ * custo é um esqueleto no lugar da grade na primeira pintura — o mesmo `AgendaCarregando` do `loading.tsx`.
+ * `useSyncExternalStore` com instantâneo de servidor `false` é a forma que o React dá para "estou no navegador" sem efeito.
+ */
+export function AgendaClient(props: React.ComponentProps<typeof AgendaMontada>) {
+  const noNavegador = React.useSyncExternalStore(semInscricao, () => true, () => false);
+  if (!noNavegador) {
+    return (
+      <div className="flex h-full flex-col gap-6 p-6" data-testid="tela-agenda-montando">
+        <div className="h-14" />
+        <AgendaCarregando />
+      </div>
+    );
+  }
+  return <AgendaMontada {...props} />;
 }
