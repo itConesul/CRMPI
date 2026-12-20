@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.2.0] — 2026-12-20
+
+### Alterado
+
+- **Administradores da plataforma começam pela lista de unidades de negócio** No login padrão, o administrador da plataforma vê a lista de **Unidades de negócio**. Escolha a unidade na lista e use **Acompanhar unidade de negócio** para entrar no contexto dela.
+
 ## [3.1.0] — 2026-12-19
 
 ### Adicionado
@@ -4335,7 +4341,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.1.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/itConesul/CRMPI/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/itConesul/CRMPI/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/itConesul/CRMPI/compare/v2.3.0...v3.0.0
 [2.3.0]: https://github.com/itConesul/CRMPI/compare/v2.2.0...v2.3.0
