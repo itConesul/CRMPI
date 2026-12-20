@@ -29,7 +29,7 @@ export function EntrarNaUnidade({ orgId }: { orgId: string }) {
           : t("Não foi possível trocar de organização. Seu acesso pode ter mudado. Tente novamente."));
         return;
       }
-      window.location.assign("/app/inbox");
+      window.location.assign("/app/gestao");
     } catch {
       transition.cancel();
       setPendente(false);
