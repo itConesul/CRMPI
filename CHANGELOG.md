@@ -8,6 +8,27 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.3.0] — 2026-12-20
+
+### Adicionado
+
+- **Central de Gestão com os números do período e as portas para organizar a estrutura** Gerentes e administradores ganham a Central de Gestão (menu Análise). Ela mostra conversas novas, atendimentos encerrados,
+  negócios novos, ganhos, perdidos, taxa de ganho e valor ganho, cada um comparado com o período anterior, e a mesma conta por
+  funil, com filtro por período, unidade, departamento e pessoa. Cada um vê só o que o seu acesso permite. Dali também se chega a
+  convidar pessoas, criar unidades e departamentos, definir os funis e o acesso, e ver as tarefas. Ao entrar numa unidade de
+  negócio pela tela de gestão, a pessoa cai direto na Central. A atualização não pede nada de você.
+
+### Alterado
+
+- **A tela de unidades de negócio vira uma tela normal de gestão** Quem administra a plataforma continua caindo, ao entrar, na lista de unidades de negócio, agora sem a faixa amarela de "modo
+  plataforma". Cada unidade tem um botão "Entrar", que leva direto ao atendimento dela quando a pessoa participa da unidade. Para
+  os demais nada muda: entram direto na unidade do próprio cadastro, e quem participa de mais de uma troca pelo seletor do topo.
+
+### Corrigido
+
+- **A Agenda não troca mais de semana sozinha ao abrir no sábado à noite** Entre 21h e meia-noite de sábado (horário de Brasília), a Agenda abria numa semana e pulava para outra logo depois de carregar.
+  Agora a semana é desenhada só depois que a tela carrega no navegador. A atualização não pede nada de você.
+
 ## [3.2.0] — 2026-12-20
 
 ### Alterado
@@ -4341,7 +4362,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.2.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/itConesul/CRMPI/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/itConesul/CRMPI/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/itConesul/CRMPI/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/itConesul/CRMPI/compare/v2.3.0...v3.0.0
