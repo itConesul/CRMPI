@@ -12,6 +12,10 @@
  * contagem por funil e por métrica faria dezenas de idas ao banco a cada troca de filtro.
  */
 import { createClient } from "@/lib/supabase/server";
+import type { Numeros } from "./indicadores";
+
+export type { Numeros } from "./indicadores";
+export { taxaDeGanho, variacao } from "./indicadores";
 
 /** Teto de linhas de negócio por janela. Passou dele, o resumo diz que foi cortado em vez de mentir. */
 export const LIMITE_DE_NEGOCIOS = 10_000;
@@ -23,15 +27,6 @@ export interface FiltroDoResumo {
   unitId?: string | null;
   departmentId?: string | null;
   userId?: string | null;
-}
-
-export interface Numeros {
-  conversas_novas: number;
-  atendimentos_encerrados: number;
-  negocios_novos: number;
-  ganhos: number;
-  perdidos: number;
-  valor_ganho_cents: number;
 }
 
 export interface LinhaDeFunil extends Omit<Numeros, "conversas_novas" | "atendimentos_encerrados"> {
@@ -94,18 +89,6 @@ export function agregarNegocios(
     total,
     porFunil: [...porFunil.values()].filter((l) => l.negocios_novos + l.ganhos + l.perdidos > 0),
   };
-}
-
-/** Pura: variação percentual contra o período anterior. `null` quando o anterior é zero (não há base para comparar). */
-export function variacao(atual: number, anterior: number): number | null {
-  if (anterior === 0) return null;
-  return Math.round(((atual - anterior) / anterior) * 1000) / 10;
-}
-
-/** Pura: taxa de ganho entre os fechados (ganhos / (ganhos + perdidos)), em %, com uma casa. `null` sem fechados. */
-export function taxaDeGanho(n: Pick<Numeros, "ganhos" | "perdidos">): number | null {
-  const fechados = n.ganhos + n.perdidos;
-  return fechados === 0 ? null : Math.round((n.ganhos / fechados) * 1000) / 10;
 }
 
 /** Um id que não existe: recorte que não casa com nada (unidade sem departamento) devolve zero, nunca a organização inteira. */

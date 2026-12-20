@@ -12,7 +12,7 @@ import {
   type FiltrosDaCentral,
 } from "@/hooks/gestao/useCentralDeGestao";
 import { useT } from "@/hooks/i18n/useT";
-import { taxaDeGanho, variacao, type Numeros } from "@/lib/gestao/resumo";
+import { taxaDeGanho, variacao, type Numeros } from "@/lib/gestao/indicadores";
 
 const TODOS = "__todos";
 
