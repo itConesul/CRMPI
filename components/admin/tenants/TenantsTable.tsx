@@ -16,6 +16,7 @@ import {
 import { Buildings } from "@/lib/ui/icons";
 import type { AdminTenantRow } from "@/hooks/useAdminTenants";
 import { useT } from "@/hooks/i18n/useT";
+import { EntrarNaUnidade } from "./EntrarNaUnidade";
 
 // ---------------------------------------------------------------------------
 // Status badge
@@ -184,7 +185,8 @@ export function TenantsTable({
                 <TableCell className="text-xs text-muted-foreground">
                   {formatDate(row.created_at, tagDoIdioma)}
                 </TableCell>
-                <TableCell>
+                <TableCell className="flex items-center gap-3">
+                  <EntrarNaUnidade orgId={row.id} />
                   <Link
                     href={`/admin/tenants/${row.id}`}
                     className="text-xs font-medium text-accent hover:underline"
