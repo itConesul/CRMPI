@@ -8,6 +8,89 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.1.0] — 2026-12-19
+
+### Adicionado
+
+- **Painel de supervisão — quem espera, quem está sendo atendido e quem está online, agora** Gerentes e administradores ganharam a tela **Supervisão** (em **Análise**, ou pela busca ⌘K). Ela
+  mostra o atendimento neste momento: quantas conversas estão **na fila**, **em atendimento** e
+  **finalizadas hoje**, o **TME médio** (tempo até a primeira resposta de uma pessoa, por sessão de
+  atendimento) e uma tabela por operador com **Online/Offline**, a última atividade, os chats abertos e
+  o TME de cada um.
+
+  Os números se atualizam sozinhos, sem recarregar a página, e cada contador leva à aba da caixa de
+  entrada onde você age sobre ele. O gerente de uma unidade vê só o que o acesso dele permite.
+
+  Em organizações muito grandes (acima da capacidade medida do painel) o painel avisa que não consegue ler os números a tempo, em vez de mostrar
+  uma contagem incompleta. Atendentes não veem a tela. A atualização não pede nada de você.
+
+  O piloto tem limite provisório de 4 000 conversas por organização e exige acesso por unidade e isolamento por departamento ativos e validados.
+
+- **Cálculo de TME no expediente disponível para validação** A API calcula também a média no expediente semanal da organização, sem feriados. Durante o piloto, o painel exibe apenas o TME corrido, identificado como tal.
+
+### Alterado
+
+- **Fecha um caminho de visibilidade sem funil no banco** A regra interna que decide se alguém pode ver um negócio tinha uma versão antiga que não conhecia o funil e nada usava mais.
+  Ela foi removida, para que nenhuma tela, rota ou regra futura a chame por engano. Nenhum comportamento muda hoje, e a
+  atualização não pede nada de você.
+
+- **Tarefas, pedidos e capturas de webhook passam a seguir o acesso de cada pessoa; o leitor deixa de criar e editar contatos** Com o acesso por unidade ligado, a tarefa segue o negócio ou o contato a que está ligada; a tarefa sem nenhum dos dois é de
+  quem a criou, de quem a recebeu e do gerente da unidade dessas pessoas. O pedido segue o contato, e as capturas de webhook
+  ficam só com o administrador. Com o acesso por unidade desligado (o padrão) tudo continua como era.
+
+  Independente do acesso por unidade, o usuário com papel de leitor deixa de poder criar e editar contatos: a tela e a API já
+  recusavam, e agora o banco também. Nada muda para quem tem papel de atendente ou acima. A atualização não pede nada de você.
+
+- **Token de API: só o administrador cria, os escopos têm lista fechada e o token do agente nativo deixa de funcionar por HTTP** Só o administrador da organização cria token de API. Os escopos aceitos ao criar são os
+  que a tela já oferece (leitura e ação do MCP, papel do token e os acessos por área); texto fora dessa lista passa a ser
+  recusado em vez de ser ignorado, e um token não leva dois papéis. Tokens já criados continuam como estão.
+
+  O token temporário que o agente de IA nativo usa por dentro do sistema deixa de ter uma pessoa como dono e passa a não valer
+  por HTTP: ele só serve dentro do próprio sistema. A atualização não pede nada de você.
+
+- **Fecha as últimas pendências de segurança do acesso por unidade** Com o acesso por unidade ligado, o contato de quem participa de um negócio passa a abrir para quem vê o negócio, e os avisos de
+  operação sem conversa de origem ficam só com o administrador. Os recibos de idempotência (a resposta guardada de uma criação
+  repetida) deixam de ser legíveis por qualquer membro. Com o acesso por unidade desligado, que é o padrão, nada muda. A trava que
+  impedia ligar o acesso por unidade se desfaz. A atualização não pede nada de você.
+
+### Corrigido
+
+- **O atendente que ficou Online deixa de ser posto Offline sozinho depois de 15 minutos, mesmo com o sistema aberto** Quem ligava o botão Online era derrubado para Offline em até 20 minutos mesmo trabalhando com o sistema aberto: nada
+  renovava o sinal de vida do atendente depois do clique, e o aviso automático de "sem sinal há 15 minutos" o tirava do
+  rodízio. Com a distribuição por departamento, isso esvaziava o setor sem aviso e as conversas ficavam esperando na fila.
+
+  Agora o sistema aberto renova esse sinal a cada minuto, só para quem já está Online (nunca liga ninguém). Quem fecha a aba
+  continua sendo posto Offline depois dos 15 minutos, como antes. A atualização não pede nada de você.
+
+- **Os contadores da caixa de entrada carregam bem mais rápido com muitas conversas** As contagens de Fila, Automático e Em atendimento liam o contato de cada conversa, uma a uma, e com milhares de
+  conversas passavam de 8 segundos, quando o banco desiste da consulta. Agora as três saem de uma única passada. Nas
+  medições com a matriz do piloto, 5 000 conversas caíram de cerca de 10 a 15 segundos para cerca de 6. Os números
+  mostrados são os mesmos e quem pode ver o quê não mudou. A atualização aplica sozinha, sem nada a fazer.
+
+- **A caixa de entrada deixa de ficar lenta com muitas conversas** Com milhares de conversas, a contagem das abas da caixa de entrada passava de 8 segundos e o banco desistia da
+  consulta. O custo vinha da checagem de acesso, que recalculava a sessão de suporte a cada conversa lida. Agora ela
+  só é calculada quando a pessoa tem uma sessão de suporte aberta. Quem pode ver o quê não mudou. A atualização
+  aplica sozinha, sem nada a fazer.
+
+- **Telas e tabelas de operação do agente e do atendimento passam a respeitar o alcance de cada pessoa** Com a separação por unidade ligada, as execuções e os custos do agente de IA só aparecem para gerente e administrador; as
+  retenções de envio e os follow-ups agendados só aparecem para quem vê o contato; pontuação e risco do negócio só para quem vê o
+  negócio. Atividade e vínculo de um negócio só são gravados por atendente ou acima, em negócio que a pessoa vê. Com a separação
+  desligada (o padrão), nada muda no que cada tela mostra. A atualização não pede nada de você.
+
+- **O banco passa a exigir o papel certo para gravar e deixa o registro de auditoria só para o servidor** Quem só pode consultar (leitor) deixa de conseguir gravar notas, estado, propostas, casos e demandas de um contato mesmo
+  falando direto com o banco; os fluxos de follow-up exigem gerente, como as telas já exigiam. O registro de auditoria passa a
+  ser escrito apenas pelo servidor, e os pedidos seguem o contato a que pertencem. As telas e rotas continuam como estavam.
+  A atualização não pede nada de você.
+
+- **A caixa de entrada e o painel de supervisão ficam bem mais rápidos com o acesso por unidade ligado** Com o acesso por unidade e o isolamento por departamento ligados, os contadores da caixa e o painel
+  gastavam a maior parte do tempo conferindo, conversa por conversa, se podiam ler o contato só para saber se
+  ele está bloqueado ou marcado para atendimento humano. Agora essa leitura é feita uma vez por conversa que
+  a pessoa já pode ver, e só devolve essas duas marcas. Nas medições com a matriz do piloto (2 unidades, 4 000
+  conversas), o painel foi de cerca de 5,4 para 2,4 segundos e a caixa de cerca de 5,2 para menos de 2. Os
+  números mostrados são os mesmos e quem pode ver o quê não mudou. Com o acesso por unidade desligado a
+  leitura fica um pouco mais lenta (o painel passa de cerca de 2,2 para 3,6 segundos). A atualização aplica
+  sozinha, sem nada a fazer.
+
 ## [3.0.0] — 2026-12-14
 
 ### ⚠️ Requer atenção
@@ -4252,7 +4335,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.0.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/itConesul/CRMPI/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/itConesul/CRMPI/compare/v2.3.0...v3.0.0
 [2.3.0]: https://github.com/itConesul/CRMPI/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/itConesul/CRMPI/compare/v2.1.0...v2.2.0
