@@ -76,7 +76,7 @@ export function AdminSidebar({ userEmail, variant = "desktop" }: AdminSidebarPro
           <span className="text-xs uppercase tracking-wider text-muted-foreground">
             {marca.name}
           </span>
-          <span className="text-sm font-semibold tracking-tight">{t("Admin Plataforma")}</span>
+          <span className="text-sm font-semibold tracking-tight">{t("Gestão")}</span>
         </div>
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto p-2" aria-label={t("Navegação plataforma")}>
@@ -108,7 +108,7 @@ export function AdminSidebar({ userEmail, variant = "desktop" }: AdminSidebarPro
           className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground"
         >
           <ArrowRight size={14} aria-hidden />
-          <span>{t("Voltar pra app")}</span>
+          <span>{t("Ir para o atendimento")}</span>
         </Link>
         <p className="truncate px-2 text-xs text-muted-foreground" title={userEmail}>
           {userEmail}
