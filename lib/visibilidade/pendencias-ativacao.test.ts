@@ -8,8 +8,9 @@ import {
 } from "./pendencias-ativacao";
 
 describe("pendências que bloqueiam a ativação do acesso por unidade", () => {
-  it("mantém a ativação bloqueada enquanto o isolamento da agenda não foi validado", () => {
-    expect(pendenciasAbertas()).toContain("tabelas_filhas_de_contato");
+  it("mantém a ativação bloqueada enquanto a conversa sem departamento atravessa unidades (D-4)", () => {
+    expect(pendenciasAbertas()).toContain("conversa_sem_departamento");
+    expect(pendenciasAbertas()).not.toContain("tabelas_filhas_de_contato");
     expect(ativacaoLiberada()).toBe(false);
   });
 
