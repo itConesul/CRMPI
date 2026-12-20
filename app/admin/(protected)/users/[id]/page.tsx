@@ -1,6 +1,6 @@
 import { UserDetailClient } from "./_client";
 
-export const metadata = { title: "Detalhe de Usuário — Admin Plataforma" };
+export const metadata = { title: "Detalhe de Usuário — Gestão" };
 
 export default async function AdminUserDetailPage({
   params,

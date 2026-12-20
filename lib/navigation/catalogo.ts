@@ -493,6 +493,17 @@ export const NAV_CATALOG = [
   // lista as cinco (`hubSections`), então as duas continuam a um clique, com a
   // frase que explica para que servem. O ⌘K também as acha por nome.
   {
+    // Central de Gestão (pedido do dono, 2026-12-20): os números do período comparados com o anterior, por funil, com filtro
+    // por unidade, departamento e pessoa, e as portas para organizar a estrutura. `manager`: é a visão de quem gere.
+    href: "/app/gestao",
+    label: "Central de Gestão",
+    description: "Atendidos, ganhos, perdidos e a comparação com o período anterior, por unidade, departamento e pessoa.",
+    icon: "Gauge",
+    group: "analise",
+    section: "Os números do período",
+    minRole: "manager",
+  },
+  {
     href: "/app/metrics",
     label: "Desempenho",
     description: "Funil e performance por atendente nos últimos 30 dias.",
