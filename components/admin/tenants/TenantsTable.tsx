@@ -140,9 +140,9 @@ export function TenantsTable({
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-xl border py-16 text-center text-muted-foreground">
         <Buildings size={36} weight="duotone" className="opacity-40" aria-hidden />
-        <p className="text-sm font-medium">{t("Nenhum tenant encontrado")}</p>
+        <p className="text-sm font-medium">{t("Nenhuma unidade de negócio encontrada")}</p>
         <p className="max-w-xs text-xs opacity-70">
-          {t("Ajuste os filtros ou crie um novo tenant.")}
+          {t("Ajuste os filtros ou crie uma unidade de negócio.")}
         </p>
       </div>
     );

@@ -38,7 +38,7 @@ describe("signInWithPassword — teto de tentativas", () => {
     vi.mocked(createClient).mockResolvedValue({
       auth: {
         signInWithPassword: signIn,
-        mfa: { listFactors: vi.fn(async () => ({ data: { totp: [{ id: "f1" }] } })) },
+        mfa: { listFactors: vi.fn(async () => ({ data: { totp: [{ id: "f1", status: "verified" }] } })) },
       },
     } as never);
   });

@@ -60,7 +60,7 @@ function countdownLabel(
 const TYPE_LABELS: Record<AdminLgpdRequestType, string> = {
   redact: "Anonimização cliente",
   data_request: "Solicitação de dados",
-  store_redact: "Anonimização tenant",
+  store_redact: "Anonimização da unidade de negócio",
 };
 
 const STATUS_LABELS: Record<AdminLgpdStatus, string> = {
@@ -110,7 +110,7 @@ export function LgpdRequestsTableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {["ID", t("Tipo"), "Tenant", t("Recebido em"), t("Vence em"), t("Risco"), t("Status"), ""].map(
+            {["ID", t("Tipo"), t("Unidade de negócio"), t("Recebido em"), t("Vence em"), t("Risco"), t("Status"), ""].map(
               (h) => (
                 <TableHead key={h}>{h}</TableHead>
               ),
@@ -178,7 +178,7 @@ export function LgpdRequestsTable({
             <TableRow>
               <TableHead className="w-[90px]">ID</TableHead>
               <TableHead>{t("Tipo")}</TableHead>
-              <TableHead className="w-[160px]">Tenant</TableHead>
+              <TableHead className="w-[160px]">{t("Unidade de negócio")}</TableHead>
               <TableHead className="w-[130px]">{t("Recebido em")}</TableHead>
               <TableHead className="w-[130px]">{t("Vence em")}</TableHead>
               <TableHead className="w-[80px]">{t("Risco")}</TableHead>

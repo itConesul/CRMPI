@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { destinoAposLogin } from "@/lib/auth/destino-apos-login";
 import { createClient } from "@/lib/supabase/server";
 import { MfaForm } from "@/components/auth/MfaForm";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
@@ -21,7 +22,7 @@ export default async function MfaChallengePage({
 
   const { data: factorsData } = await supabase.auth.mfa.listFactors();
   const hasVerified = !!factorsData?.totp?.some((f) => f.status === "verified");
-  if (!hasVerified) redirect("/app");
+  if (!hasVerified) redirect(await destinoAposLogin(supabase, next));
 
   const idioma = normalizarIdioma(
     (user.user_metadata?.locale as string | undefined) ?? null,

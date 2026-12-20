@@ -43,7 +43,7 @@ export function DashboardClient() {
       <div>
         <h1 className="font-serif text-3xl font-bold tracking-tight">{t("Dashboard")}</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          {t("Visão cross-tenant — atualiza a cada 30 segundos.")}
+          {t("Visão das unidades de negócio — atualiza a cada 30 segundos.")}
         </p>
       </div>
 
