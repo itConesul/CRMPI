@@ -56,6 +56,12 @@ export type AtorDeVisibilidade =
        */
       setoresDoGerente?: readonly string[];
       funis?: readonly string[];
+      /**
+       * D-4 (migration 0285): os departamentos da organização que TÊM unidade. Com o interruptor ligado, a conversa fora deles
+       * (sem departamento, ou de departamento sem unidade) é só do admin. Ausente com o interruptor ligado = lista vazia: falha
+       * FECHADA (nenhuma conversa para quem não é admin).
+       */
+      setoresComUnidade?: readonly string[];
     }
   | { tipo: "sistema"; motivo: string }
   | { tipo: "token"; tokenId: string; organizationId: string; alcance: AlcanceDoToken };
@@ -104,6 +110,8 @@ export type RegraEfetiva =
       donoId: string | null;
       modo: "tudo" | "sem_dono" | "nada";
       setores: readonly string[] | null;
+      /** D-4: se presente, a conversa só passa com setor E dentro desta lista, ANTES do dono (espelho da linha do SQL). */
+      exigeSetor?: readonly string[];
     };
 
 export type DimensaoDaRegra = "conversa" | "lead";
@@ -138,6 +146,21 @@ export function regraEfetiva(
 
   const { papel } = ator;
   if (papel === null) return { tipo: "nada" };
+  const base = regraDoUsuario(ator, ctx, dimensao);
+  // D-4 (0285): com o interruptor de unidades ligado, só o admin vê conversa fora de departamento com unidade.
+  if (papel === "admin" || ctx.unidadesLigado !== true || dimensao !== "conversa" || base.tipo === "nada") return base;
+  const exigeSetor = ator.setoresComUnidade ?? [];
+  if (base.tipo === "tudo") return { tipo: "filtrada", donoId: null, modo: "tudo", setores: null, exigeSetor };
+  return { ...base, exigeSetor };
+}
+
+function regraDoUsuario(
+  ator: Extract<AtorDeVisibilidade, { tipo: "usuario" }>,
+  ctx: ContextoDaOrganizacao,
+  dimensao: DimensaoDaRegra,
+): RegraEfetiva {
+  const { papel } = ator;
+  if (papel === null) return { tipo: "nada" };
   if (papel === "manager" && ctx.unidadesLigado === true && dimensao === "conversa") {
     // Gerente com o interruptor de unidades ligado: só a conversa sem setor ou de departamento que ele alcança. A lista
     // ausente vale vazia (só o sem setor): nunca "tudo" por falta de dado.
@@ -165,6 +188,7 @@ export function regraEfetiva(
 function aplica(regra: RegraEfetiva, dono: string | null, setor: string | null): boolean {
   if (regra.tipo === "tudo") return true;
   if (regra.tipo === "nada") return false;
+  if (regra.exigeSetor !== undefined && (setor === null || !regra.exigeSetor.includes(setor))) return false;
   // O dono vem ANTES do setor (Q5): quem é dono vê mesmo em setor alheio.
   if (regra.donoId !== null && dono === regra.donoId) return true;
   if (regra.setores !== null && setor !== null && !regra.setores.includes(setor)) return false;

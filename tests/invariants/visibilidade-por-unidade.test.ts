@@ -121,8 +121,8 @@ describe("0262 · interruptor LIGADO", () => {
     expect(etapas(GER_CONESUL)).toBe(3);
   });
 
-  it("o gerente só vê as conversas de departamento da unidade dele, as sem setor e as de setor sem unidade", () => {
-    expect(convs(GER_CONESUL)).toBe(3);
+  it("o gerente só vê as conversas de departamento da unidade dele (D-4, 0285: sem setor ou de setor sem unidade, só o admin)", () => {
+    expect(convs(GER_CONESUL)).toBe(1);
     expect(countAs(GER_CONESUL, `select count(*) from public.conversations where id = '${CONV_MON}'`)).toBe(0);
   });
 

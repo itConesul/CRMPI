@@ -26,6 +26,7 @@ import { unitAccessSchema, type UnitAccessInput } from "@/lib/schemas/acesso";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lerSetorLigado, lerUnidadesLigado } from "@/lib/visibilidade/carregar";
 import { PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO, pendenciasAbertas } from "@/lib/visibilidade/pendencias-ativacao";
+import { estruturaPronta, lerEstruturaFaltante, type EstruturaFaltante } from "@/lib/visibilidade/estrutura-ativacao";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,12 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const { data: previa, error: ePrevia } = await admin.rpc("fn_unit_access_preview", { p_org: org.orgId });
   if (ePrevia) return erroDoBanco(ePrevia.message, requestId, org.orgId, user.idioma);
+  let estrutura: EstruturaFaltante;
+  try {
+    estrutura = await lerEstruturaFaltante(admin, org.orgId);
+  } catch (e) {
+    return erroDoBanco(e instanceof Error ? e.message : String(e), requestId, org.orgId, user.idioma);
+  }
 
   return ok(
     {
@@ -58,6 +65,8 @@ export async function GET(req: NextRequest): Promise<Response> {
       // As pendências de segurança que travam o "ligar" (fonte única: lib/visibilidade/pendencias-ativacao.ts).
       pending_security: PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO.map(({ id, descricao }) => ({ id, description: descricao })),
       preview: previa,
+      // D-4: o que a estrutura precisa ter antes de ligar (lib/visibilidade/estrutura-ativacao.ts).
+      missing_structure: estrutura,
     },
     { requestId },
   );
@@ -113,6 +122,25 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       409,
       { requestId, details: { missing: ["department_isolation"] } },
     );
+  }
+
+  // D-4: ligado, a conversa sem departamento (ou de departamento sem unidade) é só do admin. Ligar com a estrutura incompleta faria
+  // as conversas desses números sumirem para a equipe em silêncio; o assistente mostra a lista e a rota recusa.
+  if (input.enabled) {
+    let estrutura: EstruturaFaltante;
+    try {
+      estrutura = await lerEstruturaFaltante(admin, org.orgId);
+    } catch (e) {
+      return erroDoBanco(e instanceof Error ? e.message : String(e), requestId, org.orgId, user.idioma);
+    }
+    if (!estruturaPronta(estrutura)) {
+      return fail(
+        "unit_access_requires_structure",
+        traduzir("Antes de ligar, todo número precisa de departamento e funil de entrada, e todo departamento precisa de unidade.", user.idioma),
+        409,
+        { requestId, details: { missing: estrutura } },
+      );
+    }
   }
 
   const u = atual.unit_access;

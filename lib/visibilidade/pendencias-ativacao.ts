@@ -23,13 +23,10 @@ export interface PendenciaDeAtivacao {
   item: number;
 }
 
-export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[] = [
-  {
-    id: "tabelas_filhas_de_contato",
-    item: 3,
-    descricao: "Isolar agendamentos sem conversa e validar o acesso entre unidades.",
-  },
-];
+// Vazia desde a migration 0285 (2026-12-21): a última, `conversa_sem_departamento` (D-4, item 10), fechou com a conversa sem unidade
+// só do admin e a trava de ESTRUTURA no assistente (`lib/visibilidade/estrutura-ativacao.ts`). A anterior, `tabelas_filhas_de_contato`
+// (item 3), fechou na 0284. Ligar ainda exige o isolamento por departamento, a estrutura completa e a confirmação de quem administra.
+export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[] = [];
 
 /** Ids das pendências abertas. Recebe a lista por parâmetro para o teste provar os dois lados sem mexer na constante. */
 export function pendenciasAbertas(
