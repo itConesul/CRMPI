@@ -8,6 +8,22 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.4.0] — 2026-12-21
+
+### Adicionado
+
+- **O acesso por unidade já pode ser ligado** A última pendência de segurança que travava o acesso por unidade foi fechada. Com ele ligado, conversa de número sem departamento
+  (ou de departamento sem unidade) fica só com o administrador, em vez de aparecer para gerentes e atendentes de todas as unidades.
+  Para ligar, em Configurações › Atendimento, o assistente agora pede a estrutura completa: todo número de WhatsApp com departamento e
+  funil de entrada, todo departamento com unidade, além do isolamento por departamento. Ele mostra o que falta e onde ajustar.
+  Desligado, nada muda. A atualização não pede nada de você.
+
+### Corrigido
+
+- **A agenda do Google de uma pessoa deixa de ser legível pelos colegas** Os eventos do Google de quem conectou a agenda (que guardam o nome do compromisso) só abrem para quem pode ver a conta conectada:
+  a própria pessoa, o gerente e o administrador. A tela já mostrava só blocos "Ocupado", mas outro atendente conseguia ler os nomes
+  pela API. Com o acesso por unidade ligado, o gerente vê só as agendas da própria unidade. A atualização não pede nada de você.
+
 ## [3.3.0] — 2026-12-20
 
 ### Adicionado
@@ -4362,7 +4378,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.3.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/itConesul/CRMPI/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/itConesul/CRMPI/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/itConesul/CRMPI/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/itConesul/CRMPI/compare/v3.0.0...v3.1.0
