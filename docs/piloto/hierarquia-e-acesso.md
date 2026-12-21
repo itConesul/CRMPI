@@ -158,13 +158,10 @@ pedir os dois.
 
 **O que é:** `organizations.settings.unit_access.enabled`. Fábrica: **desligado**.
 
-**Hoje não dá para ligar.** O `PATCH /api/v1/settings/unit-access` responde `409 unit_access_blocked_by_pending_security`
-enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens (três hoje: os 61 pontos da varredura; as tabelas
-filhas de contato que ainda têm política só por organização (pedidos, capturas e tarefas já foram, P1b, migration 0274); o contato
-do participante do negócio, D-3. O token de API/MCP já saiu, P1c, migration 0276, e a sobrecarga antiga de `fn_can_view_lead`,
-P1a, migration 0272).
-O P1 existe para esvaziá-la. As divergências D-1, D-2, D-6 e D-7 abaixo são **novas** e precisam entrar nessa lista (ou ser
-escondidas), senão a lista esvazia e o sistema liga com vazamento.
+**Hoje ainda não dá para ligar.** O `PATCH /api/v1/settings/unit-access` responde `409 unit_access_blocked_by_pending_security`
+enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens. A agenda (`tabelas_filhas_de_contato`) fechou em
+2026-12-20 (migration 0284); no lugar dela entrou `conversa_sem_departamento` (D-4), decidida em 7.0 mas ainda não implementada.
+Para saber o estado sem confiar nesta linha: `grep -n "id:" lib/visibilidade/pendencias-ativacao.ts`.
 
 **O assistente de ativação** (tela "Acesso por unidade", dentro de Configurações › Atendimento; a rota exata é conferida no P2):
 1. Mostra a **prévia**, sem ligar nada: quantas pessoas deixariam de ver quantos funis, negócios e contatos

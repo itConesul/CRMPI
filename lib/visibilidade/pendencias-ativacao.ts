@@ -25,9 +25,9 @@ export interface PendenciaDeAtivacao {
 
 export const PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO: readonly PendenciaDeAtivacao[] = [
   {
-    id: "tabelas_filhas_de_contato",
-    item: 3,
-    descricao: "Isolar agendamentos sem conversa e validar o acesso entre unidades.",
+    id: "conversa_sem_departamento",
+    item: 10,
+    descricao: "Fazer a conversa seguir o número e o funil de entrada: hoje a conversa sem departamento atravessa unidades.",
   },
 ];
 
