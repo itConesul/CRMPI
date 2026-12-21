@@ -33,6 +33,11 @@ interface Estado {
   department_isolation_enabled: boolean;
   pending_security: Array<{ id: string; description: string }>;
   preview: Previa;
+  /** D-4: números sem departamento ou funil de entrada e departamentos sem unidade travam o "ligar". */
+  missing_structure?: {
+    numeros_sem_departamento_ou_funil: Array<{ id: string; nome: string }>;
+    departamentos_sem_unidade: Array<{ id: string; nome: string }>;
+  };
 }
 
 const CHAVE = ["unit-access"] as const;
@@ -67,7 +72,10 @@ export function AcessoPorUnidadeSecao() {
   const p = data.preview;
   const faltaIsolamento = !data.enabled && !data.department_isolation_enabled;
   const pendencias = data.enabled ? [] : (data.pending_security ?? []);
-  const travado = pendencias.length > 0;
+  const numerosFaltando = data.enabled ? [] : (data.missing_structure?.numeros_sem_departamento_ou_funil ?? []);
+  const departamentosFaltando = data.enabled ? [] : (data.missing_structure?.departamentos_sem_unidade ?? []);
+  const faltaEstrutura = numerosFaltando.length > 0 || departamentosFaltando.length > 0;
+  const travado = pendencias.length > 0 || faltaEstrutura;
 
   return (
     <Card className="space-y-3 p-4" data-testid="acesso-por-unidade">
@@ -92,7 +100,24 @@ export function AcessoPorUnidadeSecao() {
       <p className="text-xs text-muted-foreground">
         {t("Com o acesso por unidade ligado, o gerente vê só as unidades dele; atendente e quem só visualiza veem só os funis liberados a eles. Desligado, nada disso vale.")}
       </p>
-      {travado && (
+      {faltaEstrutura && (
+        <div className="space-y-1 text-sm text-amber-700" role="status" data-testid="acesso-por-unidade-falta-estrutura">
+          <p className="font-medium">{t("Antes de ligar, complete a estrutura. Com o acesso ligado, conversa sem departamento com unidade fica só com o administrador.")}</p>
+          {numerosFaltando.length > 0 && (
+            <p>
+              {t("Números sem departamento ou funil de entrada:")} {numerosFaltando.map((n) => n.nome).join(", ")}.{" "}
+              <a href="/app/connections" className="underline">{t("Ajustar em Conexões")}</a>
+            </p>
+          )}
+          {departamentosFaltando.length > 0 && (
+            <p>
+              {t("Departamentos sem unidade:")} {departamentosFaltando.map((d) => d.nome).join(", ")}.{" "}
+              {t("Ajuste na seção Unidades, nesta página.")}
+            </p>
+          )}
+        </div>
+      )}
+      {pendencias.length > 0 && (
         <div className="space-y-1 text-sm text-amber-700" role="status" data-testid="acesso-por-unidade-pendencias">
           <p className="font-medium">{t("Pendências de segurança que impedem de ligar:")}</p>
           <ul className="list-disc pl-5">
@@ -115,7 +140,7 @@ export function AcessoPorUnidadeSecao() {
             <li data-testid="previa-sem-funil">{`${p.operadores_sem_nenhum_funil} ${t("de")} ${p.operadores} ${t("atendentes e visualizadores ficariam sem nenhum funil liberado.")}`}</li>
             <li data-testid="previa-cards">{`${p.cards_que_saem_de_vista_do_dono} ${t("negócios abertos deixariam de ser vistos pelo responsável (continuam com ele).")}`}</li>
             <li>{`${p.gerentes_sem_unidade} ${t("de")} ${p.gerentes} ${t("gerentes não têm unidade e só veem o que não pertence a nenhuma.")}`}</li>
-            <li>{`${p.funis_sem_departamento} ${t("de")} ${p.funis} ${t("funis, e")} ${p.departamentos_sem_unidade} ${t("de")} ${p.departamentos} ${t("departamentos, estão sem ligação e seguem abertos aos gerentes.")}`}</li>
+            <li>{`${p.funis_sem_departamento} ${t("de")} ${p.funis} ${t("funis, e")} ${p.departamentos_sem_unidade} ${t("de")} ${p.departamentos} ${t("departamentos, estão sem ligação. Funil sem departamento segue aberto aos gerentes; departamento sem unidade impede de ligar.")}`}</li>
             <li>{`${p.numeros_sem_departamento} ${t("números de WhatsApp estão sem departamento.")}`}</li>
           </ul>
           <div className="flex flex-wrap gap-2">

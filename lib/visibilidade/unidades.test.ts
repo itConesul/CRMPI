@@ -64,17 +64,27 @@ describe("conversa do gerente por unidade", () => {
     expect(regraEfetiva(usuario("manager"), desligado, "conversa")).toEqual({ tipo: "tudo" });
   });
 
-  it("LIGADO: gerente vê a conversa sem setor e as de departamento que alcança, e NÃO as de outro", () => {
-    const g = usuario("manager", { setoresDoGerente: [D_A] });
-    expect(podeVerConversa(g, ligado, { assignedToUserId: null, departmentId: null })).toBe(true);
+  it("LIGADO: gerente vê as conversas de departamento que alcança, e NÃO as de outro", () => {
+    const g = usuario("manager", { setoresDoGerente: [D_A], setoresComUnidade: [D_A, D_B] });
     expect(podeVerConversa(g, ligado, { assignedToUserId: null, departmentId: D_A })).toBe(true);
     expect(podeVerConversa(g, ligado, { assignedToUserId: null, departmentId: D_B })).toBe(false);
   });
 
-  it("LIGADO sem a lista carregada: só a conversa sem setor (falha fechada, nunca `tudo`)", () => {
+  it("LIGADO, D-4 (0285): conversa sem departamento ou de departamento sem unidade é só do admin", () => {
+    const SEM_UNIDADE = "dddddddd-0000-4000-8000-00000000000f";
+    const g = usuario("manager", { setoresDoGerente: [D_A, SEM_UNIDADE], setoresComUnidade: [D_A, D_B] });
+    expect(podeVerConversa(g, ligado, { assignedToUserId: null, departmentId: null })).toBe(false);
+    expect(podeVerConversa(g, ligado, { assignedToUserId: null, departmentId: SEM_UNIDADE })).toBe(false);
+    const a = usuario("agent", { setores: [D_A], setoresComUnidade: [D_A, D_B] });
+    // nem a conversa da qual é responsável, se ela não tem unidade: a linha vem antes do dono, como no SQL
+    expect(podeVerConversa(a, { ...ligado, modo: "all" }, { assignedToUserId: a.tipo === "usuario" ? a.userId : null, departmentId: null })).toBe(false);
+    expect(podeVerConversa(usuario("admin"), ligado, { assignedToUserId: null, departmentId: null })).toBe(true);
+  });
+
+  it("LIGADO sem as listas carregadas: nenhuma conversa (falha fechada, nunca `tudo`)", () => {
     const g = usuario("manager");
     expect(podeVerConversa(g, ligado, { assignedToUserId: null, departmentId: D_A })).toBe(false);
-    expect(podeVerConversa(g, ligado, { assignedToUserId: null, departmentId: null })).toBe(true);
+    expect(podeVerConversa(g, ligado, { assignedToUserId: null, departmentId: null })).toBe(false);
   });
 
   it("o admin segue vendo tudo; o card do gerente NÃO usa a lista de setores (dimensão lead)", () => {

@@ -152,14 +152,19 @@ describe("recorte por papel: a função devolve linha se e somente se a RLS deix
     });
   }
 
-  it("a fixture recorta: gerente de uma unidade vê menos que o admin, e o das duas vê o que o admin vê da organização", () => {
+  it("a fixture recorta: gerente de uma unidade vê menos que o admin, e o das duas vê o que o admin vê de departamento com unidade", () => {
     const vistas = (user: string) => CONVERSAS.filter((c) => c.org === ORG && travas(user, c.id) !== null).length;
     const admin = vistas(ADMIN);
     expect(admin).toBe(CONVERSAS.filter((c) => c.org === ORG).length);
     expect(vistas(GERENTE_U1)).toBeGreaterThan(0);
     expect(vistas(GERENTE_U1)).toBeLessThan(admin);
     expect(vistas(GERENTE_U2)).toBeLessThan(admin);
-    expect(vistas(GERENTE_DUAS)).toBe(admin);
+    // D-4 (0285): com o acesso por unidade ligado, a conversa sem departamento com unidade é só do admin. O gerente das duas
+    // unidades vê exatamente as de departamento com unidade.
+    const comUnidade = Number(lastLine(sql(`select count(*) from public.conversations c join public.departments d
+      on d.id = c.department_id and d.unit_id is not null where c.organization_id = '${ORG}';`)));
+    expect(comUnidade).toBeLessThan(admin);
+    expect(vistas(GERENTE_DUAS)).toBe(comUnidade);
   });
 });
 

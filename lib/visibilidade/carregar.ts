@@ -79,6 +79,7 @@ async function unidadesLigadoDe(_db: SupabaseClientLike, _organizationId: string
 interface Alcance {
   setoresDoGerente?: readonly string[];
   funis?: readonly string[];
+  setoresComUnidade?: readonly string[];
 }
 
 /**
@@ -96,6 +97,15 @@ async function carregarAlcances(
   const resultado = new Map<string, Alcance>();
   const gerentes = quem.filter((q) => q.papel === "manager").map((q) => q.userId);
   const operadores = quem.filter((q) => q.papel === "agent" || q.papel === "viewer").map((q) => q.userId);
+
+  // D-4 (0285): os departamentos COM unidade valem para todo não-admin (a conversa fora deles é só do admin).
+  const naoAdmins = quem.filter((q) => q.papel !== null && q.papel !== "admin").map((q) => q.userId);
+  let setoresComUnidade: string[] = [];
+  if (naoAdmins.length > 0) {
+    const r = await db.from("departments").select("id, unit_id").eq("organization_id", organizationId);
+    if (r.error) throw new Error(`visibilidade: leitura das unidades dos departamentos falhou: ${r.error.message}`);
+    setoresComUnidade = ((r.data ?? []) as Array<{ id: string; unit_id: string | null }>).filter((d) => d.unit_id !== null).map((d) => d.id);
+  }
 
   const lidas = await Promise.all([
     gerentes.length === 0
@@ -129,7 +139,7 @@ async function carregarAlcances(
       const setores = departamentos.filter((d) => d.unit_id === null || minhas.has(d.unit_id)).map((d) => d.id);
       const permitidos = new Set(setores);
       const funis = funisDaOrg.filter((p) => p.department_id === null || permitidos.has(p.department_id)).map((p) => p.id);
-      resultado.set(g, { setoresDoGerente: setores, funis });
+      resultado.set(g, { setoresDoGerente: setores, funis, setoresComUnidade });
     }
   }
   if (doOperador) {
@@ -140,7 +150,7 @@ async function carregarAlcances(
       lista.push(a.pipeline_id);
       porPessoa.set(a.user_id, lista);
     }
-    for (const o of operadores) resultado.set(o, { funis: porPessoa.get(o) ?? [] });
+    for (const o of operadores) resultado.set(o, { funis: porPessoa.get(o) ?? [], setoresComUnidade });
   }
   return resultado;
 }

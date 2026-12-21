@@ -9,6 +9,7 @@ import { NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lerEstruturaFaltante } from "@/lib/visibilidade/estrutura-ativacao";
 import { pendenciasAbertas as pendenciasReais, PENDENCIAS_QUE_BLOQUEIAM_A_ATIVACAO } from "@/lib/visibilidade/pendencias-ativacao";
 
 import { GET, PATCH } from "./route";
@@ -21,6 +22,11 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/visibilidade/pendencias-ativacao", async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
   return { ...real, pendenciasAbertas: vi.fn(() => [] as string[]) };
+});
+// D-4: a leitura da estrutura é mockada; o padrão é a estrutura completa. O bloco "estrutura (D-4)" prova a trava.
+vi.mock("@/lib/visibilidade/estrutura-ativacao", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/visibilidade/estrutura-ativacao")>();
+  return { ...real, lerEstruturaFaltante: vi.fn(async () => ({ numeros_sem_departamento_ou_funil: [], departamentos_sem_unidade: [] })) };
 });
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
@@ -46,6 +52,7 @@ const req = (corpo: unknown) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(pendenciasReais).mockReturnValue([]);
+  vi.mocked(lerEstruturaFaltante).mockResolvedValue({ numeros_sem_departamento_ou_funil: [], departamentos_sem_unidade: [] });
   vi.mocked(requireRole).mockResolvedValue({ ok: true, user: { id: USER, idioma: "pt-BR" }, org: { orgId: ORG, name: "O", role: "admin" } } as never);
 });
 
@@ -145,5 +152,35 @@ describe("PATCH /settings/unit-access — pendências de segurança (spec 263, #
     const com = banco({ department_isolation: { enabled: true } });
     expect((await PATCH(req({ enabled: true }))).status).toBe(200);
     expect(com.updates).toHaveLength(1);
+  });
+});
+
+describe("PATCH /settings/unit-access — estrutura (D-4)", () => {
+  const FALTA = { numeros_sem_departamento_ou_funil: [{ id: "n1", nome: "Comercial" }], departamentos_sem_unidade: [{ id: "d1", nome: "Financeiro" }] };
+
+  it("ligar com número sem departamento/funil ou departamento sem unidade → 409 unit_access_requires_structure com a lista, nada gravado", async () => {
+    vi.mocked(lerEstruturaFaltante).mockResolvedValue(FALTA);
+    const db = banco({ department_isolation: { enabled: true } });
+    const r = await PATCH(req({ enabled: true }));
+    expect(r.status).toBe(409);
+    const corpo = await r.json();
+    expect(corpo.error.code).toBe("unit_access_requires_structure");
+    expect(corpo.error.details.missing).toEqual(FALTA);
+    expect(db.updates).toHaveLength(0);
+    expect(vi.mocked(audit)).not.toHaveBeenCalled();
+  });
+
+  it("desligar não olha a estrutura", async () => {
+    vi.mocked(lerEstruturaFaltante).mockResolvedValue(FALTA);
+    const db = banco({ unit_access: { enabled: true } });
+    expect((await PATCH(req({ enabled: false }))).status).toBe(200);
+    expect(db.updates).toHaveLength(1);
+  });
+
+  it("o GET devolve a estrutura que falta, para o assistente mostrar", async () => {
+    vi.mocked(lerEstruturaFaltante).mockResolvedValue(FALTA);
+    banco({});
+    const r = await GET(new NextRequest("http://localhost/api/v1/settings/unit-access"));
+    expect((await r.json()).data.missing_structure).toEqual(FALTA);
   });
 });
