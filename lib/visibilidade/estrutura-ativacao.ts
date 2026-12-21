@@ -27,7 +27,7 @@ export async function lerEstruturaFaltante(admin: SupabaseClient, organizationId
   const [numeros, departamentos] = await Promise.all([
     admin
       .from("channel_sessions")
-      .select("id, display_name, phone_number, waha_session_name, department_id, entry_pipeline_id")
+      .select("id, display_name, phone_number, department_id, entry_pipeline_id")
       .eq("organization_id", organizationId),
     admin.from("departments").select("id, name, unit_id").eq("organization_id", organizationId),
   ]);
@@ -38,7 +38,6 @@ export async function lerEstruturaFaltante(admin: SupabaseClient, organizationId
     id: string;
     display_name: string | null;
     phone_number: string | null;
-    waha_session_name: string;
     department_id: string | null;
     entry_pipeline_id: string | null;
   };
@@ -46,7 +45,7 @@ export async function lerEstruturaFaltante(admin: SupabaseClient, organizationId
   return {
     numeros_sem_departamento_ou_funil: ((numeros.data ?? []) as Numero[])
       .filter((n) => n.department_id === null || n.entry_pipeline_id === null)
-      .map((n) => ({ id: n.id, nome: n.display_name ?? n.phone_number ?? n.waha_session_name })),
+      .map((n) => ({ id: n.id, nome: n.display_name ?? n.phone_number ?? "Número sem nome" })),
     departamentos_sem_unidade: ((departamentos.data ?? []) as Departamento[])
       .filter((d) => d.unit_id === null)
       .map((d) => ({ id: d.id, nome: d.name })),

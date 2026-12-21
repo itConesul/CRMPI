@@ -13,9 +13,9 @@ describe("estrutura exigida para ligar o acesso por unidade (D-4)", () => {
     const e = await lerEstruturaFaltante(
       cliente({
         channel_sessions: [
-          { id: "n1", display_name: "Comercial", phone_number: null, waha_session_name: "s1", department_id: null, entry_pipeline_id: "p" },
-          { id: "n2", display_name: null, phone_number: "5511", waha_session_name: "s2", department_id: "d", entry_pipeline_id: null },
-          { id: "n3", display_name: "Ok", phone_number: null, waha_session_name: "s3", department_id: "d", entry_pipeline_id: "p" },
+          { id: "n1", display_name: "Comercial", phone_number: null, department_id: null, entry_pipeline_id: "p" },
+          { id: "n2", display_name: null, phone_number: "5511", department_id: "d", entry_pipeline_id: null },
+          { id: "n3", display_name: "Ok", phone_number: null, department_id: "d", entry_pipeline_id: "p" },
         ],
         departments: [
           { id: "d", name: "Jurídico", unit_id: "u" },
