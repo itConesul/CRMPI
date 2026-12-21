@@ -8,10 +8,9 @@ import {
 } from "./pendencias-ativacao";
 
 describe("pendências que bloqueiam a ativação do acesso por unidade", () => {
-  it("mantém a ativação bloqueada enquanto a conversa sem departamento atravessa unidades (D-4)", () => {
-    expect(pendenciasAbertas()).toContain("conversa_sem_departamento");
-    expect(pendenciasAbertas()).not.toContain("tabelas_filhas_de_contato");
-    expect(ativacaoLiberada()).toBe(false);
+  it("sem pendência de segurança aberta, a trava se desfaz (a última, D-4, fechou na migration 0285)", () => {
+    expect(pendenciasAbertas()).toEqual([]);
+    expect(ativacaoLiberada()).toBe(true);
   });
 
   it("lista vazia libera; lista com itens trava", () => {

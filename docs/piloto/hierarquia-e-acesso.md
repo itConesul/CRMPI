@@ -43,8 +43,8 @@ Organização (Cone Sul)
 Nomes no sistema: papel `admin` = administrador, `manager` = gerente, `agent` = atendente, `viewer` = leitor.
 
 > **A regra só vale com o interruptor LIGADO** (seção 6). Desligado, o sistema se comporta como antes: todo membro vê a
-> organização inteira, limitado só pelo "modo de visibilidade" e pelo isolamento por departamento. **Hoje o interruptor está
-> desligado em toda instalação e o sistema se recusa a ligá-lo** enquanto houver pendência de segurança (seção 6).
+> organização inteira, limitado só pelo "modo de visibilidade" e pelo isolamento por departamento. O interruptor vem
+> **desligado** de fábrica; ligar exige o isolamento por departamento, a estrutura completa e a confirmação de quem administra (seção 6).
 
 ### Duas réguas que se somam
 1. **Alcance** (o que a pessoa *pode* alcançar): unidade → funil → negócio → contato. É o que este documento chama de "a regra".
@@ -86,7 +86,7 @@ Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "O
 
 | Id | Objeto | admin | gerente | atendente | leitor | Código × spec | Prova |
 |---|---|---|---|---|---|---|---|
-| C1 | **Conversa e mensagens** — ver | todas | as dos departamentos das unidades dela, mais as de departamento **sem unidade** e as **sem departamento** | só as dos departamentos de que é **membro**, e dentro delas o que o modo deixa ver (as dela / sem responsável). Conversa **sem departamento** segue só o modo (⚠️ D-4) | as dos departamentos de que é membro (sem modo); sem departamento: todas | ⚠️ D-4 → **decidido**: a conversa segue o número → funil de entrada; vê quem tem acesso a esse funil (ver 7.0). **Muda o código** | M-15 · `visibilidade-por-unidade` |
+| C1 | **Conversa e mensagens** — ver | todas | as dos departamentos das unidades dela (desde a 0285, D-4: as sem departamento e as de departamento sem unidade são só do admin) | só as dos departamentos de que é **membro**, e dentro delas o que o modo deixa ver (as dela / sem responsável). Conversa **sem departamento** segue só o modo (⚠️ D-4) | as dos departamentos de que é membro (sem modo); sem departamento: todas | D-4 → **feito em parte (0285)**: ligado, conversa sem departamento com unidade é só do admin, e o assistente exige número com departamento e funil. Pendente (não vaza): acesso ao funil de entrada dar a conversa sem ser membro (7.0 item 4) | M-15 · `visibilidade-por-unidade` |
 | C2 | **Notas internas da conversa** | herdam da conversa | herdam | herdam | herdam | ✅ | M-16 · `notas-internas-visibilidade-e-realtime` |
 | C3 | **Tarefa** (`crm_tasks`) | todas | as do negócio ou contato que ela alcança; as **sem negócio nem contato** de quem criou ou recebeu na **unidade dela** (gerente de outra unidade não vê) | as do negócio ou contato que vê, mais as que **criou** ou **recebeu** | as do negócio ou contato que vê | ✅ (P1b, 0274) | M-17 · `tarefa-pedido-captura-contato-por-papel` |
 | C4 | **Compromisso da agenda** | todos | todos | os da conversa que ela vê; sem conversa: ❓ | idem | ❓ | M-18 |
@@ -114,7 +114,7 @@ O que o sistema faz **hoje** com o interruptor ligado. Quando diverge do que faz
 | B4 | **Gerente sem nenhuma unidade** | Vê só o que não tem unidade (B1, B2) e nunca o de unidade. Para "nada", tira-se o papel de gerente. | M-33 · `visibilidade-por-unidade` |
 | B5 | **Atendente sem nenhum funil liberado** | Não vê funil, negócio nem contato por negócio. **Ainda vê** as conversas dos departamentos de que é membro (e, por elas, os contatos dessas conversas). O sistema mostra "membro sem funil liberado" na tela de Equipe. | M-34 |
 | B6 | **Contato com negócios nas duas unidades** | O gerente de cada unidade vê o contato e **só** os negócios e conversas da unidade dele. O atendente vê o contato se tem negócio num funil liberado a ele **ou** conversa que ele vê. | M-35 · `contato-por-alcance` |
-| B7 | **Conversa num número sem departamento** | **Decidido (7.0):** com o interruptor ligado o número precisa de departamento e funil de entrada, senão o assistente não liga; conversa antiga sem funil: só admin. Comportamento de hoje, a corrigir no P1: ⚠️ D-4: a conversa nasce sem departamento e fica visível a **todo gerente** e, pelo modo de visibilidade, a **todo atendente e leitor** de qualquer unidade. Também torna o contato visível. | M-36 |
+| B7 | **Conversa num número sem departamento** | **Decidido (7.0):** com o interruptor ligado o número precisa de departamento e funil de entrada, senão o assistente não liga; conversa antiga sem funil: só admin. Corrigido na 0285 (o assistente recusa ligar com número sem departamento ou funil). Comportamento anterior, D-4: a conversa nasce sem departamento e fica visível a **todo gerente** e, pelo modo de visibilidade, a **todo atendente e leitor** de qualquer unidade. Também torna o contato visível. | M-36 |
 | B8 | **Negócio que passou de um funil a outro** | O negócio **não muda de funil**. A passagem ("ganho em A cria card em B") cria um **negócio novo** em B, ligado ao de A. O de A continua ganho em A. Cada um segue a visibilidade do **seu** funil. Quem vê só B não vê A, e vice-versa; o vínculo só aparece a quem vê um dos dois. | M-37 · `passagem-entre-funis` |
 | B9 | **Funil que muda de departamento** | Os negócios acompanham o funil (nada é reescrito). Gerentes da unidade antiga perdem de vista, os da nova passam a ver. Não existe ainda o aviso `pipeline_moved_department` (pendência de acabamento). | M-38 |
 | B10 | **Participante do negócio** | D-3 (fechado, migration 0280): o participante aparece na lista e o **contato** dele abre para quem vê o negócio; participante de negócio fora do alcance segue fora. | M-39 |
@@ -158,10 +158,12 @@ pedir os dois.
 
 **O que é:** `organizations.settings.unit_access.enabled`. Fábrica: **desligado**.
 
-**Hoje ainda não dá para ligar.** O `PATCH /api/v1/settings/unit-access` responde `409 unit_access_blocked_by_pending_security`
-enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens. A agenda (`tabelas_filhas_de_contato`) fechou em
-2026-12-20 (migration 0284); no lugar dela entrou `conversa_sem_departamento` (D-4), decidida em 7.0 mas ainda não implementada.
-Para saber o estado sem confiar nesta linha: `grep -n "id:" lib/visibilidade/pendencias-ativacao.ts`.
+**A trava de pendências se desfez em 2026-12-21 (migration 0285).** O `PATCH /api/v1/settings/unit-access` responde
+`409 unit_access_blocked_by_pending_security` enquanto a lista em `lib/visibilidade/pendencias-ativacao.ts` tiver itens; as duas
+últimas fecharam: a agenda (`tabelas_filhas_de_contato`, 0284) e a conversa sem departamento (`conversa_sem_departamento`, D-4, 0285).
+Para saber o estado sem confiar nesta linha: `grep -n "id:" lib/visibilidade/pendencias-ativacao.ts` (nenhum resultado = vazia).
+Ligar ainda exige o isolamento por departamento, a **estrutura completa** (todo número com departamento e funil de entrada, todo
+departamento com unidade; senão `409 unit_access_requires_structure`) e a confirmação de quem administra.
 
 **O assistente de ativação** (tela "Acesso por unidade", dentro de Configurações › Atendimento; a rota exata é conferida no P2):
 1. Mostra a **prévia**, sem ligar nada: quantas pessoas deixariam de ver quantos funis, negócios e contatos
@@ -227,6 +229,9 @@ mostrá-la a todo gerente e, pelo modo, a todo atendente e leitor, e ela ainda l
 "falha aberta" para dado antigo, mas no piloto é o caminho mais provável de vazamento.
 → *Recomendo:* o assistente **não liga** enquanto houver número sem departamento, e, ligado, conversa sem departamento só
 para admin e gerente sem restrição de unidade... ou, mais simples, só para o admin. Preciso da sua escolha entre as duas.
+→ **Feito na migration 0285 (2026-12-21), pela decisão 7.0 item 1:** ligado, a conversa sem departamento, ou de departamento sem
+unidade, é só do admin (`tests/invariants/d4-conversa-sem-unidade.test.ts`), e o assistente recusa ligar enquanto houver número
+sem departamento ou funil de entrada, ou departamento sem unidade. A pendência `conversa_sem_departamento` saiu da constante.
 
 **D-5 · Token de API e MCP não conhecem funil. → DECIDIDO no P1c (2026-12-15), caminho curto.** Só o administrador cria
 token (a rota exige `admin`, e `fn_criar_api_token` recusa quem não é admin da organização), então todo token de pessoa age

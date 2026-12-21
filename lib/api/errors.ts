@@ -60,6 +60,8 @@ export const ApiErrorCodes = {
   unit_access_requires_department_isolation: "unit_access_requires_department_isolation",
   // 409 — pendências de segurança abertas (lib/visibilidade/pendencias-ativacao.ts) travam o "ligar".
   unit_access_blocked_by_pending_security: "unit_access_blocked_by_pending_security",
+  // 409 — D-4: número sem departamento ou funil de entrada, ou departamento sem unidade (lib/visibilidade/estrutura-ativacao.ts).
+  unit_access_requires_structure: "unit_access_requires_structure",
 
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //
