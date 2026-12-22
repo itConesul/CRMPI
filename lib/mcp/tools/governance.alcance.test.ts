@@ -111,6 +111,10 @@ function supabaseFalso() {
           }),
         };
       }
+      if (tabela === "crm_pipelines") {
+        // Migration 0286: com o isolamento ligado, o carregador lê os funis por departamento. Nenhum funil aqui.
+        return { select: () => ({ eq: async () => ({ data: [], error: null }) }) };
+      }
       if (tabela === "contacts") {
         return {
           select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "k1", tags: [] }, error: null }) }) }) }),

@@ -12,7 +12,8 @@ import { lastLine, sql } from "./gov-helpers";
  *
  * "O que a develop entregava" não é lido das funções sob teste: está FIXADO aqui, num esquema `legacy_ref` com cópia das regras
  * anteriores (`fn_can_view_lead` de 2 argumentos e `fn_can_view_conversation` da 0257, o gerente vendo tudo) sobre uma cópia
- * crua das linhas. Funis, etapas e contatos eram visíveis a todo membro da organização.
+ * crua das linhas. Funis, etapas e contatos eram visíveis a todo membro da organização — até a 0286, que, com o isolamento
+ * ligado, restringe funis, etapas e cards de atendente e leitor aos seus departamentos (`legacy_ref.funil_no_setor`).
  *
  * Controle negativo: com a chave LIGADA o harness enxerga diferença (senão ele não provaria nada). Sabotagem registrada em
  * `docs/specs/sdd/263-unidades-departamentos-funis/03-testes.md`.
@@ -65,10 +66,10 @@ beforeAll(() => {
     -- A REFERÊNCIA: as regras de antes da 0262, copiadas e fixadas, sobre uma cópia crua das linhas (sem RLS).
     drop schema if exists legacy_ref cascade;
     create schema legacy_ref;
-    create table legacy_ref.leads as select id, organization_id, owner_user_id from public.crm_leads where organization_id = '${ORG}';
+    create table legacy_ref.leads as select id, organization_id, owner_user_id, pipeline_id from public.crm_leads where organization_id = '${ORG}';
     create table legacy_ref.convs as select id, organization_id, assigned_to_user_id, department_id from public.conversations where organization_id = '${ORG}';
-    create table legacy_ref.pipelines as select id from public.crm_pipelines where id in ('${P1}', '${P2}');
-    create table legacy_ref.stages as select id from public.crm_stages where pipeline_id in ('${P1}', '${P2}');
+    create table legacy_ref.pipelines as select id, department_id from public.crm_pipelines where id in ('${P1}', '${P2}');
+    create table legacy_ref.stages as select id, pipeline_id from public.crm_stages where pipeline_id in ('${P1}', '${P2}');
     create table legacy_ref.contacts as select id from public.contacts where organization_id = '${ORG}';
     create function legacy_ref.can_view_lead(p_org uuid, p_owner uuid) returns boolean language sql stable security definer set search_path = public as $f$
       select case
@@ -97,6 +98,16 @@ beforeAll(() => {
                          coalesce(bool_or(o.settings #> '{department_isolation,enabled}' = 'true'::jsonb), false) as ligado
                     from public.organizations o where o.id = p_org) org)
         end from (select public.fn_user_role_in_org(p_org) as papel offset 0) eu), false) end $f$;
+    -- 0286 (regra do dono, 2026-12-22): com o isolamento ligado, atendente e leitor só veem os funis dos seus departamentos (e os
+    -- sem departamento). Escrita aqui à parte, sem chamar as funções sob teste.
+    create function legacy_ref.funil_no_setor(p_org uuid, p_pipeline uuid) returns boolean language sql stable security definer set search_path = public as $f$
+      select case
+        when not coalesce((select o.settings #> '{department_isolation,enabled}' = 'true'::jsonb from public.organizations o where o.id = p_org), false) then true
+        when public.fn_user_role_in_org(p_org) in ('manager','admin') then true
+        else coalesce((select p.department_id is null
+                              or exists (select 1 from public.department_members m where m.department_id = p.department_id and m.user_id = auth.uid())
+                         from legacy_ref.pipelines p where p.id = p_pipeline), true)
+      end $f$;
     grant usage on schema legacy_ref to authenticated;
     grant select on all tables in schema legacy_ref to authenticated;
     grant execute on all functions in schema legacy_ref to authenticated;
@@ -120,13 +131,13 @@ function conjuntos(userId: string): Record<string, { rls: string[]; antes: strin
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
     select jsonb_build_object(
       'cards', jsonb_build_object('rls', ${arr(`select id from public.crm_leads where organization_id = '${ORG}'`)},
-                                  'antes', ${arr(`select id from legacy_ref.leads where legacy_ref.can_view_lead(organization_id, owner_user_id)`)}),
+                                  'antes', ${arr(`select id from legacy_ref.leads where legacy_ref.can_view_lead(organization_id, owner_user_id) and legacy_ref.funil_no_setor(organization_id, pipeline_id)`)}),
       'conversas', jsonb_build_object('rls', ${arr(`select id from public.conversations where organization_id = '${ORG}'`)},
                                       'antes', ${arr(`select id from legacy_ref.convs where legacy_ref.can_view_conversation(organization_id, assigned_to_user_id, department_id)`)}),
       'funis', jsonb_build_object('rls', ${arr(`select id from public.crm_pipelines where id in ('${P1}', '${P2}')`)},
-                                  'antes', ${arr(`select id from legacy_ref.pipelines`)}),
+                                  'antes', ${arr(`select id from legacy_ref.pipelines where legacy_ref.funil_no_setor('${ORG}', id)`)}),
       'etapas', jsonb_build_object('rls', ${arr(`select id from public.crm_stages where organization_id = '${ORG}' and pipeline_id in ('${P1}', '${P2}')`)},
-                                   'antes', ${arr(`select id from legacy_ref.stages`)}),
+                                   'antes', ${arr(`select id from legacy_ref.stages where legacy_ref.funil_no_setor('${ORG}', pipeline_id)`)}),
       'contatos', jsonb_build_object('rls', ${arr(`select id from public.contacts where organization_id = '${ORG}' and display_name like 'CD-%'`)},
                                      'antes', ${arr(`select id from legacy_ref.contacts`)})
     )::text;

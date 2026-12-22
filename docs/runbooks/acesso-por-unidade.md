@@ -20,12 +20,10 @@ psql "$SUPABASE_DB_URL" -c "select public.fn_unit_access_preview('<org_id>');"
 ```
 
 ## O que NÃO está coberto ainda
-- Ter acesso ao funil de entrada do número não dá a conversa sozinho: o atendente também precisa ser membro do departamento
-  (decisão 7.0 item 4 de `docs/piloto/hierarquia-e-acesso.md`, ainda não implementada). Mais restrito que o decidido; não vaza.
 - Token de API/MCP: só o administrador cria, e o token lê a organização inteira (decisão do P1c), sem a regra de funil.
 - A medição de desempenho com 200 mil contatos (4.7 da spec 263).
 
 As pendências de segurança que travavam ligar estão fechadas desde a v3.4.0; para conferir na versão instalada:
 `grep -n "id:" lib/visibilidade/pendencias-ativacao.ts` (nenhum resultado = nenhuma pendência). Ligar exige ainda a estrutura
-completa (todo número com departamento e funil de entrada, todo departamento com unidade). O passo a passo do piloto Cone Sul,
-com o que conferir pela tela, está em [`ativacao-do-piloto.md`](ativacao-do-piloto.md).
+completa (todo número com departamento e funil de entrada, todo departamento com unidade). O piloto Cone Sul **não** usa esta camada: usa só o isolamento por departamento
+([`ativacao-do-piloto.md`](ativacao-do-piloto.md)).

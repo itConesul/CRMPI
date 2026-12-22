@@ -243,3 +243,36 @@ describe("ator `token` (T3.6, CA-4)", () => {
     });
   });
 });
+
+describe("migration 0286 · funil segue o departamento (isolamento ligado, acesso por unidade desligado)", () => {
+  const ctx: ContextoDaOrganizacao = { modo: "all", setorLigado: true };
+  const usuario = (papel: Role, funisDoSetor?: string[]): AtorDeVisibilidade => ({
+    tipo: "usuario",
+    userId: "u",
+    organizationId: "o",
+    papel,
+    setores: ["d-para"],
+    ...(funisDoSetor ? { funisDoSetor } : {}),
+  });
+  const lead = (pipelineId: string | null) => ({ ownerUserId: null, pipelineId });
+
+  it("atendente e leitor veem só os funis do seu departamento", () => {
+    for (const papel of ["agent", "viewer"] as const) {
+      expect(podeVerLead(usuario(papel, ["p-para"]), ctx, lead("p-para")), papel).toBe(true);
+      expect(podeVerLead(usuario(papel, ["p-para"]), ctx, lead("p-fin")), papel).toBe(false);
+    }
+  });
+
+  it("sem a lista carregada, falha fechada", () => {
+    expect(podeVerLead(usuario("agent"), ctx, lead("p-para"))).toBe(false);
+  });
+
+  it("gerente e admin veem todos; lead sem funil segue aberto", () => {
+    for (const papel of ["manager", "admin"] as const) expect(podeVerLead(usuario(papel), ctx, lead("p-fin")), papel).toBe(true);
+    expect(podeVerLead(usuario("agent", []), ctx, lead(null))).toBe(true);
+  });
+
+  it("isolamento desligado: nada muda", () => {
+    expect(podeVerLead(usuario("agent", []), { modo: "all", setorLigado: false }, lead("p-fin"))).toBe(true);
+  });
+});

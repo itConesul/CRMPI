@@ -155,6 +155,29 @@ async function carregarAlcances(
   return resultado;
 }
 
+/**
+ * 0286: com o isolamento ligado e o acesso por unidade desligado, os funis de cada atendente/leitor = os sem departamento + os dos
+ * departamentos de que é membro. Uma leitura de `crm_pipelines` por lote. FALHA FECHADA: erro de leitura lança.
+ */
+async function carregarFunisDoSetor(
+  db: SupabaseClientLike,
+  organizationId: string,
+  setoresDe: ReadonlyMap<string, readonly string[]>,
+): Promise<Map<string, string[]>> {
+  const r = await db.from("crm_pipelines").select("id, department_id").eq("organization_id", organizationId);
+  if (r.error) throw new Error(`visibilidade: leitura dos funis por departamento falhou: ${r.error.message}`);
+  const funis = (r.data ?? []) as Array<{ id: string; department_id: string | null }>;
+  const resultado = new Map<string, string[]>();
+  for (const [userId, setores] of setoresDe) {
+    const meus = new Set(setores);
+    resultado.set(userId, funis.filter((f) => f.department_id === null || meus.has(f.department_id)).map((f) => f.id));
+  }
+  return resultado;
+}
+
+const funilPorSetorValeDe = (contexto?: ContextoDaOrganizacao): boolean =>
+  contexto?.setorLigado === true && contexto.unidadesLigado !== true;
+
 export async function carregarAtor(
   db: SupabaseClientLike,
   i: { organizationId: string; userId: string; papel: Role; contexto?: ContextoDaOrganizacao },
@@ -170,6 +193,10 @@ export async function carregarAtor(
   if (error) throw new Error(`visibilidade: leitura dos setores do ator falhou: ${error.message}`);
   const setores = ((data ?? []) as Array<{ department_id: string }>).map((l) => l.department_id);
   const base = { tipo: "usuario" as const, userId: i.userId, organizationId: i.organizationId, papel: i.papel, setores };
+  if (funilPorSetorValeDe(i.contexto) && (i.papel === "agent" || i.papel === "viewer")) {
+    const funisDoSetor = (await carregarFunisDoSetor(db, i.organizationId, new Map([[i.userId, setores]]))).get(i.userId) ?? [];
+    return { ...base, funisDoSetor };
+  }
   if (!(await unidadesLigadoDe(db, i.organizationId, i.contexto))) return base;
   const alcance = (await carregarAlcances(db, i.organizationId, [{ userId: i.userId, papel: i.papel }])).get(i.userId) ?? {};
   return { ...base, ...alcance };
@@ -219,6 +246,13 @@ export async function carregarAtores(
   const alcances = ligado
     ? await carregarAlcances(db, organizationId, ids.map((userId) => ({ userId, papel: papelDe.get(userId) ?? null })))
     : new Map<string, Alcance>();
+  const funisPorSetor = funilPorSetorValeDe(contexto)
+    ? await carregarFunisDoSetor(
+        db,
+        organizationId,
+        new Map(ids.filter((u) => ["agent", "viewer"].includes(papelDe.get(u) ?? "")).map((u) => [u, setoresDe.get(u) ?? []])),
+      )
+    : new Map<string, string[]>();
 
   for (const userId of ids) {
     mapa.set(userId, {
@@ -228,6 +262,7 @@ export async function carregarAtores(
       papel: papelDe.get(userId) ?? null,
       setores: setoresDe.get(userId) ?? [],
       ...(alcances.get(userId) ?? {}),
+      ...(funisPorSetor.has(userId) ? { funisDoSetor: funisPorSetor.get(userId) } : {}),
     });
   }
   return mapa;
