@@ -594,6 +594,7 @@ jobs:
         modo-espiao.spec.ts
         push-so-para-quem-pode-ver.spec.ts
         expediente-e-setor.spec.ts
+        funil-segue-o-departamento.spec.ts
         painel-de-supervisao.spec.ts
 
       # `expediente-e-setor-tempo-real` (PRD-01 / #67, T8) está fora pelo mesmo motivo do

@@ -62,6 +62,11 @@ export type AtorDeVisibilidade =
        * FECHADA (nenhuma conversa para quem não é admin).
        */
       setoresComUnidade?: readonly string[];
+      /**
+       * Migration 0286: com o isolamento por departamento ligado e o acesso por unidade DESLIGADO, os funis que o atendente ou
+       * leitor vê: os dos departamentos de que é membro e os sem departamento. Ausente nesse caso = nenhum (falha fechada).
+       */
+      funisDoSetor?: readonly string[];
     }
   | { tipo: "sistema"; motivo: string }
   | { tipo: "token"; tokenId: string; organizationId: string; alcance: AlcanceDoToken };
@@ -222,7 +227,14 @@ export function podeVerFunil(ator: AtorDeVisibilidade, ctx: ContextoDaOrganizaca
 
 function funilPermite(ator: AtorDeVisibilidade, ctx: ContextoDaOrganizacao, pipelineId: string | null): boolean {
   exigeMotivo(ator);
-  if (ctx.unidadesLigado !== true) return true;
+  if (ctx.unidadesLigado !== true) {
+    // 0286: o funil segue o departamento quando o isolamento está ligado (espelho de private_acesso.fn_funil_no_setor).
+    if (!ctx.setorLigado || ator.tipo !== "usuario") return true;
+    if (ator.papel === null) return false;
+    if (ator.papel === "admin" || ator.papel === "manager") return true;
+    if (pipelineId === null) return true;
+    return (ator.funisDoSetor ?? []).includes(pipelineId);
+  }
   if (ator.tipo !== "usuario") return true;
   if (ator.papel === null) return false;
   if (ator.papel === "admin") return true;

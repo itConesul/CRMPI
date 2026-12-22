@@ -1,7 +1,8 @@
 # Hierarquia e acesso — a regra do piloto
 
 **Para quem é:** quem opera a instalação (dono, administrador). Não precisa ler código.
-**Estado:** decisões do dono registradas em 2026-12-14 (seção 7.0); em revisão. Nada aqui muda o sistema; descreve o que a regra faz e onde ela
+**Estado:** a **regra do dono de 2026-12-22** (logo abaixo) vale sobre todo o resto. As decisões de 2026-12-14 (seção 7.0) seguem
+valendo onde não a contradizem; a 7.0 item 4 foi retirada. Nada aqui muda o sistema; descreve o que a regra faz e onde ela
 diverge do que foi decidido. Derivado da spec 263 (`docs/specs/sdd/263-unidades-departamentos-funis/02-design.md` §4) e
 conferido **linha a linha contra o `supabase/baseline.sql`** (o que o banco faz de verdade) em 2026-12-14.
 
@@ -16,7 +17,35 @@ conferido **linha a linha contra o `supabase/baseline.sql`** (o que o banco faz 
 
 ---
 
-## 1. O modelo, em português
+## 0. A regra do dono (2026-12-22) — vale sobre todo o resto
+
+```
+Escritório (a instalação; o admin a vê em Gestão)
+ ├─ Unidade de negócio: Cone Sul (marcas e patentes)       ← no sistema, uma ORGANIZAÇÃO
+ │   ├─ Departamento: Paralegal ── Funis do Paralegal ── Números que caem nesses funis
+ │   ├─ Departamento: Financeiro ── …
+ │   └─ Departamento: Comercial ── …
+ └─ Unidade de negócio: Montañés Albuquerque Advogados     ← outra ORGANIZAÇÃO
+     ├─ Departamento: Jurídico ── …
+     └─ Departamento: Financeiro ── …
+```
+
+1. **Unidade de negócio = organização.** Dados totalmente separados. Quem trabalha nas duas recebe convite nas duas e troca pelo
+   seletor no topo; quem está numa só entra direto nela. O admin da plataforma vê as duas em Gestão.
+2. **Departamento** pertence à unidade de negócio. **Funil** pertence a um departamento. **Número de WhatsApp** pertence a um
+   departamento e cai num funil desse mesmo departamento (a tela de Conexões e o banco recusam funil de outro departamento).
+3. **Atendente e leitor só acessam o que é dos departamentos de que são membros:** as conversas (desde a T3.4) e os funis e os
+   negócios deles (desde a migration 0286). Funil sem departamento continua visível a todos.
+4. **Gerente e admin** veem a unidade de negócio inteira.
+5. O interruptor que liga tudo isso é o **isolamento por departamento** (Configurações › Distribuição de atendimento). Desligado,
+   todos veem a unidade de negócio inteira, como antes.
+
+**O piloto não usa o "acesso por unidade"** (seções 1 a 6 abaixo). Aquela camada, a "Unidade" DENTRO de uma organização, serve a
+quem precisa de divisões internas com gerentes separados. Para a estrutura acima ela é redundante: a separação entre Cone Sul e
+Montañés já é a das organizações. Passo a passo: [`docs/runbooks/ativacao-do-piloto.md`](../runbooks/ativacao-do-piloto.md).
+Prova da regra 3: `tests/invariants/funil-segue-o-departamento.test.ts`.
+
+## 1. O modelo, em português (acesso por unidade — fora do piloto)
 
 ```
 Organização (Cone Sul)
@@ -86,7 +115,7 @@ Cada célula diz **vê / edita** e, quando precisa, **qual cadastro libera**. "O
 
 | Id | Objeto | admin | gerente | atendente | leitor | Código × spec | Prova |
 |---|---|---|---|---|---|---|---|
-| C1 | **Conversa e mensagens** — ver | todas | as dos departamentos das unidades dela (desde a 0285, D-4: as sem departamento e as de departamento sem unidade são só do admin) | só as dos departamentos de que é **membro**, e dentro delas o que o modo deixa ver (as dela / sem responsável). Conversa **sem departamento** segue só o modo (⚠️ D-4) | as dos departamentos de que é membro (sem modo); sem departamento: todas | D-4 → **feito em parte (0285)**: ligado, conversa sem departamento com unidade é só do admin, e o assistente exige número com departamento e funil. Pendente (não vaza): acesso ao funil de entrada dar a conversa sem ser membro (7.0 item 4) | M-15 · `visibilidade-por-unidade` |
+| C1 | **Conversa e mensagens** — ver | todas | as dos departamentos das unidades dela (desde a 0285, D-4: as sem departamento e as de departamento sem unidade são só do admin) | só as dos departamentos de que é **membro**, e dentro delas o que o modo deixa ver (as dela / sem responsável). Conversa **sem departamento** segue só o modo (⚠️ D-4) | as dos departamentos de que é membro (sem modo); sem departamento: todas | D-4 → **feito em parte (0285)**: ligado, conversa sem departamento com unidade é só do admin, e o assistente exige número com departamento e funil. A 7.0 item 4 foi retirada em 2026-12-22: ser membro do departamento é o que dá a conversa (seção 0) | M-15 · `visibilidade-por-unidade` |
 | C2 | **Notas internas da conversa** | herdam da conversa | herdam | herdam | herdam | ✅ | M-16 · `notas-internas-visibilidade-e-realtime` |
 | C3 | **Tarefa** (`crm_tasks`) | todas | as do negócio ou contato que ela alcança; as **sem negócio nem contato** de quem criou ou recebeu na **unidade dela** (gerente de outra unidade não vê) | as do negócio ou contato que vê, mais as que **criou** ou **recebeu** | as do negócio ou contato que vê | ✅ (P1b, 0274) | M-17 · `tarefa-pedido-captura-contato-por-papel` |
 | C4 | **Compromisso da agenda** | todos | todos | os da conversa que ela vê; sem conversa: ❓ | idem | ❓ | M-18 |
@@ -193,9 +222,11 @@ pendências, e o sistema volta ao comportamento antigo imediatamente. Os cadastr
 3. **Sair já correto, sem esconder nada (D-1, D-2, D-3, D-6, D-7, D-11).** Nenhum recurso é desligado para não-admin para
    "passar": cada divergência é corrigida para respeitar a hierarquia (inclui o relatório de atividades, D-2).
 
-4. **A regra de conversa SUBSTITUI a de membro do departamento.** Acesso ao funil de entrada do número dá a conversa, sem
+4. ~~**A regra de conversa SUBSTITUI a de membro do departamento.**~~ **Retirada pelo dono em 2026-12-22:** quem dá o acesso é
+   ser membro do departamento (seção 0). O texto original fica abaixo só como registro.
+   ~~Acesso ao funil de entrada do número dá a conversa, sem
    exigir ser membro do departamento. O departamento segue como organização (equipe, rodízio), não como chave de acesso. A
-   conversa fica no funil de entrada do número, mesmo que o negócio passe depois para outro funil.
+   conversa fica no funil de entrada do número, mesmo que o negócio passe depois para outro funil.~~
 5. **Token de API/MCP: só admin cria, e o token lê os dados da organização inteira** (D-5, decidido no P1c em 2026-12-15). Não há token de
    atendente nem de gerente no piloto. O caminho completo fica para depois do piloto (seção "Token de API: caminho completo").
 6. **Mantidos como estão:** contato órfão visível a gerente e admin e a quem o cadastrou (D-8); leitor vê todos os negócios dos
