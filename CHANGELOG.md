@@ -8,6 +8,15 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.5.0] — 2026-12-22
+
+### Alterado
+
+- **Com o isolamento por departamento ligado, cada atendente vê só os funis do seu departamento** Com o **isolamento por departamento** ligado (Configurações › Distribuição de atendimento), atendentes e leitores passam a ver
+  só os funis, e os negócios deles, dos departamentos de que são membros. Gerentes e administradores continuam vendo todos.
+  Funil sem departamento continua visível a todos. Antes, o isolamento só separava as conversas. Quem não liga o isolamento não
+  percebe mudança. Para cada funil aparecer à equipe certa, ligue-o ao departamento em Configurações › Etapas do funil.
+
 ## [3.4.0] — 2026-12-21
 
 ### Adicionado
@@ -4378,7 +4387,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.4.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/itConesul/CRMPI/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/itConesul/CRMPI/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/itConesul/CRMPI/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/itConesul/CRMPI/compare/v3.1.0...v3.2.0
