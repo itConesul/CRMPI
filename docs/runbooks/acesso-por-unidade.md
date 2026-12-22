@@ -9,7 +9,9 @@ Spec 263. **Desligado de fábrica**: nenhuma instalação muda de comportamento 
 3. Ligue o **isolamento por departamento** (Configurações › Atendimento). O acesso por unidade não liga sem ele.
 4. Em Configurações › Atendimento › **Acesso por unidade**, leia a pré-visualização. O botão "Liberar todos os funis atuais aos
    atendentes atuais" dá a todos o acesso a tudo (útil para ligar sem esconder nada no primeiro dia) e nunca remove acesso.
-5. "Ligar acesso por unidade" e confirme. Desligar é um clique e devolve o comportamento anterior.
+5. Se a seção mostrar "Antes de ligar, complete a estrutura", ajuste o que ela lista: número sem departamento ou funil de
+   entrada (Conexões) e departamento sem unidade (Unidades).
+6. "Ligar acesso por unidade" e confirme. Desligar é um clique e devolve o comportamento anterior.
 
 ## Conferir no banco (sem confiar nesta página)
 ```bash
@@ -18,6 +20,10 @@ psql "$SUPABASE_DB_URL" -c "select public.fn_unit_access_preview('<org_id>');"
 ```
 
 ## O que NÃO está coberto ainda
-Ver `docs/specs/sdd/263-unidades-departamentos-funis/06-inventario-4a.md`: o token de API/MCP não conhece funil (Q-9), relatórios
-com client administrativo, avisos na Central quando alguém perde o acesso a um funil com cards (CA-11), e a medição de desempenho
-com 200 mil contatos (4.7). **Ligue com isso em mente**: as telas e a API de sessão respeitam a regra; integrações por token, não.
+- Token de API/MCP: só o administrador cria, e o token lê a organização inteira (decisão do P1c), sem a regra de funil.
+- A medição de desempenho com 200 mil contatos (4.7 da spec 263).
+
+As pendências de segurança que travavam ligar estão fechadas desde a v3.4.0; para conferir na versão instalada:
+`grep -n "id:" lib/visibilidade/pendencias-ativacao.ts` (nenhum resultado = nenhuma pendência). Ligar exige ainda a estrutura
+completa (todo número com departamento e funil de entrada, todo departamento com unidade). O piloto Cone Sul **não** usa esta camada: usa só o isolamento por departamento
+([`ativacao-do-piloto.md`](ativacao-do-piloto.md)).
