@@ -5,6 +5,7 @@ import {
   interfaceSettingsSchema,
   interfaceTemDestino,
 } from "@/lib/navigation/interface";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -20,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { apiClient } from "@/lib/api/client";
 import { ROLES, type Role } from "@/lib/schemas/team";
 import { descreverMotivoDaFalha } from "./motivo-da-falha";
 
@@ -33,6 +35,11 @@ export function InviteForm() {
   const [emailsRaw, setEmailsRaw] = useState("");
   const [settings, setSettings] = useState(INTERFACE_COMPLETA);
   const [role, setRole] = useState<Role>("agent");
+  const [departamentos, setDepartamentos] = useState<string[]>([]);
+  const setores = useQuery({
+    queryKey: ["convite", "departamentos"],
+    queryFn: async () => (await apiClient.get<{ data: Array<{ id: string; name: string }> }>("/api/v1/departments")).data,
+  });
   const [result, setResult] = useState<ResultState | null>(null);
   const invite = useInviteMembers();
 
@@ -53,7 +60,12 @@ export function InviteForm() {
     }
     try {
       const res = await invite.mutateAsync({
-        invitations: unique.map((email) => ({ email, role, interface_settings: settings })),
+        invitations: unique.map((email) => ({
+          email,
+          role,
+          interface_settings: settings,
+          ...(departamentos.length > 0 ? { department_ids: departamentos } : {}),
+        })),
       });
       setResult(res.data);
       const ok = res.data.sent.length;
@@ -95,6 +107,38 @@ export function InviteForm() {
             </SelectContent>
           </Select>
         </div>
+        <fieldset className="space-y-2" data-testid="convite-departamentos">
+          <legend className="text-sm font-medium">{t("Departamentos")}</legend>
+          <p className="text-xs text-muted-foreground">
+            {t("Atendentes e leitores só veem as conversas e os funis dos departamentos marcados. Gerentes e administradores veem tudo.")}
+          </p>
+          {setores.isLoading ? (
+            <p className="text-xs text-muted-foreground">{t("Carregando…")}</p>
+          ) : (setores.data ?? []).length === 0 ? (
+            <p className="text-xs text-muted-foreground">{t("Nenhum departamento cadastrado nesta unidade de negócio.")}</p>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              {(setores.data ?? []).map((d) => (
+                <label key={d.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={departamentos.includes(d.id)}
+                    onChange={(e) =>
+                      setDepartamentos((atual) => (e.target.checked ? [...atual, d.id] : atual.filter((x) => x !== d.id)))
+                    }
+                    disabled={invite.isPending}
+                  />
+                  {d.name}
+                </label>
+              ))}
+            </div>
+          )}
+          {(role === "agent" || role === "viewer") && departamentos.length === 0 && (setores.data ?? []).length > 0 ? (
+            <p className="text-xs text-amber-700" data-testid="convite-sem-departamento">
+              {t("Sem departamento, a pessoa não verá conversas nem funis de departamento nenhum.")}
+            </p>
+          ) : null}
+        </fieldset>
         <InterfaceEditor
           value={settings}
           onChange={setSettings}

@@ -26,6 +26,8 @@ export interface InvitePayload {
   exp: number; // epoch seconds
   iat?: number;
   invited_by?: string;
+  /** Departamentos em que a pessoa entra ao aceitar. Conferidos de novo no aceite (o departamento pode ter sido apagado). */
+  department_ids?: string[];
 }
 
 function b64url(buf: Buffer): string {
@@ -72,6 +74,7 @@ export function verifyInviteToken(token: string): InvitePayload | null {
       iat: z.number().int().positive().optional(),
       invited_by: z.string().uuid().optional(),
       interface_settings: interfaceSettingsSchema.optional(),
+      department_ids: z.array(z.string().uuid()).max(20).optional(),
     })
     .safeParse(payload);
   if (!checked.success) return null;
