@@ -21,6 +21,8 @@ export const inviteMemberSchema = z.object({
           email: z.string().email(),
           role: z.enum(ROLES),
           interface_settings: interfaceSettingsSchema.optional(),
+          /** Departamentos em que a pessoa entra ao aceitar (regra do piloto: o acesso vem do departamento). */
+          department_ids: z.array(z.string().uuid()).max(20).optional(),
         })
         .refine((v) => !v.interface_settings || interfaceTemDestino(v.interface_settings, v.role), {
           message: "Selecione ao menos uma área permitida ao papel.",

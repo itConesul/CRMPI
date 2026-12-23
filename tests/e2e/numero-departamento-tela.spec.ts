@@ -81,6 +81,7 @@ test.describe("departamento do número", () => {
     for (const id of contatos) await service.from("contacts").delete().eq("id", id);
     await service.from("channel_sessions").delete().eq("id", canalId);
     if (funilId) await service.from("crm_pipelines").delete().eq("id", funilId);
+    await service.from("crm_pipelines").delete().eq("organization_id", orgId).eq("slug", `entrada-e2e-outro-${SUFIXO}`);
     for (const id of Object.values(setores)) await service.from("departments").delete().eq("id", id);
   });
 
@@ -121,7 +122,8 @@ test.describe("departamento do número", () => {
     expect(eF).toBeNull();
     funilId = (f as { id: string }).id;
     await page.reload();
-    const entrada = page.getByTestId("funil-de-entrada-do-canal").locator("select");
+    // Escopo no cartão: desde 2026-12-22 todo número mostra o seletor de funil (não só os que têm departamento).
+    const entrada = cartao.getByTestId("funil-de-entrada-do-canal").locator("select");
     await expect(entrada.locator("option", { hasText: FUNIL })).toHaveCount(1, { timeout: 30_000 });
     await Promise.all([
       page.waitForResponse((r) => /\/api\/v1\/channel-sessions\/[^/]+$/.test(r.url()) && r.request().method() === "PATCH" && r.ok()),
@@ -135,6 +137,22 @@ test.describe("departamento do número", () => {
     const arquivar = await page.request.delete(`/api/v1/pipelines/${funilId}`);
     expect(arquivar.status()).toBe(409);
     expect((await arquivar.json()).error.code).toBe("pipeline_is_entry_of_channel");
+
+    // Regra do piloto (2026-12-22): escolher um funil de OUTRO departamento leva o número para o departamento do funil.
+    const FUNIL_OUTRO = `${FUNIL} (outro departamento)`;
+    const { error: eF2 } = await service
+      .from("crm_pipelines")
+      .insert({ organization_id: orgId, name: FUNIL_OUTRO, slug: `entrada-e2e-outro-${SUFIXO}`, department_id: setores[SETOR_1], position: 99997 });
+    expect(eF2).toBeNull();
+    await page.reload();
+    await expect(entrada.locator("option", { hasText: FUNIL_OUTRO })).toHaveCount(1, { timeout: 30_000 });
+    await Promise.all([
+      page.waitForResponse((r) => /\/api\/v1\/channel-sessions\/[^/]+$/.test(r.url()) && r.request().method() === "PATCH" && r.ok()),
+      entrada.selectOption({ label: FUNIL_OUTRO }),
+    ]);
+    expect(await setorDoCanal()).toBe(setores[SETOR_1]);
+    await expect(seletor).toHaveValue(setores[SETOR_1]!, { timeout: 15_000 });
+    await page.screenshot({ path: path.join(EVIDENCIA, "02b-funil-leva-o-departamento.png"), fullPage: true });
 
     // tirar o departamento do número com entrada configurada é recusado (a entrada deixaria de ser do departamento)...
     // ...então primeiro volta ao padrão, e só depois "Sem departamento"
