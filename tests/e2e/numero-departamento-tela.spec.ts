@@ -122,7 +122,8 @@ test.describe("departamento do número", () => {
     expect(eF).toBeNull();
     funilId = (f as { id: string }).id;
     await page.reload();
-    const entrada = page.getByTestId("funil-de-entrada-do-canal").locator("select");
+    // Escopo no cartão: desde 2026-12-22 todo número mostra o seletor de funil (não só os que têm departamento).
+    const entrada = cartao.getByTestId("funil-de-entrada-do-canal").locator("select");
     await expect(entrada.locator("option", { hasText: FUNIL })).toHaveCount(1, { timeout: 30_000 });
     await Promise.all([
       page.waitForResponse((r) => /\/api\/v1\/channel-sessions\/[^/]+$/.test(r.url()) && r.request().method() === "PATCH" && r.ok()),
