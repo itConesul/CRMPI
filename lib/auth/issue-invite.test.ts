@@ -32,3 +32,11 @@ it("replay usa identidade/prazo estáveis e não reenvia", async () => {
   expect(h.send).not.toHaveBeenCalled();
   expect(h.audit).not.toHaveBeenCalled();
 });
+it("leva os departamentos do convite no token assinado, sem repetição", async () => {
+  h.send.mockResolvedValue({ ok: false, error: "not_configured" });
+  const d = "a2180000-0000-4000-8000-0000000000d1";
+  const result = await issueInvite({ ...input, role: "agent", departmentIds: [d, d] });
+  expect(verifyInviteToken(result.accept_url.split("/").at(-1)!)?.department_ids).toEqual([d]);
+  const sem = await issueInvite({ ...input, role: "agent" });
+  expect(verifyInviteToken(sem.accept_url.split("/").at(-1)!)?.department_ids).toBeUndefined();
+});

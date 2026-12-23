@@ -24,6 +24,7 @@ export async function vincularConvidado(
     p_invited_at: new Date((payload.iat ?? payload.exp - 86400) * 1000).toISOString(),
   });
   if (error) return { ok: false, error: error.code === "42501" ? "invalid_or_expired" : "internal_error" };
+  const departamentos = await entrarNosDepartamentos(userId, payload);
   if (result.changed) {
     await audit({
       action: "member.accepted",
@@ -31,10 +32,40 @@ export async function vincularConvidado(
       organizationId: payload.organization_id,
       resourceType: "membership",
       resourceId: result.id,
-      metadata: { invite_id: payload.invite_id, role: payload.role, ...metadata },
+      metadata: {
+        invite_id: payload.invite_id,
+        role: payload.role,
+        ...(departamentos.length > 0 ? { department_ids: departamentos } : {}),
+        ...metadata,
+      },
     });
   }
   return { ok: true };
+}
+
+/**
+ * Põe quem aceitou nos departamentos do convite. Só os que AINDA existem na organização do token (pode ter sido apagado
+ * entre o convite e o aceite). Falha aqui não desfaz o vínculo: a pessoa entra, e o admin a põe no departamento depois.
+ */
+async function entrarNosDepartamentos(userId: string, payload: InvitePayload): Promise<string[]> {
+  const pedidos = payload.department_ids ?? [];
+  if (pedidos.length === 0) return [];
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("departments")
+    .select("id")
+    .eq("organization_id", payload.organization_id)
+    .in("id", pedidos);
+  if (error) return [];
+  const ids = (data ?? []).map((d) => (d as { id: string }).id);
+  if (ids.length === 0) return [];
+  const { error: eIns } = await admin
+    .from("department_members")
+    .upsert(
+      ids.map((department_id) => ({ organization_id: payload.organization_id, department_id, user_id: userId })),
+      { onConflict: "department_id,user_id", ignoreDuplicates: true },
+    );
+  return eIns ? [] : ids;
 }
 
 export async function fixarOrganizacaoAtiva(organizationId: string): Promise<void> {

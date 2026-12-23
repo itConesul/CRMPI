@@ -15,6 +15,8 @@ import { marcaDaSaida } from "@/lib/branding/saida";
 /** Link sempre existe, inclusive quando a instalação não configurou e-mail. */
 export async function issueInvite(input: {
   interfaceSettings?: InterfaceSettings;
+  /** Já conferidos pelo chamador como departamentos da organização. */
+  departmentIds?: string[];
   email: string;
   role: "viewer" | "agent" | "manager" | "admin";
   organizationId: string;
@@ -44,6 +46,7 @@ export async function issueInvite(input: {
     iat,
     invited_by: input.inviterId,
     interface_settings: interfaceSettings,
+    ...(input.departmentIds && input.departmentIds.length > 0 ? { department_ids: [...new Set(input.departmentIds)] } : {}),
   });
   const acceptUrl = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/team/accept-invite/${token}`;
   let dispatched = false;

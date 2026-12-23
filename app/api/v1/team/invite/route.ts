@@ -58,6 +58,26 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
+  // Departamentos do convite: só os desta organização (nunca confiar no corpo). Um id alheio recusa o lote inteiro.
+  const pedidos = [...new Set(input.invitations.flatMap((i) => i.department_ids ?? []))];
+  if (pedidos.length > 0) {
+    if (!isServiceRoleConfigured()) return fail("internal_error", "Não foi possível conferir os departamentos.", 500, { requestId });
+    const { data: deps, error: eDeps } = await createAdminClient()
+      .from("departments")
+      .select("id")
+      .eq("organization_id", activeOrg.orgId)
+      .in("id", pedidos);
+    if (eDeps) return fail("internal_error", "Não foi possível conferir os departamentos.", 500, { requestId });
+    const existentes = new Set((deps ?? []).map((d) => (d as { id: string }).id));
+    const alheios = pedidos.filter((id) => !existentes.has(id));
+    if (alheios.length > 0) {
+      return fail("validation_failed", "Há departamentos que não são desta unidade de negócio.", 422, {
+        details: { department_ids: alheios },
+        requestId,
+      });
+    }
+  }
+
   const sent: SentItem[] = [];
   const failed: FailedItem[] = [];
 
@@ -95,6 +115,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         email,
         role: inv.role,
         interfaceSettings: inv.interface_settings,
+        departmentIds: inv.department_ids,
         organizationId: activeOrg.orgId,
         orgName: activeOrg.name,
         inviterId: authUser.id,
