@@ -8,6 +8,14 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.6.0] — 2026-12-23
+
+### Adicionado
+
+- **Convite já com departamento, e o número escolhe o funil (o departamento vem junto)** Na tela de convite (Equipe › Convidar membros), marque os departamentos da pessoa: ao aceitar, ela já entra neles. Atendentes e
+  leitores sem departamento recebem um aviso antes do envio. Em Conexões, o funil de entrada do número mostra todos os funis,
+  agrupados por departamento; escolher um funil põe o número no departamento dele, numa só gravação.
+
 ## [3.5.0] — 2026-12-22
 
 ### Alterado
@@ -4387,7 +4395,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.5.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/itConesul/CRMPI/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/itConesul/CRMPI/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/itConesul/CRMPI/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/itConesul/CRMPI/compare/v3.2.0...v3.3.0
