@@ -35,6 +35,12 @@ Escritório (a instalação; o admin a vê em Gestão)
    departamento e cai num funil desse mesmo departamento (a tela de Conexões e o banco recusam funil de outro departamento).
 3. **Atendente e leitor só acessam o que é dos departamentos de que são membros:** as conversas (desde a T3.4) e os funis e os
    negócios deles (desde a migration 0286). Funil sem departamento continua visível a todos.
+   **Tarefas e agenda** também (decisão de 2026-12-26, migration 0287): a tarefa de um negócio segue o negócio; a tarefa sem
+   negócio e o compromisso marcado à mão são de quem divide departamento com quem criou ou recebeu. Quem criou e quem recebeu
+   veem sempre, mesmo sendo de outro departamento. O compromisso que nasceu de uma conversa segue a conversa: o
+   responsável de outro departamento vê só o horário ocupado.
+   **Contatos são de todos** os departamentos da unidade de negócio (mesma decisão): um contato pode gerar negócios em vários
+   departamentos, e o cadastro é reaproveitado. Entre unidades de negócio não há compartilhamento.
 4. **Gerente e admin** veem a unidade de negócio inteira.
 5. O interruptor que liga tudo isso é o **isolamento por departamento** (Configurações › Distribuição de atendimento). Desligado,
    todos veem a unidade de negócio inteira, como antes.
@@ -42,7 +48,8 @@ Escritório (a instalação; o admin a vê em Gestão)
 **O piloto não usa o "acesso por unidade"** (seções 1 a 6 abaixo). Aquela camada, a "Unidade" DENTRO de uma organização, serve a
 quem precisa de divisões internas com gerentes separados. Para a estrutura acima ela é redundante: a separação entre Cone Sul e
 Montañés já é a das organizações. Passo a passo: [`docs/runbooks/ativacao-do-piloto.md`](../runbooks/ativacao-do-piloto.md).
-Prova da regra 3: `tests/invariants/funil-segue-o-departamento.test.ts`.
+Prova da regra 3: `tests/invariants/funil-segue-o-departamento.test.ts` e
+`tests/invariants/tarefa-e-agenda-seguem-o-departamento.test.ts`.
 
 ## 1. O modelo, em português (acesso por unidade — fora do piloto)
 
