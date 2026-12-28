@@ -1,4 +1,4 @@
-<!-- traduzido-de: docs/white-label.md@489cc9e2a62b -->
+<!-- traduzido-de: docs/white-label.md@70feef719383 -->
 
 [🇧🇷 Português](white-label.md) · [🇺🇸 English](white-label.en.md) · 🇪🇸 Español
 
@@ -84,6 +84,9 @@ Directo, para que no lo descubras delante del cliente. Cada línea trae la razó
 - **El informe de LGPD del titular no lleva tu marca — y es a propósito.** Ver la sección propia más abajo.
 - **La alarma de presupuesto de IA** todavía sale con nuestra marca. Es la única fuga conocida, y se queda: hoy esa alarma no tiene ninguna programación conectada, así que arreglar su marca no cambiaría nada que alguien vea. Sale cuando la alarma tenga un cron de verdad.
 - **Dos nombres técnicos no cambian**: la cabecera `X-Deskcomm-Signature` de los webhooks de salida y la cookie de sesión. El primero es un contrato con sistemas de terceros que ya verifican ese nombre; renombrarlo tumbaría la integración de un cliente **en silencio** — el receptor no da error, simplemente deja de reconocer.
+
+**En la pantalla de entrada**, el logo de una organización no aparece, salvo que el administrador de la plataforma la elija en
+`/admin/marca`, en la tarjeta **Pantalla de entrada**. Sirve a quien tiene unidades de negocio propias; si eres revendedor, déjalas sin marcar.
 
 ---
 

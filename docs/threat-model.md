@@ -203,6 +203,8 @@ Não avaliado por falta de execução/instância:
 - Se `next.config.ts` define CSP / security headers.
 - Storage: se o bucket `whatsapp-media` está privado de fato e se a expiração das signed
   URLs é adequada.
+- Tela de entrada: **nome e logo de uma organização só aparecem sem sessão se o administrador da plataforma a escolher** em
+  `/admin/marca` (migration 0288, `lib/branding/fachada.ts`). De fábrica, nenhuma. Nada além desses dois campos sai dali.
 - Storage, e este é MEDIDO e DECLARADO em vez de "não avaliado": `brand-logos` (migration
   0158) é o **único bucket público** do repositório — os outros quatro nascem
   `public = false`. A exceção existe porque o logo é renderizado num `<img>` da tela de

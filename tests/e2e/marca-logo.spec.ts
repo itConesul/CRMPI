@@ -581,6 +581,41 @@ test.describe("o logo subido pela tela chega à tela", () => {
     expect(noLogin!.src).not.toContain(`${PREFIXO_PUBLICO}${creds.org_id}/`);
   });
 
+  test("(3b) o dono escolhe a unidade: nome do sistema como título e os DOIS logos na tela de acesso; desmarcar desfaz", async ({
+    page,
+    browser,
+  }) => {
+    await loginComTotp(page, creds.users.dono!.email, creds.dono_totp!.secret);
+    const escolher = async (marcar: boolean) => {
+      await page.goto("/admin/marca");
+      const caixa = page.getByTestId("unidades-na-fachada").getByRole("checkbox").and(page.locator(`[value="${creds.org_id}"]`));
+      await caixa.setChecked(marcar);
+      await page.getByRole("button", { name: /^salvar$/i }).click();
+      await expect(page.getByText(/marca salva/i)).toBeVisible({ timeout: 15_000 });
+    };
+    const contexto = await browser.newContext();
+    try {
+      await escolher(true);
+      const fachada = await contexto.newPage();
+      await fachada.goto("/login");
+      const unidade = fachada.getByTestId("logo-da-unidade");
+      await expect(unidade).toHaveAttribute("src", new RegExp(`${creds.org_id}/`));
+      await expect.poll(() => unidade.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+      await expect(fachada.getByTestId("logo-da-fachada")).toBeVisible();
+      const marca = /^Entrar · (.+)$/.exec(await fachada.title())?.[1] ?? "";
+      await expect(fachada.getByRole("heading", { level: 1 })).toHaveText(marca);
+      await expect(fachada.getByRole("button", { name: /entrar/i })).toBeVisible();
+      await fachada.screenshot({ path: evidencia("5-login-com-unidade.png"), fullPage: true });
+    } finally {
+      await escolher(false);
+    }
+    const depois = await contexto.newPage();
+    await depois.goto("/login");
+    await expect(depois.getByRole("heading", { level: 1 })).toHaveText("Entrar");
+    await expect(depois.getByTestId("logo-da-unidade")).toHaveCount(0);
+    await contexto.close();
+  });
+
   test("(4) SVG renomeado para .png é recusado pelos BYTES, com a razão dita", async ({ page }) => {
     await loginComTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
 

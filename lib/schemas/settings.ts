@@ -237,6 +237,8 @@ export const platformBrandingSchema = z.object({
     .refine(ehHexValido, { message: "Use uma cor no formato #rrggbb" })
     .nullable(),
   show_powered_by: z.boolean(),
+  /** Unidades de negócio com logo na tela de entrada (0288). Ausente = "não mexa": a tela não conseguiu ler o valor atual. */
+  unidades_na_fachada: z.array(z.string().uuid()).max(6).optional(),
 });
 export type PlatformBrandingInput = z.infer<typeof platformBrandingSchema>;
 

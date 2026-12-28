@@ -83,6 +83,9 @@ Sendo direto, para você não descobrir na frente do cliente. Cada linha traz a 
 - **O alarme de orçamento de IA** ainda sai com a nossa marca. É o único vazamento conhecido, e ele fica: hoje esse alarme não tem agendamento nenhum ligado, então consertar a marca dele não mudaria nada que alguém veja. Sai quando o alarme ganhar cron de verdade.
 - **Dois nomes técnicos não mudam**: o cabeçalho `X-Deskcomm-Signature` dos webhooks de saída e o cookie de sessão. O primeiro é contrato com sistemas de terceiros que já conferem esse nome; renomear derrubaria integração de cliente **em silêncio** — o receptor não dá erro, apenas deixa de reconhecer.
 
+**Na tela de entrada**, o logo de uma organização não aparece, a menos que o administrador da plataforma a escolha em
+`/admin/marca`, no cartão **Tela de entrada**. Serve a quem tem unidades de negócio próprias; num revendedor, deixe sem marcar.
+
 ---
 
 ## Os e-mails
