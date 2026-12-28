@@ -385,12 +385,18 @@ describe("0274 · as regras com contexto são IGUAIS às de referência", () => 
         dif("tarefa", `select count(*) from public.crm_tasks t, lateral ${ctx("t")} where t.organization_id = '${E}'
           and private_acesso.fn_can_view_task(t.organization_id, t.lead_id, t.contact_id, t.assigned_to, t.created_by, x.m, '${uid}')
               is distinct from (
-                not public.fn_unit_access_on(t.organization_id)
+                (not public.fn_unit_access_on(t.organization_id) and (not ${isolamento}
+                   or public.fn_user_role_in_org(t.organization_id) = 'manager'
+                   -- 0287: sem negócio, vale dividir departamento com quem criou ou recebeu (contato é de todos e não abre a tarefa)
+                   or (t.lead_id is null and exists (
+                         select 1 from public.department_members a where a.user_id = '${uid}' and a.organization_id = t.organization_id
+                            and a.department_id in (select b.department_id from public.department_members b
+                                                     where b.organization_id = t.organization_id and b.user_id in (t.created_by, t.assigned_to))))))
                 or public.fn_user_role_in_org(t.organization_id) = 'admin'
                 or coalesce(t.assigned_to = '${uid}', false) or coalesce(t.created_by = '${uid}', false)
                 or case when t.lead_id is not null then coalesce((select public.fn_can_view_lead(l.organization_id, l.owner_user_id, l.pipeline_id)
                                                                     from public.crm_leads l where l.id = t.lead_id), false)
-                        when t.contact_id is not null then public.fn_can_view_contact(t.organization_id, t.contact_id)
+                        when t.contact_id is not null and public.fn_unit_access_on(t.organization_id) then public.fn_can_view_contact(t.organization_id, t.contact_id)
                         else false end)`);
       }
     });

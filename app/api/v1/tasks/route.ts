@@ -145,6 +145,10 @@ export async function POST(req: NextRequest): Promise<Response> {
         requestId,
       });
     }
+    // 42501 = a RLS recusou: negócio de outro departamento, ou a tarefa sairia do alcance de quem salva (0287).
+    if (error.code === "42501") {
+      return fail("forbidden", t("Esta tarefa ficaria em um departamento que você não acessa. Confira o negócio e o responsável."), 403, { requestId });
+    }
     return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
   }
 

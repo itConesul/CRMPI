@@ -8,7 +8,7 @@ que conferir depois. A regra completa está na seção 0 de [`docs/piloto/hierar
 ```
 Escritório (você, em Gestão)
  ├─ Cone Sul (marcas e patentes)      → Paralegal, Financeiro, Comercial
- └─ Montañés Albuquerque Advogados     → Jurídico, Financeiro
+ └─ Montañés Albuquerque Advogados     → Jurídico
         Departamento → seus funis → os números de WhatsApp que caem nesses funis
 ```
 
@@ -19,8 +19,8 @@ Escritório (você, em Gestão)
 
 ## 0. Antes de começar
 
-- A instalação precisa estar na versão que traz a regra do funil por departamento (a primeira release depois da v3.4.0). Para
-  atualizar, rode o `update.sh` do kit. Depois de qualquer deploy, confirme que o domínio responde **307** e não 404
+- A instalação precisa estar na **v3.6.0 ou mais nova** (funil por departamento e convite com departamento). Para atualizar,
+  rode o `update.sh` do kit. Depois de qualquer deploy, confirme que o domínio responde **307** e não 404
   ([`deploy.md`](deploy.md)).
 - Tenha à mão a lista de quem trabalha em cada unidade de negócio, o papel (gerente, atendente, leitor) e o departamento.
 
@@ -29,22 +29,26 @@ Escritório (você, em Gestão)
 Entre na unidade de negócio (Gestão › Unidades de negócio › **Entrar**, ou pelo seletor no topo) e faça, nesta ordem:
 
 1. **Departamentos** (Configurações › Distribuição de atendimento › Departamentos): Cone Sul com Paralegal, Financeiro e
-   Comercial; Montañés com Jurídico e Financeiro. O campo "Unidade" de cada departamento pode ficar em "Sem unidade".
+   Comercial; Montañés com Jurídico. O campo "Unidade" de cada departamento pode ficar em "Sem unidade".
 2. **Funis** (Configurações › Etapas do funil): crie os funis de cada departamento e ligue **cada** funil ao seu departamento.
    Funil sem departamento fica visível a todos da unidade de negócio.
-3. **Números de WhatsApp** (Conexões): em cada número, o **departamento** e o **funil de entrada**. O sistema só aceita um funil
-   do próprio departamento do número.
+3. **Números de WhatsApp** (Conexões): em cada número, escolha o **funil de entrada**. O departamento do número passa a ser o do
+   funil, sozinho. Funil sem departamento não aparece na lista: volte ao passo 2.
 
-## 2. Pessoas
-
-1. **Convide** cada pessoa na unidade de negócio em que ela trabalha (Equipe › Convidar membros), com o papel certo. Quem
-   trabalha nas duas recebe convite nas duas; é isso que faz aparecer o seletor no topo.
-2. **Ponha cada atendente e leitor no seu departamento** (Configurações › Distribuição de atendimento › Departamentos, botão
-   **Pessoas** de cada departamento). É isso que dá a ele as conversas, os funis e os negócios do departamento.
-
-## 3. Ligar
+## 2. Ligar
 
 Em Configurações › Distribuição de atendimento, ligue o **Isolamento por departamento**. Repita na outra unidade de negócio.
+Ligue **antes** de convidar: assim ninguém entra vendo mais do que deveria.
+
+## 3. Pessoas
+
+1. **Convide** cada pessoa na unidade de negócio em que ela trabalha (Equipe › Convidar membros), com o papel e os
+   **departamentos** marcados. Ao aceitar, ela já entra neles. Um envio usa o mesmo papel e os mesmos departamentos para todos os
+   e-mails da lista: faça um envio por grupo. Quem trabalha nas duas unidades de negócio recebe convite nas duas.
+2. **Quem já é membro** não recebe convite de novo. Para pôr ou tirar alguém de um departamento: Configurações › Distribuição de
+   atendimento › Departamentos, botão **Pessoas**.
+
+Comece por um atendente de teste e faça a conferência da seção 4 com ele antes de convidar os demais.
 
 ## 4. Conferir pela tela, com as contas de verdade
 
@@ -82,4 +86,4 @@ psql "$SUPABASE_DB_URL" -c "select o.display_name, u.user_id, u.role from user_o
 
 - **Desligar o isolamento é imediato** e devolve a todos a unidade de negócio inteira. Os cadastros ficam guardados.
 - **Alguém parou de ver o que devia:** confira se a pessoa é membro do departamento e se o funil está ligado ao departamento certo.
-- **Número novo conectado:** dê a ele departamento e funil de entrada logo; sem departamento, a conversa dele fica visível a todos.
+- **Número novo conectado:** escolha o funil de entrada dele logo; sem departamento, a conversa dele fica visível a todos.

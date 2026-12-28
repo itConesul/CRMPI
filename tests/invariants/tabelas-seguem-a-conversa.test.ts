@@ -108,7 +108,9 @@ const CASOS: Array<[string, string, string, boolean, boolean, boolean]> = [
   ["follow-up criado à mão (sem conversa): como hoje", "followup_enrollments", por(2), true, true, true],
   ["execução do agente na conversa A", "ai_agent_runs", por(3), true, false, true],
   ["execução sem conversa: só manager+", "ai_agent_runs", por(4), false, false, true],
-  ["compromisso criado à mão: como hoje", "calendar_appointments", por(5), true, true, true],
+  // Era "como hoje" (Q-2). Decisão do dono de 2026-12-26 (0287): segue o departamento de quem criou ou recebeu; este não é de
+  // ninguém dos dois setores. O caso positivo vive em tarefa-e-agenda-seguem-o-departamento.test.ts.
+  ["compromisso criado à mão, sem ninguém do setor: só manager+", "calendar_appointments", por(5), false, false, true],
   ["aviso de conversa do setor A", "agent_inbox_items", por(10), true, false, true],
   ["handoff por contato, sem conversa: só manager+", "agent_inbox_items", por(11), false, false, true],
   ["aviso da organização: como hoje", "agent_inbox_items", por(12), true, true, true],

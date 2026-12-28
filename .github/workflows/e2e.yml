@@ -595,6 +595,7 @@ jobs:
         push-so-para-quem-pode-ver.spec.ts
         expediente-e-setor.spec.ts
         funil-segue-o-departamento.spec.ts
+        tarefa-e-agenda-seguem-o-departamento.spec.ts
         convite-com-departamento.spec.ts
         painel-de-supervisao.spec.ts
 
