@@ -1,4 +1,4 @@
-<!-- traduzido-de: docs/white-label.md@489cc9e2a62b -->
+<!-- traduzido-de: docs/white-label.md@70feef719383 -->
 
 [🇧🇷 Português](white-label.md) · 🇺🇸 English · [🇪🇸 Español](white-label.es.md)
 
@@ -84,6 +84,9 @@ Straight to the point, so that you do not find out in front of the client. Each 
 - **The LGPD data-subject report does not carry your brand — and that is on purpose.** See its own section below.
 - **The AI budget alarm** still goes out with our brand. It is the only known leak, and it stays: today that alarm has no schedule wired to it at all, so fixing its brand would change nothing anyone sees. It goes out when the alarm gets a real cron.
 - **Two technical names do not change**: the `X-Deskcomm-Signature` header of outbound webhooks and the session cookie. The first is a contract with third-party systems that already check that name; renaming it would break a client's integration **silently** — the receiver raises no error, it merely stops recognizing.
+
+**On the sign-in screen**, an organization's logo does not appear unless the platform administrator picks it in
+`/admin/marca`, in the **Tela de entrada** card. It is meant for people whose business units are their own; as a reseller, leave them unticked.
 
 ---
 

@@ -93,6 +93,9 @@ export async function updateBranding(
     // pergunta com resposta — duas grafias da mesma cor mentiriam.
     accent_hex: parsed.data.accent_hex === null ? null : normalizarHex(parsed.data.accent_hex),
     show_powered_by: parsed.data.show_powered_by,
+    ...(parsed.data.unidades_na_fachada === undefined
+      ? {}
+      : { unidades_na_fachada: [...new Set(parsed.data.unidades_na_fachada)] }),
     // A linha passa a ser HUMANA. É o que impede a semeadura do `.env` de
     // reescrever a escolha no render seguinte — inclusive quando a escolha foi
     // apagar tudo para voltar ao padrão do produto. Ver `precisaSemear`.

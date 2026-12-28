@@ -48,6 +48,10 @@ interface Props {
   readonly logoEmVigor: string | null;
   /** O que apareceria SEM o arquivo subido — a URL colada no `.env`, se houver. */
   readonly logoDoAmbiente: string | null;
+  /** As unidades de negócio ativas, para escolher quais a tela de entrada mostra. */
+  readonly unidades: readonly { readonly id: string; readonly nome: string; readonly temLogo: boolean }[];
+  /** As já escolhidas. `null` = o servidor não conseguiu ler, e salvar não pode apagá-las. */
+  readonly unidadesNaFachada: readonly string[] | null;
   readonly origens: { readonly nome: string; readonly logoUrl: string; readonly cor: string };
   readonly definidoNestaTela: boolean;
   readonly fallbackEm: string | null;
@@ -69,6 +73,8 @@ export function FormularioDaMarca({
   nomeEmVigor,
   logoEmVigor,
   logoDoAmbiente,
+  unidades,
+  unidadesNaFachada,
   origens,
   definidoNestaTela,
   fallbackEm,
@@ -78,6 +84,7 @@ export function FormularioDaMarca({
   const router = useRouter();
   const [nome, setNome] = useState(gravada.app_name ?? "");
   const [hex, setHex] = useState(gravada.accent_hex ?? "");
+  const [naFachada, setNaFachada] = useState<readonly string[]>(unidadesNaFachada ?? []);
   const [erroTecnico, setErroTecnico] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -183,6 +190,10 @@ export function FormularioDaMarca({
       // medido, zero ocorrências fora do schema e da tabela. Um interruptor que
       // não muda nada em tela nenhuma é pior que a ausência dele.
       show_powered_by: gravada.show_powered_by,
+      // Só as que a tela mostra: uma unidade desativada depois da escolha não fica presa na lista.
+      ...(unidadesNaFachada === null
+        ? {}
+        : { unidades_na_fachada: naFachada.filter((id) => unidades.some((u) => u.id === id)) }),
     };
 
     const lido = platformBrandingSchema.safeParse(candidato);
@@ -254,7 +265,7 @@ export function FormularioDaMarca({
         */}
         <p className="text-xs text-text-muted">
           {t(
-            "Deixe em branco para voltar ao nome padrão. Este nome já aparece no título da aba do navegador, nos menus laterais, nos e-mails que o sistema envia (para as empresas que não definiram um nome próprio), no aplicativo de verificação em duas etapas e no arquivo de códigos de recuperação que o usuário baixa. Ainda NÃO chega às telas de entrada e cadastro nem às da configuração inicial: essas continuam com o nome gravado no arquivo de instalação do servidor até a próxima atualização da stack.",
+            "Deixe em branco para voltar ao nome padrão. Este nome já aparece no título da aba do navegador, nos menus laterais, nos e-mails que o sistema envia (para as empresas que não definiram um nome próprio), no aplicativo de verificação em duas etapas e no arquivo de códigos de recuperação que o usuário baixa. Na tela de entrada ele aparece quando há unidades de negócio escolhidas abaixo. Sem elas, a tela de entrada, a de cadastro e as da configuração inicial continuam com o nome gravado no arquivo de instalação do servidor até a próxima atualização da stack.",
           )}
         </p>
       </Card>
@@ -344,6 +355,45 @@ export function FormularioDaMarca({
           origemDoHerdado="do arquivo de instalação do servidor"
           nomeEmVigor={nomeEmVigor}
         />
+      </Card>
+
+      <Card className="space-y-3 p-6" data-testid="unidades-na-fachada">
+        <h2 className="text-sm font-medium">{t("Tela de entrada")}</h2>
+        <p className="text-xs text-text-muted">
+          {t(
+            "Escolha as unidades de negócio que aparecem na tela de entrada, ao lado do logo do sistema. Quem ainda não entrou vai ver o nome e o logo delas. Sem nenhuma marcada, a tela mostra só a marca do sistema.",
+          )}
+        </p>
+        <p className="text-xs text-text-muted">
+          {t(
+            "Sem o logo da instalação, o cone da Cone Sul já aparece primeiro: não é preciso marcar a unidade dele.",
+          )}
+        </p>
+        {unidadesNaFachada === null ? (
+          <p className="text-sm text-text-muted">
+            {t("Não consegui ler esta escolha agora. Salvar o resto não a altera.")}
+          </p>
+        ) : (
+          unidades.map((u) => (
+            <label key={u.id} className="flex items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                value={u.id}
+                className="h-4 w-4 accent-accent"
+                checked={naFachada.includes(u.id)}
+                onChange={(e) =>
+                  setNaFachada((antes) =>
+                    e.target.checked ? [...antes, u.id] : antes.filter((id) => id !== u.id),
+                  )
+                }
+              />
+              <span>{u.nome}</span>
+              {!u.temLogo && (
+                <span className="text-xs text-text-muted">{t("sem logo enviado: aparece só o nome")}</span>
+              )}
+            </label>
+          ))
+        )}
       </Card>
 
       <EstadoDaMarca
