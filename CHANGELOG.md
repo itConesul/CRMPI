@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.7.0] — 2026-12-28
+
+### Alterado
+
+- **Com o isolamento por departamento ligado, tarefas e agenda também seguem o departamento** Com o **isolamento por departamento** ligado (Configurações › Distribuição de atendimento), atendentes e leitores deixam de ver
+  as tarefas e os compromissos de outros departamentos. A tarefa de um negócio segue o negócio; a tarefa sem negócio e o
+  compromisso marcado à mão ficam com o departamento de quem criou ou recebeu. Quem criou e quem recebeu veem sempre, mesmo sendo
+  de outro departamento. O compromisso que nasceu de uma conversa continua seguindo a conversa. Gerentes e administradores continuam vendo tudo, e os contatos continuam de todos os departamentos.
+  Quem não liga o isolamento não percebe mudança.
+
 ## [3.6.0] — 2026-12-23
 
 ### Adicionado
@@ -4395,7 +4405,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.6.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.7.0...HEAD
+[3.7.0]: https://github.com/itConesul/CRMPI/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/itConesul/CRMPI/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/itConesul/CRMPI/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/itConesul/CRMPI/compare/v3.3.0...v3.4.0
