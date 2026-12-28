@@ -2,6 +2,9 @@ import Link from "next/link";
 
 import { LoginForm } from "@/components/auth/LoginForm";
 import { branding } from "@/lib/branding";
+import { NOME_DO_CONE } from "@/lib/branding/cone-sul";
+import { unidadesDaFachada } from "@/lib/branding/fachada";
+import { marcaDaSaida } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -32,11 +35,22 @@ export default async function LoginPage({
   );
   const t = (texto: string) => traduzir(texto, idioma);
 
+  // Com unidades de negócio na fachada, o NOME do sistema vira o título e elas vêm embaixo; o nome é o da tela de Marca (banco),
+  // o mesmo da aba. Sem elas, a tela é a de sempre.
+  const unidades = await unidadesDaFachada();
+  const marca = unidades.length > 0 ? await marcaDaSaida(null) : null;
+  const titulo = marca ? marca.nome : t("Entrar");
+  const subtitulo = marca
+    ? [...(marca.logoUrl ? [] : [NOME_DO_CONE]), ...unidades.map((u) => u.nome)].join(" · ")
+    : branding().name;
+
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="font-serif text-3xl font-bold tracking-tight text-accent">{t("Entrar")}</h1>
-        <p className="text-[11px] font-black uppercase tracking-[0.25em] text-gold-ink">{branding().name}</p>
+        <h1 className="font-serif text-3xl font-bold tracking-tight text-accent">{titulo}</h1>
+        <p className={`text-[11px] font-black uppercase text-gold-ink ${marca ? "tracking-[0.12em]" : "tracking-[0.25em]"}`}>
+          {subtitulo}
+        </p>
       </div>
       {reset === "success" && (
         <div

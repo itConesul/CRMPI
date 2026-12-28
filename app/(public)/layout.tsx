@@ -1,3 +1,5 @@
+import { CONE_SUL_PNG_DATA_URI, NOME_DO_CONE } from "@/lib/branding/cone-sul";
+import { unidadesDaFachada } from "@/lib/branding/fachada";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
@@ -30,7 +32,7 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
  * deixaria a spec verde medindo nada.
  */
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const marca = await marcaDaSaida(null);
+  const [marca, unidades] = await Promise.all([marcaDaSaida(null), unidadesDaFachada()]);
   // A maioria destas telas roda ANTES do login (não há usuário nenhum), mas
   // duas — `/login/mfa` e, em parte, `/login/recovery` — rodam com uma sessão
   // parcial já criada (primeiro fator verificado, segundo pendente). Onde há
@@ -46,7 +48,37 @@ export default async function PublicLayout({ children }: { children: React.React
     <IdiomaProvider locale={locale}>
       <div className="flex min-h-screen items-center justify-center bg-background p-6">
         <div className="w-full max-w-md space-y-6 rounded-[2rem] border border-border bg-surface p-8 shadow-xl shadow-accent/10 sm:p-10">
-          {marca.logoUrl && (
+          {unidades.length > 0 && (
+            /*
+              O administrador da INSTALAÇÃO escolheu mostrar unidades de negócio aqui (`lib/branding/fachada.ts`): a marca do
+              produto (o logo da instalação ou, sem ele, o cone) e, ao lado, o logo de cada unidade. Unidade sem logo enviado
+              entra só no texto da página, sem deixar buraco aqui.
+            */
+            <div className="flex flex-wrap items-center justify-center gap-6">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                data-testid="logo-da-fachada"
+                src={marca.logoUrl ?? CONE_SUL_PNG_DATA_URI}
+                alt={marca.logoUrl ? marca.nome : NOME_DO_CONE}
+                className="h-16 w-auto max-w-[9rem] object-contain"
+              />
+              {unidades.map((u) =>
+                u.logoUrl ? (
+                  <div key={u.id} className="flex items-center gap-6">
+                    <span aria-hidden className="h-12 w-px bg-border" />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      data-testid="logo-da-unidade"
+                      src={u.logoUrl}
+                      alt={u.nome}
+                      className="h-16 w-auto max-w-[9rem] object-contain"
+                    />
+                  </div>
+                ) : null,
+              )}
+            </div>
+          )}
+          {unidades.length === 0 && marca.logoUrl && (
             <div className="flex justify-center">
               {/*
                 <img> em vez de next/image pelo mesmo motivo da barra lateral: a URL

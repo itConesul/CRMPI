@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
+import { idsNaFachada, unidadesParaEscolher } from "@/lib/branding/fachada";
 import { marcaDaInstalacao } from "@/lib/branding/instalacao";
 import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 import { camadaDaInstalacao, camadaDoAmbiente, resolverMarca } from "@/lib/branding/resolve";
@@ -59,7 +60,7 @@ export default async function Page() {
   if (!usuario?.is_platform_admin) notFound();
   const idioma = normalizarIdioma(usuario.locale);
 
-  const linha = await marcaDaInstalacao();
+  const [linha, naFachada, unidades] = await Promise.all([marcaDaInstalacao(), idsNaFachada(), unidadesParaEscolher()]);
   // A MESMA pilha do `app/layout.tsx` — banco acima, arquivo de instalação
   // embaixo. Montar outra aqui faria a tela relatar uma precedência que o
   // produto não usa, que é a pior mentira possível numa tela de diagnóstico.
@@ -102,6 +103,8 @@ export default async function Page() {
         }}
         nomeEmVigor={marca.name}
         logoEmVigor={marca.logoUrl}
+        unidades={unidades.map((u) => ({ id: u.id, nome: u.nome, temLogo: u.logoUrl !== null }))}
+        unidadesNaFachada={naFachada}
         logoDoAmbiente={semOArquivo.logoUrl}
         origens={marca.origens}
         // `seeded_from_env` ligado significa que a linha é cópia do arquivo de

@@ -29,6 +29,8 @@ import type { MarcaDeSaida } from "@/lib/branding/saida";
 
 const marcaDaSaida = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida }));
+const unidadesDaFachada = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/branding/fachada", () => ({ unidadesDaFachada }));
 // A casca passou a resolver o idioma da interface (ver `IdiomaProvider` no
 // próprio layout) e por isso chama `createClient()`, que lê cookies — algo que
 // só existe dentro de uma requisição real. Fora do login quase nunca há
@@ -47,7 +49,10 @@ const MARCA: MarcaDeSaida = {
   origens: { nome: "banco", cor: "banco" },
 };
 
-async function fachada(marca: MarcaDeSaida): Promise<string> {
+type Unidade = { id: string; nome: string; logoUrl: string | null };
+
+async function fachada(marca: MarcaDeSaida, unidades: Unidade[] = []): Promise<string> {
+  unidadesDaFachada.mockResolvedValue(unidades);
   marcaDaSaida.mockResolvedValue(marca);
   const { default: PublicLayout } = await import("@/app/(public)/layout");
   return renderToStaticMarkup(await PublicLayout({ children: <p>formulário</p> }));
@@ -87,5 +92,23 @@ describe("a casca das telas de acesso", () => {
     // login não existe organização resolvida (ninguém entrou), e passar
     // qualquer outra coisa aqui seria inventar um tenant para pintar a fachada.
     expect(marcaDaSaida).toHaveBeenCalledWith(null);
+  });
+
+  it("com unidades escolhidas, o cone vem primeiro e o logo da unidade ao lado", async () => {
+    const html = await fachada(MARCA, [{ id: "u1", nome: "Escritório B", logoUrl: "https://cdn.exemplo.test/b.png" }]);
+
+    expect(html).toContain('alt="Cone Sul"');
+    expect(html).toContain('src="https://cdn.exemplo.test/b.png"');
+    expect(html.indexOf('alt="Cone Sul"')).toBeLessThan(html.indexOf('alt="Escritório B"'));
+  });
+
+  it("logo da instalação substitui o cone; unidade sem logo não deixa imagem vazia", async () => {
+    const html = await fachada({ ...MARCA, logoUrl: "https://cdn.exemplo.test/revenda.png" }, [
+      { id: "u1", nome: "Escritório B", logoUrl: null },
+    ]);
+
+    expect(html).toContain('src="https://cdn.exemplo.test/revenda.png"');
+    expect(html).not.toContain('alt="Cone Sul"');
+    expect(html.match(/<img/g)).toHaveLength(1);
   });
 });

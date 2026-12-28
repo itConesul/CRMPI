@@ -10,6 +10,9 @@
  * instalação, inclusive de revendedor — "estamos fazendo o produto para a Cone Sul".
  * Isso SUBSTITUI a regra anterior (cor da marca + inicial do nome).
  */
+/** O nome que acompanha o cone (legenda da imagem e texto da tela de entrada). */
+export const NOME_DO_CONE = "Cone Sul";
+
 export const CONE_SUL_PNG_DATA_URI =
   "data:image/png;base64," +
   "iVBORw0KGgoAAAANSUhEUgAAALoAAADDCAYAAAA1Iwv4AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMA" +
