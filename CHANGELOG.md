@@ -8,6 +8,15 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.8.0] — 2026-12-28
+
+### Adicionado
+
+- **A tela de entrada pode mostrar o logo das suas unidades de negócio** Em **Admin › Marca**, no cartão **Tela de entrada**, o administrador da plataforma escolhe quais unidades de negócio aparecem antes
+  do login. Com alguma escolhida, a tela mostra o logo do sistema e o de cada unidade lado a lado, o **Nome do sistema** como título
+  e o nome das unidades embaixo. O logo é o que já foi enviado na unidade, e trocá-lo lá troca aqui. Sem nenhuma escolhida, a tela de
+  entrada continua como estava.
+
 ## [3.7.0] — 2026-12-28
 
 ### Alterado
@@ -4405,7 +4414,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.7.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.8.0...HEAD
+[3.8.0]: https://github.com/itConesul/CRMPI/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/itConesul/CRMPI/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/itConesul/CRMPI/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/itConesul/CRMPI/compare/v3.4.0...v3.5.0
