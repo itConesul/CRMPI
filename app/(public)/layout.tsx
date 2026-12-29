@@ -1,5 +1,4 @@
-import { CONE_SUL_PNG_DATA_URI, NOME_DO_CONE } from "@/lib/branding/cone-sul";
-import { unidadesDaFachada } from "@/lib/branding/fachada";
+import { composicaoDaFachada, unidadesDaFachada } from "@/lib/branding/fachada";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
@@ -50,32 +49,22 @@ export default async function PublicLayout({ children }: { children: React.React
         <div className="w-full max-w-md space-y-6 rounded-[2rem] border border-border bg-surface p-8 shadow-xl shadow-accent/10 sm:p-10">
           {unidades.length > 0 && (
             /*
-              O administrador da INSTALAÇÃO escolheu mostrar unidades de negócio aqui (`lib/branding/fachada.ts`): a marca do
-              produto (o logo da instalação ou, sem ele, o cone) e, ao lado, o logo de cada unidade. Unidade sem logo enviado
-              entra só no texto da página, sem deixar buraco aqui.
+              O administrador da INSTALAÇÃO escolheu mostrar unidades de negócio aqui: `composicaoDaFachada` diz quais logos entram.
+              Unidade sem logo enviado entra só no texto da página, sem deixar buraco aqui.
             */
             <div className="flex flex-wrap items-center justify-center gap-6">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                data-testid="logo-da-fachada"
-                src={marca.logoUrl ?? CONE_SUL_PNG_DATA_URI}
-                alt={marca.logoUrl ? marca.nome : NOME_DO_CONE}
-                className="h-16 w-auto max-w-[9rem] object-contain"
-              />
-              {unidades.map((u) =>
-                u.logoUrl ? (
-                  <div key={u.id} className="flex items-center gap-6">
-                    <span aria-hidden className="h-12 w-px bg-border" />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      data-testid="logo-da-unidade"
-                      src={u.logoUrl}
-                      alt={u.nome}
-                      className="h-16 w-auto max-w-[9rem] object-contain"
-                    />
-                  </div>
-                ) : null,
-              )}
+              {composicaoDaFachada(marca, unidades).logos.map((logo, i) => (
+                <div key={logo.id} className="flex items-center gap-6">
+                  {i > 0 && <span aria-hidden className="h-12 w-px bg-border" />}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    data-testid={logo.id === "sistema" ? "logo-da-fachada" : "logo-da-unidade"}
+                    src={logo.src}
+                    alt={logo.alt}
+                    className="h-16 w-auto max-w-[8rem] object-contain"
+                  />
+                </div>
+              ))}
             </div>
           )}
           {unidades.length === 0 && marca.logoUrl && (

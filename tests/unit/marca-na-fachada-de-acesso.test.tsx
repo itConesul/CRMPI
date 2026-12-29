@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as Fachada from "@/lib/branding/fachada";
 import type { MarcaDeSaida } from "@/lib/branding/saida";
 
 /**
@@ -30,7 +31,10 @@ import type { MarcaDeSaida } from "@/lib/branding/saida";
 const marcaDaSaida = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida }));
 const unidadesDaFachada = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/branding/fachada", () => ({ unidadesDaFachada }));
+vi.mock("@/lib/branding/fachada", async (original) => ({
+  ...(await original<typeof Fachada>()),
+  unidadesDaFachada,
+}));
 // A casca passou a resolver o idioma da interface (ver `IdiomaProvider` no
 // próprio layout) e por isso chama `createClient()`, que lê cookies — algo que
 // só existe dentro de uma requisição real. Fora do login quase nunca há
@@ -110,5 +114,17 @@ describe("a casca das telas de acesso", () => {
     expect(html).toContain('src="https://cdn.exemplo.test/revenda.png"');
     expect(html).not.toContain('alt="Cone Sul"');
     expect(html.match(/<img/g)).toHaveLength(1);
+  });
+
+  it("com DUAS unidades, só os logos delas: o cone não se repete ao lado da própria Cone Sul", async () => {
+    const html = await fachada(MARCA, [
+      { id: "u1", nome: "Cone Sul", logoUrl: "https://cdn.exemplo.test/a.png" },
+      { id: "u2", nome: "Escritório B", logoUrl: "https://cdn.exemplo.test/b.png" },
+    ]);
+
+    expect([...html.matchAll(/<img[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "https://cdn.exemplo.test/a.png",
+      "https://cdn.exemplo.test/b.png",
+    ]);
   });
 });

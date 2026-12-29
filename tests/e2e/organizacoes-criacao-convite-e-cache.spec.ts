@@ -188,3 +188,34 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     for (const user of users) await db.auth.admin.deleteUser(user);
   }
 });
+
+test("administrador da plataforma entra, pela lista, numa unidade de que não participa", async ({ page }) => {
+  test.setTimeout(120_000);
+  const suffix = randomUUID().slice(0, 8);
+  const email = `plataforma-${suffix}@invariant.test`;
+  const agora = new Date().toISOString();
+  const orgs: string[] = [];
+  const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !data.user) throw error ?? new Error("user missing");
+  const user = data.user.id;
+  try {
+    for (const nome of ["Propria", "Outra"]) {
+      orgs.push(await insert("organizations", { display_name: `${nome} ${suffix}`, legal_name: nome,
+        slug: `${nome.toLowerCase()}-${suffix}`, onboarded_at: agora }));
+    }
+    await insert("user_organizations", { organization_id: orgs[0], user_id: user, role: "admin", accepted_at: agora });
+    const pa = await db.from("platform_admins").insert({ user_id: user, granted_by: user, scope: "full", mfa_required: false, reason: "Local E2E fixture" });
+    if (pa.error) throw pa.error;
+    await login(page, email, /\/admin\/tenants$/);
+    await page.getByRole("textbox", { name: "Buscar unidades de negócio" }).fill(`Outra ${suffix}`);
+    await page.getByTestId(`entrar-na-unidade-${orgs[1]}`).click();
+    await page.waitForURL(/\/app\/gestao/, { timeout: 60_000 });
+    await expect(page.getByTestId("tenant-switcher")).toContainText(`Outra ${suffix}`);
+    const vinculo = await db.from("user_organizations").select("role, revoked_at").eq("organization_id", orgs[1]!).eq("user_id", user).single();
+    expect(vinculo.data).toEqual({ role: "admin", revoked_at: null });
+  } finally {
+    await db.from("platform_admins").delete().eq("user_id", user);
+    if (orgs.length > 0) await db.from("organizations").delete().in("id", orgs);
+    await db.auth.admin.deleteUser(user);
+  }
+});

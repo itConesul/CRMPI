@@ -366,7 +366,7 @@ export function FormularioDaMarca({
         </p>
         <p className="text-xs text-text-muted">
           {t(
-            "Sem o logo da instalação, o cone da Cone Sul já aparece primeiro: não é preciso marcar a unidade dele.",
+            "Marque todas as que quer mostrar. Com uma só marcada, e sem logo da instalação, o cone da Cone Sul aparece ao lado dela.",
           )}
         </p>
         {unidadesNaFachada === null ? (

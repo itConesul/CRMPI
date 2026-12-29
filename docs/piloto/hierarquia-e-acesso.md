@@ -30,7 +30,8 @@ Escritório (a instalação; o admin a vê em Gestão)
 ```
 
 1. **Unidade de negócio = organização.** Dados totalmente separados. Quem trabalha nas duas recebe convite nas duas e troca pelo
-   seletor no topo; quem está numa só entra direto nela. O admin da plataforma vê as duas em Gestão.
+   seletor no topo; quem está numa só entra direto nela. O admin da plataforma vê as duas em Gestão e entra em qualquer
+   uma pelo **Entrar** da lista: na primeira vez vira administrador dela, com registro na auditoria (decisão de 2026-12-29).
 2. **Departamento** pertence à unidade de negócio. **Funil** pertence a um departamento. **Número de WhatsApp** pertence a um
    departamento e cai num funil desse mesmo departamento (a tela de Conexões e o banco recusam funil de outro departamento).
 3. **Atendente e leitor só acessam o que é dos departamentos de que são membros:** as conversas (desde a T3.4) e os funis e os
