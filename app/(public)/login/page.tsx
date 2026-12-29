@@ -2,8 +2,7 @@ import Link from "next/link";
 
 import { LoginForm } from "@/components/auth/LoginForm";
 import { branding } from "@/lib/branding";
-import { NOME_DO_CONE } from "@/lib/branding/cone-sul";
-import { unidadesDaFachada } from "@/lib/branding/fachada";
+import { composicaoDaFachada, unidadesDaFachada } from "@/lib/branding/fachada";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
@@ -41,7 +40,7 @@ export default async function LoginPage({
   const marca = unidades.length > 0 ? await marcaDaSaida(null) : null;
   const titulo = marca ? marca.nome : t("Entrar");
   const subtitulo = marca
-    ? [...(marca.logoUrl ? [] : [NOME_DO_CONE]), ...unidades.map((u) => u.nome)].join(" · ")
+    ? composicaoDaFachada(marca, unidades).nomes.join(" · ")
     : branding().name;
 
   return (

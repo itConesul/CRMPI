@@ -2,15 +2,14 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { setActiveOrg } from "@/app/actions/shell/setActiveOrg";
+import { entrarNaUnidade } from "@/app/actions/admin/entrarNaUnidade";
 import { useOrganizationTransition } from "@/components/shell/OrganizationTransitionProvider";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
- * Entra direto na unidade de negócio (organização) a partir da lista de gestão: mesma troca do seletor do topo
- * (`setActiveOrg` confere a participação no servidor). Ser admin da plataforma não dá entrada nos dados de uma organização
- * sem participação nela: sem participação, o servidor recusa e a tela diz por quê. (A área de gestão não tem `AuthProvider`,
- * então a participação é conferida só no servidor, que é onde ela tem de ser conferida de qualquer jeito.)
+ * Entra direto na unidade de negócio (organização) a partir da lista de gestão. O administrador da plataforma entra em qualquer
+ * unidade ativa: se ainda não participa, o servidor o inclui como administrador dela e registra na auditoria
+ * (`app/actions/admin/entrarNaUnidade.ts`, onde tudo é conferido).
  */
 export function EntrarNaUnidade({ orgId }: { orgId: string }) {
   const t = useT();
@@ -20,12 +19,12 @@ export function EntrarNaUnidade({ orgId }: { orgId: string }) {
   const entrar = async () => {
     flushSync(() => { setPendente(true); transition.begin(t("Carregando organização…")); });
     try {
-      const r = await setActiveOrg(orgId);
+      const r = await entrarNaUnidade(orgId);
       if (!r.ok) {
         transition.cancel();
         setPendente(false);
-        toast.error(r.error === "forbidden"
-          ? t("Você não participa desta unidade de negócio. Convide-se como membro para entrar.")
+        toast.error(r.error === "forbidden" || r.error === "inactive_organization"
+          ? t("Não foi possível entrar. A unidade de negócio precisa estar ativa, e o seu acesso de administrador, completo.")
           : t("Não foi possível trocar de organização. Seu acesso pode ter mudado. Tente novamente."));
         return;
       }
