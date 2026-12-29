@@ -8,6 +8,18 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [3.9.0] — 2026-12-29
+
+### Adicionado
+
+- **O administrador da plataforma entra em qualquer unidade de negócio** Em **Admin › Unidades de negócio**, o **Entrar** agora funciona em toda unidade ativa. Se o administrador da plataforma ainda não
+  participa dela, ele é incluído como administrador na hora, aparece em Equipe e a entrada fica registrada na auditoria.
+
+### Corrigido
+
+- **O cone não aparece mais duas vezes na tela de entrada** Com duas ou mais unidades de negócio marcadas em **Admin › Marca › Tela de entrada**, a tela mostra só os logos e os nomes delas, da
+  mais antiga para a mais nova. O cone automático fica para quando há uma unidade só.
+
 ## [3.8.0] — 2026-12-28
 
 ### Adicionado
@@ -4414,7 +4426,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.8.0...HEAD
+[Não lançado]: https://github.com/itConesul/CRMPI/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/itConesul/CRMPI/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/itConesul/CRMPI/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/itConesul/CRMPI/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/itConesul/CRMPI/compare/v3.5.0...v3.6.0
