@@ -265,13 +265,14 @@ test.describe("seção de etiquetas das conversas", () => {
         const chip = linha.locator('[data-etiqueta="urgente"]');
         await expect(chip).toBeVisible();
         await expect(chip).toHaveAttribute("data-etiqueta-cor", AZUL.hex);
-        const medida = await chip.evaluate((el) => {
+        // O Badge tem `transition-colors`, e a cor chega depois do primeiro desenho: uma leitura única pode cair no meio da
+        // animação (CI de 2026-12-29: rgb(31, 80, 216)). `toHaveCSS` espera a cor FINAL, e ela continua tendo de ser exata.
+        await expect(chip).toHaveCSS("background-color", "rgb(29, 78, 216)"); // #1d4ed8, o azul da paleta
+        await expect(chip).toHaveCSS("color", "rgb(255, 255, 255)");
+        medicoes.lista = await chip.evaluate((el) => {
           const st = getComputedStyle(el);
           return { fundo: st.backgroundColor, texto: st.color };
         });
-        medicoes.lista = medida;
-        expect(medida.fundo).toBe("rgb(29, 78, 216)"); // #1d4ed8, o azul da paleta
-        expect(medida.texto).toBe("rgb(255, 255, 255)");
         await captura(atendente, "06-cor-na-lista");
       } finally {
         await ctx.close();
