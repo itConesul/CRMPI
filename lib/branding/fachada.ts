@@ -15,6 +15,7 @@ import { cache } from "react";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { CONE_SUL_PNG_DATA_URI, NOME_DO_CONE } from "./cone-sul";
 import { logoDaCamada } from "./logo";
 import { marcaDaOrganizacaoDeSettings } from "./organizacao";
 
@@ -45,7 +46,7 @@ export async function idsNaFachada(): Promise<string[] | null> {
   }
 }
 
-/** As unidades escolhidas e ainda ativas, na ordem da escolha. `cache`: o layout e a página pedem no mesmo render. */
+/** As unidades escolhidas e ainda ativas, da mais antiga para a mais nova (a ordem dos cliques não decide a tela). `cache`: o layout e a página pedem no mesmo render. */
 export const unidadesDaFachada = cache(async (): Promise<UnidadeDaFachada[]> => {
   const ids = await idsNaFachada();
   if (!ids || ids.length === 0) return [];
@@ -54,10 +55,10 @@ export const unidadesDaFachada = cache(async (): Promise<UnidadeDaFachada[]> => 
       .from("organizations")
       .select("id, display_name, settings")
       .in("id", ids)
-      .eq("status", "active");
+      .eq("status", "active")
+      .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    const porId = new Map((data ?? []).map((o) => [o.id, paraUnidade(o)]));
-    return ids.flatMap((id) => porId.get(id) ?? []);
+    return (data ?? []).map(paraUnidade);
   } catch (erro) {
     logger.warn("fachada: não deu para ler as unidades de negócio", {
       detalhe: erro instanceof Error ? erro.message : String(erro),
@@ -65,6 +66,24 @@ export const unidadesDaFachada = cache(async (): Promise<UnidadeDaFachada[]> => 
     return [];
   }
 });
+
+/**
+ * O que a tela de entrada desenha. O cone do produto só completa a fachada quando há UMA unidade: com duas ou mais, a marca de
+ * cada uma já está ali, e somar o cone o repetiria ao lado do logo da própria Cone Sul (visto em produção, 2026-12-29).
+ * O logo da INSTALAÇÃO, quando existe, vem sempre primeiro.
+ */
+export function composicaoDaFachada(
+  marca: { readonly nome: string; readonly logoUrl: string | null },
+  unidades: readonly UnidadeDaFachada[],
+): { readonly logos: readonly { id: string; src: string; alt: string }[]; readonly nomes: readonly string[] } {
+  const logos = unidades.flatMap((u) => (u.logoUrl ? [{ id: u.id, src: u.logoUrl, alt: u.nome }] : []));
+  const nomes = unidades.map((u) => u.nome);
+  if (marca.logoUrl) return { logos: [{ id: "sistema", src: marca.logoUrl, alt: marca.nome }, ...logos], nomes };
+  return {
+    logos: logos.length < 2 ? [{ id: "sistema", src: CONE_SUL_PNG_DATA_URI, alt: NOME_DO_CONE }, ...logos] : logos,
+    nomes: unidades.length < 2 ? [NOME_DO_CONE, ...nomes] : nomes,
+  };
+}
 
 /** Todas as unidades ativas, para a tela onde o administrador da instalação escolhe. */
 export async function unidadesParaEscolher(): Promise<UnidadeDaFachada[]> {
